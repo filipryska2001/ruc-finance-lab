@@ -182,11 +182,13 @@ const binomial = {
   },
 };
 
-function bsSteps(S, E, rf, sig, T, b, Stxt = n(S, S % 1 ? 2 : 0), Etxt = n(E, E % 1 ? 2 : 0)) {
+// Tx and sigx: how T and σ are written in the Excel formula (for example 90/365 or SQRT(0.09)).
+const xn = (v) => String(+(+v).toFixed(8));
+function bsSteps(S, E, rf, sig, T, b, Stxt = n(S, S % 1 ? 2 : 0), Etxt = n(E, E % 1 ? 2 : 0), Tx = xn(T), sigx = xn(sig)) {
   return [
-    { t: `Step 1, find d1. Put S, E, r, σ and T (in years) into the formula: d1 = [ln(${Stxt}/${Etxt}) + (${rf} + ${s(sig, 4)}²/2) × ${s(T, 4)}] / (${s(sig, 4)} × √${s(T, 4)})`, x: `=(LN(S/E)+(r+sigma^2/2)*T)/(sigma*SQRT(T))`, v: s(b.d1, 4) },
+    { t: `Step 1, find d1. Put S, E, r, σ and T (in years) into the formula: d1 = [ln(${Stxt}/${Etxt}) + (${rf} + ${s(sig, 4)}²/2) × ${s(T, 4)}] / (${s(sig, 4)} × √${s(T, 4)})`, x: `=(LN(${xn(S)}/${xn(E)})+(${xn(rf)}+${sigx}^2/2)*${Tx})/(${sigx}*SQRT(${Tx}))`, v: s(b.d1, 4) },
     { t: `Step 2, find d2. Take d1 and subtract σ × √T: d2 = ${s(b.d1, 4)} − ${s(sig * Math.sqrt(T), 4)}`, v: s(b.d2, 4) },
-    { t: `Step 3, turn d1 and d2 into N(d1) and N(d2) with the normal distribution function: N(d1) = ${s(b.n1, 4)}, N(d2) = ${s(b.n2, 4)}`, x: '=NORMSDIST(d1) and =NORMSDIST(d2)' },
+    { t: `Step 3, turn d1 and d2 into N(d1) and N(d2) with the normal distribution function: N(d1) = ${s(b.n1, 4)} and N(d2) = ${s(b.n2, 4)}. For N(d2) type <code>=NORMSDIST(${s(b.d2, 4)})</code>. For N(d1)`, x: `=NORMSDIST(${s(b.d1, 4)})` },
     { t: `Step 4, the call value. Here e^(−rT) = ${s(Math.exp(-rf * T), 4)} moves the exercise price back to today: C = S × N(d1) − E × e^(−rT) × N(d2) = ${Stxt} × ${s(b.n1, 4)} − ${Etxt} × ${s(Math.exp(-rf * T), 4)} × ${s(b.n2, 4)}`, v: n(b.call) },
   ];
 }
@@ -214,7 +216,7 @@ const blackScholes = {
           { value: wrongT.call, msg: `You used the number of ${days ? 'days' : 'months'} as T. T must be in years: ${days ? 'days / 365' : 'months / 12'}.` }] },
         { label: 'Put value', value: b.put, kind: 'money', mistakes: [{ value: b.call + E - S, msg: 'You used the exercise price E as it is. Put–call parity needs what E is worth today: P = C + E × e^(−rT) − S.' }] },
       ],
-      steps: [...bsSteps(S, E, rf, sig, T, b), { t: `Step 5, the put. Use put–call parity with the call you just found: P = C + E × e^(−rT) − S = ${n(b.call)} + ${n(E * Math.exp(-rf * T), 4)} − ${n(S)}`, v: n(b.put) }],
+      steps: [...bsSteps(S, E, rf, sig, T, b, undefined, undefined, days ? `${d}/365` : `${m}/12`), { t: `Step 5, the put. Use put–call parity with the call you just found: P = C + E × e^(−rT) − S = ${n(b.call)} + ${n(E * Math.exp(-rf * T), 4)} − ${n(S)}`, v: n(b.put) }],
     };
   },
 };
@@ -261,7 +263,7 @@ const execOptions = {
         { label: 'Value of one option', value: b.call, kind: 'money', mistakes: [{ value: wrong.call, msg: 'You used the variance as if it was σ. First take the square root of the variance to get the standard deviation σ. Then use σ in d1 and d2.' }, { value: 0, msg: 'It is true that the option would pay nothing if it was used today, because E = S. But the share price can rise over the years, so the option is still worth something. Use the Black–Scholes formula.' }] },
         { label: 'Total value of the grant', value: b.call * N, kind: 'money', mistakes: [] },
       ],
-      steps: [{ t: `The text gives the variance. The formula needs the standard deviation, so take the square root first: σ = √${vr}`, v: s(sig, 4) }, ...bsSteps(S, S, rf, sig, T, b), { t: `That was the value of one option. Multiply by the number of options to get the whole grant: ${n(b.call)} × ${n(N, 0)}`, v: n(b.call * N) }],
+      steps: [{ t: `The text gives the variance. The formula needs the standard deviation, so take the square root first: σ = √${vr}`, v: s(sig, 4) }, ...bsSteps(S, S, rf, sig, T, b, undefined, undefined, undefined, `SQRT(${vr})`), { t: `That was the value of one option. Multiply by the number of options to get the whole grant: ${n(b.call)} × ${n(N, 0)}`, v: n(b.call * N) }],
     };
   },
 };
@@ -270,7 +272,8 @@ const intrinsic = {
   id: 'intrinsic', title: 'Intrinsic value and time value', ch: 'Ch 21',
   gen(r) {
     const S = r.step(30, 150, 1), Ec = S + r.pick([-12, -8, -5, 4, 7]), Ep = S + r.pick([-7, -4, 5, 8, 12]), b1 = bs(S, Ec, 0.03, 0.3, 0.5), b2 = bs(S, Ep, 0.03, 0.3, 0.5);
-    const C = +b1.call.toFixed(2), P = +b2.put.toFixed(2), ic = Math.max(S - Ec, 0), ip = Math.max(Ep - S, 0), f = firm(r);
+    // a market put is never priced below its intrinsic value (it could be exercised at once), so keep some time value
+    const C = +b1.call.toFixed(2), P = +Math.max(b2.put, Math.max(Ep - S, 0) + 0.05).toFixed(2), ic = Math.max(S - Ec, 0), ip = Math.max(Ep - S, 0), f = firm(r);
     return {
       text: `<p>Shares in ${f} trade at ${n(S, 0)}. A call with an exercise price of ${n(Ec, 0)} costs ${n(C)}, and a put with an exercise price of ${n(Ep, 0)} costs ${n(P)}. Both expire in six months.</p>
 <p>For each option, what is the intrinsic value and the time value?</p>`,

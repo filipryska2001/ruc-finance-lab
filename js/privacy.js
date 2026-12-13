@@ -34,6 +34,9 @@ export function renderPrivacy(app, { setTitle }) {
         <li><b>Leave at any time:</b> <b>Settings → Remove me from the leaderboard</b> deletes your nickname and all your points from the server straight away. If you have lost access to the browser you joined from, open an issue on GitHub with your nickname.</li>
       </ul>
 
+      <h2>Reporting a mistake (optional)</h2>
+      <p>If you press <b>Report a mistake</b> and send the form, the site saves where you were (lecture, exercise or exam problem and the code behind its numbers), the kind of problem you picked and the text you typed. Nothing else: no name, no email, no login. It is stored in the same Supabase database in Frankfurt and is only read to fix the site. Please do not type personal details in the text. Reports are deleted once the mistake is dealt with.</p>
+
       <h2>Your rights</h2>
       <p>You can ask to see, correct or delete your data, and you can complain to a data protection authority. In Denmark that is <a href="https://www.datatilsynet.dk" rel="noopener">Datatilsynet</a>.</p>
     </article>`;

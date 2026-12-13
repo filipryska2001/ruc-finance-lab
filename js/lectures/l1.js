@@ -109,7 +109,7 @@ const cfIdentity = {
       steps: [
         { t: `First find the cash the assets produced. Start with the cash from operations. Subtract what was spent on fixed assets and what was tied up in working capital. CF from assets = OCF − Net capital spending − ΔNWC = ${n(ocf, 0)} − ${n(capex, 0)} − (${n(dnwc, 0)})`, v: n(cfa) },
         { t: `Next, the cash that went to the owners. They got dividends, but they paid in money for new shares. CF to shareholders = Dividends − New equity = ${n(div, 0)} − ${n(neq, 0)}`, v: n(cfs) },
-        { t: `The rest of the cash from assets went to the lenders. CF to creditors = CF from assets − CF to shareholders = ${n(cfa, 0)} − ${n(cfs, 0)}`, v: n(cfa - cfs) },
+        { t: `The rest of the cash from assets went to the lenders. CF to creditors = CF from assets − CF to shareholders = ${n(cfa, 0)} − ${cfs < 0 ? `(${n(cfs, 0)})` : n(cfs, 0)}`, v: n(cfa - cfs) },
         { t: `Lenders get interest, but they hand over cash when the firm borrows more. CF to creditors = Interest − Net new borrowing. Turn it around: Net new borrowing = Interest − CF to creditors = ${n(int, 0)} − (${n(cfa - cfs, 0)})`, v: n(B) },
       ],
     };
@@ -155,8 +155,8 @@ const twoYear = {
         { t: `Equity is what is left for the owners. Add up all assets in year 2 and subtract everything the firm owes. Equity₂ = CA₂ + NFA₂ − CL₂ − LTD₂ = ${n(ca2, 0)} + ${n(nfa2, 0)} − ${n(cl2, 0)} − ${n(ltd2, 0)}`, v: n(e2) },
         { t: `Net working capital is current assets minus current liabilities. Find it for each year, then take year 2 minus year 1. NWC₁ = ${n(ca1, 0)} − ${n(cl1, 0)} = ${n(ca1 - cl1, 0)}; NWC₂ = ${n(ca2, 0)} − ${n(cl2, 0)} = ${n(ca2 - cl2, 0)}; ΔNWC = NWC₂ − NWC₁`, v: n(dnwc) },
         { t: `How much did the firm spend on fixed assets? Take the change in net fixed assets and add depreciation back, because depreciation lowered the number on paper. Net capital spending = NFA₂ − NFA₁ + Depreciation = ${n(nfa2, 0)} − ${n(nfa1, 0)} + ${n(dep, 0)}`, v: n(ncs) },
-        { t: `First see how much the long-term debt changed. Net new borrowing = LTD₂ − LTD₁ = ${n(ltd2, 0)} − ${n(ltd1, 0)} = ${n(nnb, 0)}. The firm took more new loans than that, so the rest was repaid. Debt repaid = New loans − Net new borrowing = ${n(newDebt, 0)} − ${n(nnb, 0)}`, v: n(retired) },
-        { t: `Lenders received interest. But they gave the firm cash for the net new borrowing, so subtract that. CF to creditors = Interest − Net new borrowing = ${n(int, 0)} − ${n(nnb, 0)}`, v: n(cfc) },
+        { t: `First see how much the long-term debt changed. Net new borrowing = LTD₂ − LTD₁ = ${n(ltd2, 0)} − ${n(ltd1, 0)} = ${n(nnb, 0)}. The firm took more new loans than that, so the rest was repaid. Debt repaid = New loans − Net new borrowing = ${n(newDebt, 0)} − ${nnb < 0 ? `(${n(nnb, 0)})` : n(nnb, 0)}`, v: n(retired) },
+        { t: `Lenders received interest. But they gave the firm cash for the net new borrowing, so subtract that. CF to creditors = Interest − Net new borrowing = ${n(int, 0)} − ${nnb < 0 ? `(${n(nnb, 0)})` : n(nnb, 0)}`, v: n(cfc) },
       ],
     };
   },
@@ -332,7 +332,7 @@ const solveR = {
       answers: [{ label: 'Annual return r (%)', value: ans, kind: 'pct', mistakes: [
         { value: (fv0 / pv0 - 1) / t, msg: 'You divided the total return by the number of years. That misses that each year builds on the year before. Use r = (FV/PV)^(1/t) − 1.' },
         { value: fv0 / pv0 - 1, msg: 'That is the total return over all the years. The question asks for the return per year. Take the t-th root: (FV/PV)^(1/t) − 1.' }] }],
-      steps: [{ t: `See how many times the money grew (FV / PV). Then take the ${t}th root to get the growth per year, and subtract 1. r = (FV / PV)^(1/t) − 1 = (${n(fv0, 0)} / ${n(pv0, 0)})^(1/${t}) − 1`, x: `=RATE(${t}, 0, -${pv0}, ${fv0})`, v: p(ans, 4) }],
+      steps: [{ t: `See how many times the money grew (FV / PV). Then take root number ${t} (power 1/${t}) to get the growth per year, and subtract 1. r = (FV / PV)^(1/t) − 1 = (${n(fv0, 0)} / ${n(pv0, 0)})^(1/${t}) − 1`, x: `=RATE(${t}, 0, -${pv0}, ${fv0})`, v: p(ans, 4) }],
     };
   },
 };

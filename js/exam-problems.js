@@ -316,7 +316,7 @@ function capbud(r) {
       ...(capm ? [{ t: `The firm has no debt, so its cost of capital is the return shareholders require (CAPM) = ${ps(rf)} + ${s(beta, 2)} × ${ps(mrp)}`, v: p(k) }] : []),
       { t: `Discount each cash flow back to today and subtract the cost. NPV of ${names[0]} = −${n(I, 0)} + ${A.slice(1).map((c, i) => `${n(c, 0)}/${s(1 + k, 4)}^${i + 1}`).join(' + ')}`, v: n(va) },
       { t: `Do the same for the other project. NPV of ${names[1]} = −${n(I, 0)} + ${B.slice(1).map((c, i) => `${n(c, 0)}/${s(1 + k, 4)}^${i + 1}`).join(' + ')}`, v: n(vb) },
-      { t: 'The IRR of each project is the discount rate that makes its NPV exactly zero', x: '=IRR(year 0 to last year)', v: `${p(ia)} and ${p(ib)}` },
+      { t: `The IRR of each project is the discount rate that makes its NPV exactly zero. With the data pasted into the sheet, use the column of ${names[0]} (and C${(capm ? 3 : 1) + 2}:C${(capm ? 3 : 1) + 2 + T} for ${names[1]})`, x: `=IRR(B${(capm ? 3 : 1) + 2}:B${(capm ? 3 : 1) + 2 + T})`, v: `${p(ia)} and ${p(ib)}` },
       { t: `Choose ${va > vb ? names[0] : names[1]}. It has the higher NPV, so it adds the most value in money`, v: n(best) },
       ...(doMirr ? [{ t: `Revised ${names[0]}. Move the negative last cash flow back to today: ${n(-clean, 0)} / (1 + ${s(k, 4)})^${T + 1} = ${n(-clean / Math.pow(1 + k, T + 1))}; new year 0 = ${n(m.d[0])}; IRR of the adjusted cash flows`, v: p(m.disc) }] : []),
     ],
@@ -471,7 +471,7 @@ function mmTax(r) {
       { t: `Value with no debt: the after-tax profit comes every year forever, so divide it by Ru. Vu = ${n(ebit, 0)} × (1 − ${t}) / ${ru}`, v: n(vu) },
       { t: `With no debt there is no interest, so net income = ${n(ebit, 0)} × (1 − ${t})`, v: n(ebit * (1 - t)) },
       { t: `Interest lowers the tax bill. The value of that saving (the tax shield) = t × D = ${t} × ${n(D, 0)}`, v: n(t * D) },
-      { t: `Value with debt is the value with no debt plus the tax shield. VL = Vu + t × D = ${n(vu)} + ${n(t * D)}`, v: n(vl) },
+      { t: `Value with debt is the value with no debt plus the tax shield. VL = Vu + t × D = ${n(vu)} + ${t} × ${n(D, 0)}`, v: n(vl) },
       { t: `Equity is what is left for shareholders after the debt. E = VL − D = ${n(vl)} − ${n(D, 0)}`, v: n(E) },
       { t: `Debt makes the shares riskier, so shareholders ask for more. Re = ${ps(ru)} + (${ps(ru)} − ${ps(rd)}) × (${n(D, 0)}/${n(E)}) × (1 − ${t})`, v: p(re) },
       { t: `The WACC is the average cost of equity and after-tax debt, weighted by their share of the firm. WACC = ${s(E / vl, 4)} × ${p(re)} + ${s(D / vl, 4)} × ${ps(rd)} × (1 − ${t})`, v: p(wacc) },
@@ -598,7 +598,7 @@ function optionProblem(r) {
     steps: [
       { t: `Start with d1. Use the risk-free rate, not the growth rate. d1 = [ln(${s(S, 1)}/${s(E, 1)}) + (${rf} + ${sig}²/2) × ${T}] / (${sig} × √${T})`, v: s(b.d1, 4) },
       { t: `d2 is d1 minus the volatility over the whole period. d2 = d1 − ${sig} × √${T}`, v: s(b.d2, 4) },
-      { t: `Look up the normal probabilities. N(d1) = ${s(b.n1, 4)}, N(d2) = ${s(b.n2, 4)}`, x: '=NORMSDIST(d1) and =NORMSDIST(d2)' },
+      { t: `Look up the normal probabilities. N(d1) = ${s(b.n1, 4)} and N(d2) = ${s(b.n2, 4)}. For N(d2) type <code>=NORMSDIST(${s(b.d2, 4)})</code>. For N(d1)`, x: `=NORMSDIST(${s(b.d1, 4)})` },
       { t: `Put everything into the call formula. C = ${s(S, 1)} × ${s(b.n1, 4)} − ${s(E, 1)} × e^(−${rf} × ${T}) × ${s(b.n2, 4)}`, v: s(b.call, 4) },
       { t: `The put follows from put-call parity (the fixed link between call and put). P = C + E × e^(−rT) − S = ${s(b.call, 4)} + ${s(E * Math.exp(-rf * T), 4)} − ${s(S, 1)}`, v: s(b.put, 4) },
       { t: `At expiry the option pays the property value minus the exercise price, or nothing. Payoff = max(${s(ST, 1)} − ${s(E, 1)}, 0) = ${s(payoff, 2)}; profit = ${s(payoff, 2)} − ${s(b.call, 4)}`, v: s(payoff - b.call, 4) },
@@ -658,7 +658,9 @@ function pensionMonthly(r) {
 function uncertainProject(r) {
   const f = firm(r), I = r.step(40, 200, 10), pr = r.pick([[0.2, 0.5, 0.3], [0.25, 0.5, 0.25], [0.3, 0.4, 0.3], [0.2, 0.6, 0.2], [0.1, 0.6, 0.3]]);
   const cf = [-Math.round(I * r.step(0.2, 0.8, 0.1)), Math.round(I * r.step(1.2, 1.6, 0.1)), Math.round(I * r.step(1.8, 2.6, 0.1))], names = ['Recession', 'Normal', 'Boom'];
-  const k = r.step(0.07, 0.12, 0.01), x = r.pick([0.2, 0.25, 0.3, 0.4]), rf = r.step(0.015, 0.04, 0.005), mrp = r.step(0.05, 0.07, 0.005), beta = r.step(1.4, 2.4, 0.1);
+  const k0 = r.step(0.07, 0.12, 0.01), x = r.pick([0.2, 0.25, 0.3, 0.4]), rf = r.step(0.015, 0.04, 0.005), mrp = r.step(0.05, 0.07, 0.005), beta = r.step(1.4, 2.4, 0.1);
+  // The project is riskier than the firm, so the firm's WACC must lie clearly below the project's CAPM rate.
+  const k = Math.min(k0, Math.floor((rf + beta * mrp - 0.015) * 100 + 1e-9) / 100);
   const neg = (v) => (v < 0 ? `(−${n(-v, 0)})` : n(v, 0)), ecf = sum(pr.map((q, i) => q * cf[i])), vr = sum(pr.map((q, i) => q * (cf[i] - ecf) ** 2)), sd = Math.sqrt(vr), pvv = ecf / (1 + k), npv = pvv - I, kp = rf + beta * mrp, npv2 = ecf / (1 + kp) - I;
   const what = r.pick(['a one-year contract to build a section of a bridge', 'the launch of a product that will be sold for one season only', 'a one-year licence to run a ferry route', 'the production of a film']), buyer = r.pick(['a pension fund', 'a competitor', 'a private investor']);
   return {
@@ -907,13 +909,16 @@ function shortCases(r, g) {
     cases.push({ lec, id, ex }); rows += ex.data.length + 1; ans += ex.answers.length;
   }
   const parts = [], steps = [], data = []; let intro = `<p>This problem has ${['', 'one short case', 'two short cases', 'three short cases'][cases.length]}. The cases have nothing to do with each other. Take them one at a time.</p>`;
-  cases.forEach(({ ex }, i) => {
+  cases.forEach(({ ex: ex0 }, i) => {
+    // The case's data starts below a "Case (x)" row, so cell references in its formulas move down by the same number of rows.
+    const off = data.length + 1, shift = (x) => x.replace(/\b([A-H])(\d+)\b/g, (_, c, rw) => c + (+rw + off));
+    const ex = { ...ex0, steps: ex0.steps.map((st) => (st.x ? { ...st, x: shift(st.x) } : st)) };
     const L = 'abc'[i], m = ex.text.match(/^([\s\S]+)<p>((?:(?!<p>)[\s\S])*\?)\s*<\/p>\s*$/);
     const story = m ? m[1] : ex.text, ask = m ? m[2] : `Calculate: ${ex.answers.map((a) => a.label).join('; ')}.`;
     intro += `<p><b>Case (${L})</b></p>${story}`;
     const calc = ex.steps.filter((st) => st.x || st.v);
     parts.push({ w: 3 + 1.5 * ex.answers.length, text: `<b>Case (${L}).</b> ${ask}`,
-      answers: ex.answers.map((a) => ({ label: a.label, value: a.value, kind: a.kind, mistakes: (a.mistakes || []).filter((x) => isFinite(x.value)) })),
+      answers: ex.answers.map((a) => ({ label: a.label, value: a.value, kind: a.kind, dp: a.dp, mistakes: (a.mistakes || []).filter((x) => isFinite(x.value)) })),
       hints: [ex.answers[0].hints[0], ex.answers[0].hints[1], `Set it up like this and do the calculation yourself:${mask(stepList(calc.length ? calc : ex.steps), ex.answers.slice(0, -1))}`] });
     data.push([`Case (${L})`], ...ex.data);
     ex.steps.forEach((st0, j) => {

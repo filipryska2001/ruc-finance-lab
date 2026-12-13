@@ -44,7 +44,7 @@ const history = {
       data: a.map((x, i) => [`Return ${y0 + i}`, pct(x)]),
       answers: [
         { label: 'Average return', value: m, kind: 'pct', mistakes: [] },
-        { label: 'Variance (as a decimal, e.g. 0.0321)', value: v, kind: 'num', mistakes: [
+        { label: 'Variance (as a decimal, e.g. 0.0321)', value: v, kind: 'num', dp: 4, mistakes: [
           { value: pvar(a), msg: `You divided by T = ${k}. These are past returns (a sample), so you must divide by T − 1 = ${k - 1}. In Excel use VAR, not VARP.` },
           { value: v * 10000, msg: 'You used whole percentages (8 instead of 0.08). That makes the variance 10,000 times too big. Use decimals, or type the returns with a % sign.' },
           { value: sd, msg: 'This is the standard deviation. The variance is the standard deviation squared.' }] },
@@ -111,7 +111,7 @@ const realPremium = {
           { value: real - tb, msg: 'You mixed a real return with a nominal one. Compare like with like: average nominal return − Treasury bill return.' }] },
       ],
       steps: [
-        { t: `The nominal return is the plain average of the yearly returns = ${p(m)}` },
+        { t: `The nominal return is the plain average of the yearly returns: (${a.map(pct).join(' + ')}) / ${k}`, v: p(m) },
         { t: `The real return removes inflation. Divide the growth of your money by the growth of prices: (1 + ${s(m, 4)}) / (1 + ${h}) − 1`, v: p(real) },
         { t: `The risk premium is the extra return over the safe investment. Subtract the Treasury bill return: ${p(m)} − ${pct(tb)}`, v: p(prem) },
       ],
@@ -169,7 +169,7 @@ const scenario = {
       data: [['State', 'Probability', 'Return'], ...names.map((nm, i) => [nm, pr[i], pct(x[i])])],
       answers: [
         { label: 'Expected return', value: m, kind: 'pct', mistakes: [{ value: eq, msg: 'You took the plain average, as if all states were equally likely. Multiply each return by its probability and add them up.' }] },
-        { label: 'Variance (as a decimal)', value: v, kind: 'num', mistakes: [
+        { label: 'Variance (as a decimal, 4 decimals)', value: v, kind: 'num', dp: 4, mistakes: [
           { value: svar(x), msg: 'You divided by T − 1. That is the formula for past returns. With scenarios, multiply each squared distance by its probability and add them up.' },
           { value: pvar(x), msg: 'You gave every state the same weight. Multiply each squared distance by the probability of that state.' },
           { value: v * 10000, msg: 'You used whole percentages (8 instead of 0.08). That makes the variance 10,000 times too big. Use decimals.' }] },
@@ -209,7 +209,7 @@ ${table(['State', 'Probability', 'A', 'B', 'C'], names.map((nm, i) => [nm, pr[i]
           { value: Math.sqrt(svar(rp)), msg: 'You divided by T − 1. With scenarios you multiply each squared distance by its probability instead.' }] },
       ],
       steps: [
-        { t: `First find the portfolio return in each state. Multiply each share's return by its weight and add: ${w[0]} × A + ${w[1]} × B + ${w[2]} × C. This gives ${rp.map((x, i) => `${names[i]} ${p(x)}`).join(', ')}` },
+        { t: `First find the portfolio return in each state. Multiply each share's return by its weight and add: ${w[0]} × A + ${w[1]} × B + ${w[2]} × C. This gives ${rp.map((x, i) => `${names[i]} ${p(x)}`).join(', ')}`, v: `${p(rp[0])} in a ${names[0].toLowerCase()}` },
         { t: `The expected portfolio return: multiply the return in each state by its probability and add: ${pr.map((q, i) => `${q} × ${p(rp[i])}`).join(' + ')}`, v: p(m) },
         { t: `The variance: for each state take (portfolio return − expected return), square it and multiply by the probability. Then add: ${pr.map((q, i) => `${q} × (${s(rp[i], 4)} − ${s(m, 4)})²`).join(' + ')}`, v: s(v, 5) },
         { t: 'The standard deviation is the square root of the variance.', v: p(sd) },
@@ -245,8 +245,8 @@ const capm = {
         { t: `First find the market risk premium. It is the extra return of the market over the safe rate: ${pct(rm)} − ${pct(rf)}`, v: p(rm - rf) },
         { t: `Required return for ${fa}: start with the safe rate and add beta times the premium: ${pct(rf)} + ${ba} × ${pct(rm - rf)}`, v: p(reqA) },
         { t: `Do the same for ${fb}: ${pct(rf)} + ${bb} × ${pct(rm - rf)}`, v: p(reqB) },
-        { t: `Now compare. ${fa}: the forecast is ${pct(ea)} and the required return is ${p(reqA)}. So the share is <b>${ea > reqA ? 'undervalued' : 'overvalued'}</b> (it lies ${ea > reqA ? 'above' : 'below'} the SML).` },
-        { t: `${fb}: the forecast is ${pct(eb)} and the required return is ${p(reqB)}. So the share is <b>${eb > reqB ? 'undervalued' : 'overvalued'}</b>.` },
+        { t: `Now compare. ${fa}: the forecast is ${pct(ea)} and the required return is ${p(reqA)}. So the share is <b>${ea > reqA ? 'undervalued' : 'overvalued'}</b> (it lies ${ea > reqA ? 'above' : 'below'} the SML). Forecast − required = ${pct(ea)} − ${p(reqA)}`, v: p(ea - reqA) },
+        { t: `${fb}: the forecast is ${pct(eb)} and the required return is ${p(reqB)}. So the share is <b>${eb > reqB ? 'undervalued' : 'overvalued'}</b>. Forecast − required = ${pct(eb)} − ${p(reqB)}`, v: p(eb - reqB) },
       ],
     };
   },

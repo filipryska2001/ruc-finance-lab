@@ -3,7 +3,7 @@
 // with their own spreadsheet cells (formulas kept live), their answers, the correct answers and the solution.
 import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
-import { SheetModel, parseLiteral } from './sheet.js';
+import { SheetModel, parseLiteral, parse } from './sheet.js';
 
 // ---------- tiny zip writer (stored, no compression) ----------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -88,7 +88,7 @@ class WS {
 function workbook(sheets) {
   const used = new Set();
   sheets.forEach((s) => {
-    let n = s.name.replace(/[\[\]:*?/\\]/g, ' ').slice(0, 31).trim() || 'Sheet';
+    let n = s.name.replace(/[\[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 31).trim().replace(/^'+|'+$/g, '') || 'Sheet'; // Excel: no ' at either end
     let k = 2; const base = n;
     while (used.has(n.toLowerCase())) { const suf = ` (${k++})`; n = base.slice(0, 31 - suf.length) + suf; }
     used.add(n.toLowerCase()); s.name = n;
@@ -118,7 +118,8 @@ function htmlToLines(html) {
 const plain = (html) => htmlToLines(html).join(' ');
 
 // Excel needs a prefix for newer functions, and commas as separators
-const toExcelFormula = (raw) => raw.slice(1).replace(/;/g, ',').replace(/\bNORM\.S\.DIST\(/gi, '_xlfn.NORM.S.DIST(').replace(/\b(VAR|STDEV)\.(S|P)\(/gi, '_xlfn.$1.$2(');
+// (formulas here have no text in quotes, so upper case is safe: Excel wants PV, not pv)
+const toExcelFormula = (raw) => raw.slice(1).toUpperCase().replace(/(\d),(\d)/g, (m, a, b) => (raw.includes(';') ? `${a}.${b}` : m)).replace(/;/g, ',').replace(/\bNORM\.S\.DIST\(/gi, '_xlfn.NORM.S.DIST(').replace(/\b(VAR|STDEV)\.(S|P)\(/gi, '_xlfn.$1.$2(');
 
 function resolveAnswer(txt, model) {
   const t = String(txt ?? '').trim();
@@ -138,7 +139,10 @@ function exerciseSheet(name, title, ex, st, extra) {
     const m = ref.match(/^([A-H])(\d+)$/); if (!m) continue;
     const col = m[1].charCodeAt(0) - 65, row = +m[2] - 1, r = raw[ref];
     let v; try { v = model.value(ref); } catch (_) { v = ''; }
-    if (r[0] === '=') ws.set(col, row, typeof v === 'number' ? v : '', 0, toExcelFormula(r));
+    // a formula our sheet cannot read (like "=PV(") would make Excel refuse the file, so it goes in as text
+    let ok = r[0] === '='; if (ok) { try { parse(r.slice(1)); } catch (_) { ok = false; } }
+    if (ok) ws.set(col, row, typeof v === 'number' ? v : '', 0, toExcelFormula(r));
+    else if (r[0] === '=') ws.set(col, row, r, 0);
     else {
       const lit = parseLiteral(r);
       if (typeof lit === 'number') ws.set(col, row, lit, /%\s*$/.test(r) ? S.pct : 0);

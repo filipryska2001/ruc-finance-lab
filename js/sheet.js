@@ -42,6 +42,8 @@ function tokenize(src) {
 
 // ---------- parser (recursive descent, Excel precedence) ----------
 export function parse(src) {
+  // Danish/European style =PV(0,05;10;-100): with ; as the separator, a comma between digits is a decimal comma
+  if (src.includes(';')) src = src.replace(/(\d),(\d)/g, '$1.$2');
   const toks = tokenize(src);
   let p = 0;
   const peek = () => toks[p];
@@ -152,7 +154,7 @@ const FUNCS = {
   NPER: (a) => chk(F.nper(num(a[0]), num(a[1]), num(a[2]), opt(a[3], 0), opt(a[4], 0))),
   RATE: (a) => chk(F.rate(num(a[0]), num(a[1]), num(a[2]), opt(a[3], 0), opt(a[4], 0), opt(a[5], 0.1))),
   NPV: (a) => chk(F.npv(num(a[0]), flat(a.slice(1)))),
-  IRR: (a) => chk(F.irr(flat([a[0]]), opt(a[1], 0.1))),
+  IRR: (a) => { const v = flat([a[0]]); if (!v.some((x) => x > 0) || !v.some((x) => x < 0)) err('#NUM!'); return chk(F.irr(v, opt(a[1], 0.1))); }, // like Excel: needs money in and money out
   EFFECT: (a) => { const n = num(a[0]), m = Math.trunc(num(a[1])); return Math.pow(1 + n / m, m) - 1; },
   NOMINAL: (a) => { const e = num(a[0]), m = Math.trunc(num(a[1])); return m * (Math.pow(1 + e, 1 / m) - 1); },
   'NORM.S.DIST': (a) => F.normsdist(num(a[0])),
@@ -293,7 +295,8 @@ export class SheetModel {
 }
 
 export function parseLiteral(raw) {
-  const s = String(raw).trim().replace(/[\s,](?=\d{3}\b)/g, '');
+  let s = String(raw).trim().replace(/[\s,](?=\d{3}\b)/g, '');
+  if (/^[-+]?\d+,\d+%?$/.test(s)) s = s.replace(',', '.'); // decimal comma: 7,5% or 0,05
   if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?%$/i.test(s)) return parseFloat(s) / 100;
   if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return parseFloat(s);
   return String(raw);
@@ -487,7 +490,7 @@ export class SheetView {
     this.fref.textContent = ref;
     Object.values(this.inputs).forEach((i) => i.parentElement.classList.remove('sel'));
     inp.parentElement.classList.add('sel');
-    if (focusCell) { const n = inp.value.length; requestAnimationFrame(() => { try { inp.setSelectionRange(n, n); } catch (_) {} }); }
+    if (focusCell) requestAnimationFrame(() => { const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // caret to the end, also after fast typing
   }
 
   commit(ref, keepDisplay) {
@@ -555,13 +558,15 @@ export class SheetView {
     else if (e.key === 'Tab') { e.preventDefault(); this.move(e.shiftKey ? -1 : 1, 0); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); this.move(0, 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); this.move(0, -1); }
-    else if (e.key === 'Escape') { this.inputs[this.sel].value = this.model.get(this.sel); this.inputs[this.sel].blur(); }
+    else if (e.key === 'Escape') { this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].blur(); }
   }
 
   move(dc, dr) {
     const [c, r] = splitRef(this.sel);
     const nc = Math.max(0, Math.min(COLS.length - 1, c + dc)), nr = Math.max(0, Math.min(ROWS - 1, r + dr));
-    this.inputs[refName(nc, nr)].focus();
+    const to = this.inputs[refName(nc, nr)];
+    if (to === document.activeElement) this.commit(this.sel); // at the edge of the grid: keep the cell, but still save it
+    else to.focus();
   }
 
   refresh() {
