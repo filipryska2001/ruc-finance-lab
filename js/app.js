@@ -315,7 +315,7 @@ function renderHome() {
     <section class="homehero">
       <div class="hero">
         <p class="eyebrow">Finance · Subject module 4/5</p>
-        <h1>A student experiment</h1>
+        <h1>A student project</h1>
         <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
         <div class="herobtns">
           <a class="btn primary big" href="${cont.href}">${last ? 'Continue' : 'Start practising'} →</a>
