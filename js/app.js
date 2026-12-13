@@ -118,9 +118,9 @@ function questionHTML(ex, inputs, { checkLabel = 'Check', extraButtons = '' } = 
 function wireQuestion(ex, st, persist) {
   const dataRaw = () => {
     const raw = {};
-    ex.data.forEach(([label, v], i) => {
-      raw['A' + (i + 1)] = label;
-      if (v !== '' && v !== null && v !== undefined) raw['B' + (i + 1)] = String(v);
+    // each row is [label, v1, v2, ...] and fills columns A, B, C, ...
+    ex.data.forEach((row, i) => {
+      row.forEach((v, c) => { if (v !== '' && v !== null && v !== undefined) raw['ABCDEFGH'[c] + (i + 1)] = String(v); });
     });
     return raw;
   };
