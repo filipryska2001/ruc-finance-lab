@@ -42,7 +42,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 8px 40px 56px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 22px; }
 .card { display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: transform .2s, box-shadow .2s, border-color .2s; min-height: 170px; }
 .card:not(.soon):hover { transform: translateY(-2px); border-color: var(--sage3); box-shadow: 0 2px 4px rgba(31,42,42,.04), 0 14px 32px rgba(47,93,80,.12); }
-.card.soon { background: transparent; box-shadow: none; border-style: dashed; cursor: default; color: var(--muted); }
+.card.soon { background: rgba(244,241,234,.78); box-shadow: none; border-style: dashed; cursor: default; color: var(--muted); }
 .cardnum { font-size: 1.9rem; font-weight: 300; color: var(--sage3); line-height: 1; letter-spacing: -.02em; }
 .card:not(.soon) .cardnum { color: var(--sage); }
 .cardtitle { font-weight: 600; margin: 12px 0 4px; line-height: 1.35; }
