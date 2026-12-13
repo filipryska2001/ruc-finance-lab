@@ -81,7 +81,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
             <div class="qhead"><span class="ql">${pi + 1}.${qi + 1}</span><div class="qt">${esc(q.q)}</div><span class="qp">${pts(q.points)} p</span></div>
             ${q.opts.map((o, oi) => `<label class="mcopt"><input type="radio" name="mc${pi}-${qi}" value="${oi}" ${cur.mc[`${pi}-${qi}`] === oi ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${LETTERS[oi]}) ${esc(o)}</span></label>`).join('')}
             <div class="fb"></div></div>`).join('')
-        : `${done ? '' : `<p><button class="btn small ghost loadData" data-pi="${pi}" title="Replaces everything in the spreadsheet with the numbers of this problem">Put this problem's numbers in the spreadsheet</button></p>`}
+        : `${done ? '' : `<p><button class="btn small ghost loadData" data-pi="${pi}" title="Replaces everything in the spreadsheet with the numbers of this problem">Paste the data</button></p>`}
           ${pr.parts.map((part, qi) => partHTML(pr, pi, part, qi)).join('')}
           ${done ? `<details class="examsol" open><summary>Step-by-step solution</summary><ol>${pr.steps.map((st) => `<li><div>${st.t}</div>${st.x ? `<code class="xl">${esc(st.x)}</code>` : ''}${st.v ? `<div class="sv">= <b>${st.v}</b></div>` : ''}</li>`).join('')}</ol></details>` : ''}`}
       </section>`;

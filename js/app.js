@@ -11,6 +11,7 @@ import L7 from './lectures/l7.js';
 import L8 from './lectures/l8.js';
 import L9 from './lectures/l9.js';
 import { renderExam } from './exam.js';
+import { explain } from './explain.js';
 
 const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
@@ -191,7 +192,7 @@ function questionHTML(ex, inputs) {
         <div class="sheethead">
           <h3>Spreadsheet</h3>
           <div>
-            <button class="btn small ghost" id="loadBtn" title="Put the given numbers in columns A and B">Reload data</button>
+            <button class="btn small ghost" id="loadBtn" title="Fills in the numbers from the question for you (labels in column A, values next to them). Try to place them yourself first.">Paste the data</button>
             <button class="btn small ghost" id="clearBtn">Clear</button>
           </div>
         </div>
@@ -211,7 +212,8 @@ function wireQuestion(ex, st, persist) {
     });
     return raw;
   };
-  if (!st.sheet) { st.sheet = dataRaw(); persist(); }
+  // the sheet starts empty: finding the numbers in the text is part of the exercise (Paste the data fills them in on request)
+  if (!st.sheet) { st.sheet = {}; persist(); }
   const model = new SheetModel(st.sheet);
   const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); });
   document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
@@ -242,6 +244,21 @@ function wireQuestion(ex, st, persist) {
     row.classList.add(r.ok ? 'ok' : 'bad');
     if (r.near) row.classList.add('near');
     fb.innerHTML = r.msg;
+    // "Explain my mistake": reads the spreadsheet and shows where the work goes wrong
+    row.querySelectorAll('.xpbtn, .xpbox').forEach((el) => el.remove());
+    if (!r.ok && !r.empty) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small ghost xpbtn'; btn.textContent = 'Explain my mistake';
+      btn.onclick = () => {
+        const old = row.querySelector('.xpbox');
+        if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
+        const box = document.createElement('div');
+        box.className = 'xpbox';
+        try { box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw()); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        row.appendChild(box); btn.textContent = 'Hide explanation';
+      };
+      row.appendChild(btn);
+    }
     return r;
   });
   // ---- hints: three per answer, opened one at a time, aimed at the first answer that is not yet correct ----
@@ -346,8 +363,8 @@ function renderHome() {
       <div class="howgrid">
         <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
         <div class="how"><span class="hownum">2</span><b>Practise or test</b><p>Train one exercise type at a time, or take a random test of 3, 5 or 10 questions for a score.</p></div>
-        <div class="how"><span class="hownum">3</span><b>Use the spreadsheet</b><p>The numbers are already in columns A and B. Use <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>PMT</code>, <code>NPV</code>, <code>IRR</code> and more.</p></div>
-        <div class="how"><span class="hownum">4</span><b>Check and learn</b><p>Type a number or a cell like <code>C4</code>. Stuck? Open hints one at a time, then compare with the worked solution.</p></div>
+        <div class="how"><span class="hownum">3</span><b>Use the spreadsheet</b><p>The spreadsheet starts empty. Type in the numbers from the question yourself, or press <b>Paste the data</b> if you get stuck. Use <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>PMT</code>, <code>NPV</code>, <code>IRR</code> and more.</p></div>
+        <div class="how"><span class="hownum">4</span><b>Check and learn</b><p>Type a number or a cell like <code>C4</code>. Stuck? Open hints one at a time. Wrong? Press <b>Explain my mistake</b> to see where it went wrong.</p></div>
       </div>
     </section>
   `));

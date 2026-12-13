@@ -41,7 +41,7 @@ function tokenize(src) {
 }
 
 // ---------- parser (recursive descent, Excel precedence) ----------
-function parse(src) {
+export function parse(src) {
   const toks = tokenize(src);
   let p = 0;
   const peek = () => toks[p];
