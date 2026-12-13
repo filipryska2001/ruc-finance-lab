@@ -1,6 +1,9 @@
 /* RUC Finance Lab: calm, Scandinavian-inspired look. Warm paper, soft sage, plenty of air.
    Learning-app patterns: a daily goal and streak, mastery levels per exercise type, a path of lectures with
    progress rings, a sticky feedback bar with clear right/wrong states, small celebrations, light and dark theme. */
+/* DM Sans, served from this site (no Google Fonts request). SIL Open Font License, see fonts/OFL.txt */
+@font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000; src: url(../fonts/dm-sans-latin-ext-opsz-normal.woff2) format("woff2-variations"), url(../fonts/dm-sans-latin-ext-opsz-normal.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-display: swap; font-weight: 100 1000; src: url(../fonts/dm-sans-latin-opsz-normal.woff2) format("woff2-variations"), url(../fonts/dm-sans-latin-opsz-normal.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 :root {
   --bg: #f4f1ea; --paper: #fffdf9; --field: #ffffff; --ink: #1f2a2a; --ink2: #3a4544; --muted: #6e7571; --line: #e5e0d5; --line2: #efebe3;
   --sage: #2f5d50; --sage-ink: #2f5d50; --sage2: #e3ebe4; --sage3: #9db3a2; --clay: #c47b5c; --clay2: #f6e8df; --clay3: #ecd3c4;
@@ -524,3 +527,37 @@ dialog.smalldlg { max-width: 560px; }
 
 .streaknote { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 14px; font-size: .84rem; color: var(--muted); line-height: 1.4; }
 .streaknote .leaf { flex: none; color: var(--sage); margin-top: 1px; }
+
+/* ---------- leaderboard + privacy ---------- */
+.foot a { color: inherit; }
+.lbhead { max-width: 720px; }
+.lbpanel { padding: 22px 28px; margin-top: 18px; max-width: 760px; }
+.lbpanel h2 { margin: 0 0 .4em; }
+.lbme p { margin: 0; }
+.lbform { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lbform input { flex: 1 1 200px; min-width: 0; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--field); color: var(--ink); font: inherit; outline: none; }
+.lbform input:focus { border-color: var(--sage3); }
+.lberr { color: var(--bad); min-height: 1.2em; margin: 6px 0 0; }
+.lbtabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--line2); }
+.lbtabs button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; padding: 6px 16px; border-radius: 99px; cursor: pointer; }
+.lbtabs button.on { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.lbnote { margin: 10px 0 6px; }
+.lbtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lbtable th { text-align: left; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.lbtable td { padding: 9px 10px; border-bottom: 1px solid var(--line2); }
+.lbtable .num { text-align: right; }
+.lbtable td:first-child { width: 2.5em; color: var(--muted); font-weight: 600; }
+.lbtable tr.top1 td:first-child { color: #c9a227; } .lbtable tr.top2 td:first-child { color: #9aa3a0; } .lbtable tr.top3 td:first-child { color: var(--clay); }
+.lbtable tr.me td { background: var(--sage2); font-weight: 600; }
+.lbtable tr.gap td { text-align: center; color: var(--muted); padding: 2px; }
+.youtag { font-size: .72rem; font-weight: 600; color: var(--bg); background: var(--sage); border-radius: 99px; padding: 1px 8px; vertical-align: 1px; }
+.privacy { max-width: 760px; padding: 26px 34px 18px; }
+.privacy h1 { margin-top: .2em; }
+.privacy h2 { font-size: 1.1rem; margin: 1.5em 0 .4em; }
+.privacy li { margin-bottom: .45em; }
+@media (max-width: 520px) { .lbpanel, .privacy { padding: 18px 18px; } .lbtable th:last-child, .lbtable td:last-child { display: none; } }
+.nav .navico { display: none; vertical-align: -3px; }
+@media (max-width: 720px) { .nav .navico { display: inline-block; } .nav .navlbl { display: none; } }
+@media (max-width: 560px) { .top { gap: 8px; padding: 10px 12px; } .topright { gap: 4px; } .nav a { padding: 6px 9px; } main { padding-left: 14px; padding-right: 14px; } }
+@media (max-width: 480px) { .top .logo { display: none; } .nav { margin-right: auto; } }
+@media (max-width: 350px) { .nav { gap: 0; padding: 3px; } .nav a { padding: 5px 7px; font-size: .8rem; } .top { gap: 6px; padding: 10px 8px; } .searchbtn, .iconbtn { width: 32px !important; height: 32px; } }
