@@ -518,7 +518,10 @@ export class SheetView {
     this.pop.classList.remove('hidden');
     const box = this.el.getBoundingClientRect(), r = inp.getBoundingClientRect();
     this.pop.style.left = Math.max(0, Math.min(r.left - box.left, box.width - 300)) + 'px';
-    this.pop.style.top = (r.bottom - box.top + 2) + 'px';
+    // the argument hint sits above the cell and lets clicks through, so cells below stay clickable
+    const hintOnly = !this.sugList.length;
+    this.pop.classList.toggle('passive', hintOnly);
+    this.pop.style.top = (hintOnly ? r.top - box.top - this.pop.offsetHeight - 4 : r.bottom - box.top + 2) + 'px';
     this.pop.querySelectorAll('.sug').forEach((d) => d.addEventListener('mousedown', (ev) => { ev.preventDefault(); this.acceptSuggest(d.dataset.f); }));
   }
   hideSuggest() { this.pop.classList.add('hidden'); this.sugList = []; this.sugIdx = 0; }
@@ -542,7 +545,7 @@ export class SheetView {
       this.suggest(inp); return true;
     }
     if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); this.acceptSuggest(this.sugList[this.sugIdx]); return true; }
-    if (e.key === 'Escape') { e.preventDefault(); this.hideSuggest(); return true; }
+    if (e.key === 'Escape') { this.hideSuggest(); return false; }
     return false;
   }
 
