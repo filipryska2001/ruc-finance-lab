@@ -923,8 +923,48 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
   root.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.setItem('rfl-theme', root.dataset.theme); } catch (_) {}
 });
-window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+// ---------- Apple-style motion: pages slide in the direction you move, a pill slides under the active tab ----------
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const TAB_ORDER = { learn: 0, exam: 1, leaderboard: 2, privacy: 3 };
+function place(hash) {
+  const p = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  const tab = { exam: 'exam', leaderboard: 'leaderboard', privacy: 'privacy' }[p[0]] || 'learn';
+  const depth = p[0] === 'l' ? (p[2] ? 2 : 1) : p[0] ? 1 : 0;
+  return { tab, depth };
+}
+function moveNavPill(animate = true) {
+  const nav = document.querySelector('.nav'); if (!nav) return;
+  let pill = nav.querySelector('.navpill');
+  if (!pill) { pill = document.createElement('span'); pill.className = 'navpill'; pill.setAttribute('aria-hidden', 'true'); nav.prepend(pill); }
+  const on = nav.querySelector('a.on');
+  if (!on) { pill.style.opacity = 0; return; }
+  if (!animate) pill.style.transition = 'none';
+  pill.style.opacity = 1;
+  pill.style.width = on.offsetWidth + 'px';
+  pill.style.transform = `translateX(${on.offsetLeft - 4}px)`;
+  if (!animate) { pill.offsetWidth; pill.style.transition = ''; }
+}
+let lastHash = location.hash;
+function navigate() {
+  const a = place(lastHash), b = place(location.hash);
+  lastHash = location.hash;
+  const dir = b.tab !== a.tab ? (TAB_ORDER[b.tab] > TAB_ORDER[a.tab] ? 'fwd' : 'back') : b.depth > a.depth ? 'fwd' : b.depth < a.depth ? 'back' : 'same';
+  document.documentElement.dataset.dir = dir;
+  const run = () => { route(); window.scrollTo(0, 0); moveNavPill(true); };
+  if (reduceMotion()) return run();
+  if (document.startViewTransition) { document.startViewTransition(run); return; }
+  run();
+  app.classList.remove('enter-fwd', 'enter-back', 'enter-same'); void app.offsetWidth; app.classList.add('enter-' + dir);
+}
+window.addEventListener('hashchange', navigate);
+window.addEventListener('resize', () => moveNavPill(false));
+document.fonts?.ready.then(() => moveNavPill(false));
+// the top bar gets a hairline and soft shadow once the page scrolls under it
+const topEl = document.querySelector('.top');
+const onScroll = () => topEl?.classList.toggle('scrolled', window.scrollY > 4);
+window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 // installable app with offline support
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
+moveNavPill(false);
 lbFlush(); // send points that were saved while offline
