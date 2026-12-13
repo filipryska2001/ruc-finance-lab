@@ -712,13 +712,6 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 .reveal { opacity: 0; transform: translateY(36px); transition: opacity .9s var(--spring), transform .9s var(--spring); }
 .reveal.in { opacity: 1; transform: none; }
 .bignums .reveal:nth-child(2) { transition-delay: .08s; } .bignums .reveal:nth-child(3) { transition-delay: .16s; } .bignums .reveal:nth-child(4) { transition-delay: .24s; }
-/* a big statement pinned in place that lights up word by word */
-.scrolly { height: 175vh; margin: 24px 0 0; }
-.scrollystick { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: center; }
-.bigline { max-width: 980px; margin: 0; font-size: clamp(1.9rem, 4.6vw, 3.9rem); line-height: 1.12; font-weight: 700; letter-spacing: -.035em; text-align: left; }
-.bigline span { color: var(--ink); opacity: .14; transition: opacity .5s var(--spring), color .5s; }
-.bigline span.lit { opacity: 1; }
-.bigline span:nth-last-child(-n+5).lit { color: var(--sage-ink); }
 /* the exam card zooms up to full size as it enters */
 .examhero.zoomin { --z: 1; transform: scale(calc(.9 + var(--z) * .1)); opacity: calc(.35 + var(--z) * .65); border-radius: calc(var(--radius) + (1 - var(--z)) * 26px); }
 .examhero.zoomin:hover { transform: scale(calc(.9 + var(--z) * .1)) translateY(-3px); }
@@ -777,29 +770,42 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 .bignum span { display: block; font-weight: 600; margin-top: 6px; }
 .bignum p { margin: 6px 0 0; color: var(--muted); font-size: .92rem; max-width: 24ch; }
 
-/* questions: smooth accordion */
-.faq { margin-top: 56px; }
-.faqitem { border-bottom: 1px solid var(--line); }
-.faqitem summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 2px; font-size: 1.12rem; font-weight: 600; }
-.faqitem summary::-webkit-details-marker { display: none; }
-.faqitem summary i { flex: none; position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--sage2); transition: transform .5s var(--spring); }
-.faqitem summary i::before, .faqitem summary i::after { content: ""; position: absolute; left: 7px; right: 7px; top: 12px; height: 2px; border-radius: 2px; background: var(--sage-ink); }
-.faqitem summary i::after { transform: rotate(90deg); transition: transform .5s var(--spring); }
-.faqitem[open] summary i { transform: rotate(180deg); } .faqitem[open] summary i::after { transform: rotate(0); }
-.faqbody p { margin: 0 0 20px; color: var(--ink2); max-width: 70ch; }
-.faqitem[open] .faqbody { animation: rise .5s var(--spring); }
-.faqitem summary:focus-visible { outline: 2px solid var(--sage3); outline-offset: 2px; border-radius: 8px; }
-
 @media (max-width: 860px) {
   .bignums { grid-template-columns: repeat(2, 1fr); }
   .gcard { flex-basis: 86%; min-height: 400px; padding: 26px 24px 0; }
-  .scrolly { height: 160vh; }
 }
 @media (max-width: 480px) { .gcard { flex-basis: 92%; } .bignums { gap: 28px 16px; } }
 
 /* reduced motion: everything visible, nothing pinned or moving */
 .still .reveal { opacity: 1; transform: none; transition: none; }
-.still .scrolly { height: auto; margin: 56px 0 8px; } .still .scrollystick { position: static; height: auto; }
 .still .homehero .hero, .still .examhero.zoomin { transform: none; opacity: 1; }
 .still .gcard:not(.cur) { transform: none; opacity: 1; }
 .still .gtrack { scroll-behavior: auto; }
+
+/* leaderboard preview at the bottom of the home page */
+.lbhome { margin-top: 56px; }
+.lbprev { padding: 22px 28px; margin-top: 14px; }
+.lbprev .lbtable tr:last-child td { border-bottom: 0; }
+.lbprevjoin { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.lbprevjoin p { margin: 0; max-width: 60ch; color: var(--ink2); }
+.lbprevme { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink2); }
+@media (max-width: 520px) { .lbprev { padding: 18px; } }
+
+/* more of Filip's pothos around the page: fixed ones at the edges, plus some that scroll with the home page */
+.p-hang-l { top: 60px; left: calc(50% - 860px); width: 120px; height: 372px; background-image: url(../img/pothos-hang.svg); }
+.p-hang-r { top: 60px; right: calc(50% - 850px); width: 104px; height: 322px; background-image: url(../img/pothos-hang.svg); transform: scaleX(-1); }
+.p-sprig-bl { bottom: -20px; left: 0; width: 300px; height: 171px; background-image: url(../img/pothos-sprig.svg); transform: rotate(-8deg); }
+.p-small-br { bottom: -30px; right: 0; width: 150px; height: 300px; background-image: url(../img/pothos-small.svg); }
+main { isolation: isolate; }
+.gallery, .bignums, .howto, .lbhome, .lecgrid, .review { position: relative; }
+.deco { position: absolute; z-index: -1; pointer-events: none; background: no-repeat center / contain; opacity: calc(var(--plant-op) * .9); }
+.deco-sprig1 { width: 260px; height: 149px; top: -70px; right: -40px; background-image: url(../img/pothos-sprig.svg); transform: rotate(14deg) scaleX(-1); }
+.deco-sprig2 { width: 240px; height: 137px; bottom: -60px; left: -60px; background-image: url(../img/pothos-sprig.svg); transform: rotate(-12deg); }
+.deco-small { width: 130px; height: 260px; top: -150px; right: -10px; background-image: url(../img/pothos-small.svg); }
+.deco-sprig3 { width: 200px; height: 114px; top: -26px; left: 42%; background-image: url(../img/pothos-sprig.svg); transform: rotate(4deg); }
+.deco-sprig4 { width: 200px; height: 114px; top: -40px; left: 18%; background-image: url(../img/pothos-sprig.svg); transform: rotate(-6deg) scaleX(-1); }
+.deco-hang { width: 110px; height: 341px; top: -60px; right: 30%; background-image: url(../img/pothos-hang.svg); opacity: calc(var(--plant-op) * .55); }
+/* the hanging vines and corner plants only where there is room beside the content */
+@media (max-width: 1840px) { .p-hang-l, .p-hang-r, .p-sprig-bl, .p-small-br { display: none; } }
+@media (max-width: 1100px) { .deco { opacity: calc(var(--plant-op) * .5); } }
+@media (max-width: 700px) { .deco-hang, .deco-sprig2, .deco-sprig3, .deco-sprig4 { display: none; } .deco-sprig1 { width: 160px; height: 92px; right: -30px; } .deco-small { width: 90px; height: 180px; right: -20px; } }

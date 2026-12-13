@@ -153,6 +153,25 @@ export function renderLeaderboard(app, { setTitle, toast, openSettings }) {
   }).catch((e) => { const el = document.getElementById('lbTable'); if (el) el.innerHTML = `<p class="muted">${esc(msg(e.code))}</p>`; });
 }
 
+// ---------- small preview for the home page: top 10 this month ----------
+export function renderLbPreview(el) {
+  if (!el) return;
+  const now = new Date();
+  const head = `<div class="sechead"><h2>Leaderboard</h2><a class="btn ghost small" href="#/leaderboard">See the full board →</a></div>`;
+  if (!lbEnabled()) { el.innerHTML = head + '<div class="panel lbprev"><p class="muted">Coming soon.</p></div>'; return; }
+  const me = lbJoined() ? `<p class="lbprevme">You are on the board as <b>${esc(lbNick())}</b>. Every exercise you solve gives 1 point.</p>`
+    : `<div class="lbprevjoin"><p>Join with a nickname and collect 1 point for every exercise you solve. It is optional, and you can leave at any time.</p><a class="btn primary" href="#/leaderboard">Join the leaderboard</a></div>`;
+  el.innerHTML = `${head}<div class="panel lbprev"><p class="muted small lbnote">Top 10 in ${monthName(now)}. The board starts again on the 1st of every month.</p><div class="lbprevtable"><p class="muted">Loading…</p></div>${me}</div>`;
+  api('lb_board', { p_board: 'month', p_token: lb.token || null }).then((r) => {
+    const t = el.querySelector('.lbprevtable'); if (!t) return;
+    const rows = (r.rows || []).filter((x) => x.rank <= 10 || x.me).slice(0, 11);
+    if (!rows.length) { t.innerHTML = `<p class="muted">No points yet this month. Solve an exercise to be first!</p>`; return; }
+    t.innerHTML = `<table class="lbtable"><thead><tr><th>#</th><th>Nickname</th><th class="num">Points</th></tr></thead><tbody>
+      ${rows.map((x) => `<tr class="${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' + x.rank : ''}"><td>${x.rank}</td><td>${esc(x.nickname)}${x.me ? ' <span class="youtag">you</span>' : ''}</td><td class="num">${x.points}</td></tr>`).join('')}
+      </tbody></table>`;
+  }).catch((e) => { const t = el.querySelector('.lbprevtable'); if (t) t.innerHTML = `<p class="muted">${esc(msg(e.code))}</p>`; });
+}
+
 // ---------- settings section ----------
 export function lbSettingsHTML() {
   if (!lbEnabled()) return '';
