@@ -168,15 +168,17 @@ function wireQuestion(ex, st, persist) {
     const ai = firstOpen();
     if (ai < 0) { hintsEl.innerHTML = '<h3>Hints</h3><p class="muted small">All your answers are correct, so there is nothing left to hint at.</p>'; return; }
     const list = hintsFor(ex, ai);
-    const open = Math.min(st.hintsOpen[ai] || 0, list.length);
+    // exercise-wide hints keep one shared counter; per-answer hints count per answer
+    const hk = Array.isArray(ex.answers[ai].hints) || !Array.isArray(ex.hints) ? ai : 'ex';
+    const open = Math.min(st.hintsOpen[hk] || 0, list.length);
     const doneBefore = ai > 0 ? `You have ${ai === 1 ? 'the first part' : `the first ${ai} parts`} right. ` : '';
     hintsEl.innerHTML = `<h3>Hints</h3>
-      <p class="muted small">${doneBefore}${ex.answers.length > 1 ? `These hints are for <b>${esc(ex.answers[ai].label)}</b>.` : 'Open a hint only when you are stuck.'}</p>
+      <p class="muted small">${doneBefore}${ex.answers.length > 1 ? (hk === 'ex' ? `Next to solve: <b>${esc(ex.answers[ai].label)}</b>.` : `These hints are for <b>${esc(ex.answers[ai].label)}</b>.`) : 'Open a hint only when you are stuck.'}</p>
       ${list.map((t, i) => i < open
         ? `<div class="hint open"><span class="hn">${i + 1}</span><div>${t}</div></div>`
         : `<button class="hint closed" data-i="${i}" ${i === open ? '' : 'disabled'}><span class="hn">${i + 1}</span><span>${i === open ? `Show hint ${i + 1}` : `Hint ${i + 1}`}</span><span class="hk">${['Where to start', 'How to set it up', 'The last step'][i] || ''}</span></button>`).join('')}`;
     const b = hintsEl.querySelector('.hint.closed:not([disabled])');
-    if (b) b.onclick = () => { st.hintsOpen[ai] = open + 1; persist(); renderHints(); };
+    if (b) b.onclick = () => { st.hintsOpen[hk] = open + 1; persist(); renderHints(); };
   };
   renderHints();
   let hintTimer;
