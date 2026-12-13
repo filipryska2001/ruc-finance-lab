@@ -38,12 +38,38 @@ activity.days = activity.days || {};
 const GOAL = () => activity.goal || 3;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayCount = () => activity.days[dayKey()] || 0;
-function streak() {
-  const d = new Date();
-  if (!activity.days[dayKey(d)]) d.setDate(d.getDate() - 1); // today not done yet: the streak can still be alive from yesterday
-  let n = 0;
-  while (activity.days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
-  return n;
+// Streak: forgiving on purpose. It does not reset after one day off. It stays alive as long as you solve
+// at least STREAK_MIN exercises in every STREAK_DAYS-day window. The number shown is the days since the streak began.
+const STREAK_DAYS = 5, STREAK_MIN = 3;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayDiff = (a, b) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS);
+const DAY_MS = 86400000;
+const countOn = (d) => activity.days[dayKey(d)] || 0;
+const windowCount = (end) => { let n = 0; for (let i = 0; i < STREAK_DAYS; i++) n += countOn(addDays(end, -i)); return n; };
+function streakInfo(now = new Date()) {
+  const keys = Object.keys(activity.days).filter((k) => activity.days[k] > 0).sort();
+  if (!keys.length) return { days: 0, start: null };
+  const [y, m, dd] = keys[0].split('-').map(Number);
+  let d = new Date(y, m - 1, dd), start = null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (; d <= today; d = addDays(d, 1)) {
+    if (!start && countOn(d) > 0) start = new Date(d);
+    // a full window that has ended (before today) with too few solves breaks the streak
+    if (start && d < today && dayDiff(start, d) >= STREAK_DAYS - 1 && windowCount(d) < STREAK_MIN) start = null;
+  }
+  if (!start) return { days: 0, start: null };
+  // the window that must still be filled: it ends today, or at the end of the first full window
+  const due = dayDiff(start, today) >= STREAK_DAYS - 1 ? today : addDays(start, STREAK_DAYS - 1);
+  let have = 0; for (let i = 0; i < STREAK_DAYS; i++) { const x = addDays(due, -i); if (x <= today && x >= start) have += countOn(x); }
+  return { days: dayDiff(start, today) + 1, start, due, need: Math.max(0, STREAK_MIN - have) };
+}
+const streak = () => streakInfo().days;
+function streakNote() {
+  const s = streakInfo();
+  if (!s.days) return `Start a streak: solve ${STREAK_MIN} exercises within ${STREAK_DAYS} days.`;
+  if (!s.need) return `Your streak is safe. Keep solving ${STREAK_MIN} exercises every ${STREAK_DAYS} days.`;
+  const when = dayDiff(new Date(), s.due) === 0 ? 'today' : dayDiff(new Date(), s.due) === 1 ? 'tomorrow' : s.due.toLocaleDateString('en-GB', { weekday: 'long' });
+  return `Solve ${s.need} more by ${when} to keep your streak.`;
 }
 function recordSolve(times = 1) {
   const k = dayKey();
@@ -81,7 +107,7 @@ function updateTopbar() {
   if (!el) return;
   const s = streak(), t = todayCount(), g = GOAL();
   el.innerHTML = `
-    <span class="chip ${s ? 'on' : ''}" title="Days in a row with at least one solved exercise">${LEAF}<b>${s}</b><span class="chiplbl"> day${s === 1 ? '' : 's'}</span></span>
+    <span class="chip ${s ? 'on' : ''}" title="${esc(streakNote())} (the streak lasts while you solve ${STREAK_MIN} exercises within any ${STREAK_DAYS} days)">${LEAF}<b>${s}</b><span class="chiplbl"> day${s === 1 ? '' : 's'}</span></span>
     <span class="chip goalchip ${t >= g ? 'done' : ''}" title="Today's goal: solve ${g} exercises. Click to change it." role="button" tabindex="0">${ring(t / g, { size: 22, w: 3 })}<b>${Math.min(t, g)}/${g}</b><span class="chiplbl"> today</span></span>`;
 }
 const LEAF = '<svg class="leaf" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 4C11 4 5 8.5 5 15c0 1.7.5 3.2 1.3 4.4L4 21.7l1.3 1.3 2.4-2.4C8.9 21.5 10.3 22 12 22c6.5 0 10-6 8-18Zm-8 15.5c-1 0-2-.3-2.8-.8 2.2-3.4 5-6.1 8.3-8.2-3.9 1.4-7.1 4-9.4 7.1-.4-.8-.6-1.7-.6-2.6C7.5 10.4 11.6 7 18.4 6.6c1 7.6-1.6 12.9-6.4 12.9Z" fill="currentColor"/></svg>';
@@ -329,6 +355,7 @@ function renderHome() {
           <div><h3>Today</h3><p class="todaymsg">${t >= g ? 'Daily goal reached. Nice work!' : t ? `${g - t} more to reach today’s goal.` : `Solve ${g} exercises to reach today’s goal.`}</p></div>
         </div>
         <div class="week">${week.map((d) => `<span class="wd ${d.on ? 'on' : ''} ${d.today ? 'now' : ''}"><i>${d.on ? '✓' : ''}</i>${d.l}</span>`).join('')}</div>
+        <p class="streaknote">${LEAF}<span>${esc(streakNote())}</span></p>
         <div class="todaystats">
           <div><b>${s}</b><span>day streak</span></div>
           <div><b>${totalDone}<small>/${total}</small></b><span>types solved</span></div>
