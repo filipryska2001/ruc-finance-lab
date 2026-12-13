@@ -1,0 +1,39 @@
+// Short, plain-language privacy note (GDPR art. 13 information in simple words).
+import { lbEnabled } from './leaderboard.js';
+
+const REPO = 'https://github.com/filipryska2001/ruc-finance-lab';
+
+export function renderPrivacy(app, { setTitle }) {
+  setTitle('Privacy');
+  app.innerHTML = `
+    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> Privacy</nav>
+    <article class="panel prose privacy">
+      <p class="eyebrow">Last updated 13 December 2026</p>
+      <h1>Privacy note</h1>
+      <p><b>Short version:</b> no account, no cookies, no tracking, no ads. Your progress stays in your own browser. The leaderboard is optional, and if you join, only a nickname, your points and the date you last practised are saved.</p>
+
+      <h2>Who runs this site</h2>
+      <p>RUC Finance Lab is a free, unofficial study tool made by a student. It is not run by Roskilde University. Questions or requests: open an issue on <a href="${REPO}/issues" rel="noopener">GitHub</a>.</p>
+
+      <h2>What stays in your browser</h2>
+      <p>Your progress, answers, tests, mock exams, streak, daily goal and theme are saved in your browser's local storage. They never leave your device unless you save a backup file yourself. This storage is needed for the site to work, so there is no cookie banner. To delete it, use <b>Settings → Reset everything</b> or clear your browser's site data.</p>
+
+      <h2>Hosting</h2>
+      <p>The site is hosted on GitHub Pages. Like every web host, GitHub receives your IP address when your browser loads the pages, to deliver them and keep the service secure. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub's privacy statement</a>. The font and all other files are served from this site itself. No requests go to Google or any other third party.</p>
+
+      <h2>The leaderboard (optional)</h2>
+      ${lbEnabled() ? '' : '<p><i>The leaderboard is not switched on yet. This section explains how it will work.</i></p>'}
+      <p>Nothing is sent to the leaderboard unless you choose to join with a nickname. If you join:</p>
+      <ul>
+        <li><b>What is saved:</b> your nickname, your points per month, the date you joined and when you last earned a point. A random code from your browser is saved in scrambled (hashed) form, so only your browser can add points or remove you. No email, no real name, no login.</li>
+        <li><b>Who can see it:</b> anyone visiting the leaderboard sees nicknames, points and the last date practised. So please use a nickname, not your real name.</li>
+        <li><b>Where:</b> on a database run by Supabase, in its EU data centre in Frankfurt, Germany. Supabase keeps short technical request logs (which include IP addresses) for security. See <a href="https://supabase.com/privacy" rel="noopener">Supabase's privacy policy</a>.</li>
+        <li><b>Why (legal basis):</b> your consent, given by pressing Join (GDPR art. 6(1)(a)). You can take it back at any time.</li>
+        <li><b>How long:</b> until you leave. If you earn no points for 12 months, your entry is deleted automatically. The monthly board starts again on the 1st of each month. The all-time board keeps your total until you leave.</li>
+        <li><b>Leave at any time:</b> <b>Settings → Remove me from the leaderboard</b> deletes your nickname and all your points from the server straight away. If you have lost access to the browser you joined from, open an issue on GitHub with your nickname.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct or delete your data, and you can complain to a data protection authority. In Denmark that is <a href="https://www.datatilsynet.dk" rel="noopener">Datatilsynet</a>.</p>
+    </article>`;
+}

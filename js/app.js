@@ -12,6 +12,8 @@ import L8 from './lectures/l8.js';
 import L9 from './lectures/l9.js';
 import { renderExam } from './exam.js';
 import { explain } from './explain.js';
+import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard } from './leaderboard.js';
+import { renderPrivacy } from './privacy.js';
 
 const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
@@ -76,6 +78,7 @@ function recordSolve(times = 1) {
   const before = activity.days[k] || 0;
   activity.days[k] = before + times;
   save(AKEY, activity);
+  lbAward(times); // only does something if the student joined the leaderboard
   updateTopbar();
   return before < GOAL() && activity.days[k] >= GOAL(); // true when this solve completed the daily goal
 }
@@ -835,7 +838,7 @@ function wireFormulas(l) {
 }
 
 // ----- settings: daily goal, backup and restore, reset -----
-const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme'];
+const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme', 'rfl-lb-v1'];
 function openSettings() {
   const d = document.getElementById('setDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'setDlg', className: 'smalldlg' }));
   const g = GOAL();
@@ -848,6 +851,10 @@ function openSettings() {
     <h3>Your progress</h3>
     <p class="muted small">Progress lives in this browser only. Save a backup file to move it to another computer or phone, then load it there.</p>
     <div class="checkrow"><button class="btn ghost" data-x="export">↓ Save backup</button><label class="btn ghost">↑ Load backup<input type="file" accept=".json,application/json" hidden data-x="import"></label><button class="btn ghost danger" data-x="reset">Reset everything</button></div>
+    ${lbEnabled() ? '<p class="muted small">Reset does not touch the leaderboard. To leave it, use <b>Remove me</b> below.</p>' : ''}
+    ${lbSettingsHTML()}
+    <h3>Privacy</h3>
+    <p class="muted small">No account, no cookies, no tracking. <a href="#/privacy" data-x="close">Read the privacy note</a>.</p>
     <h3>Shortcuts</h3>
     <p class="muted small">Press <span class="kbd">?</span> anywhere to see all keyboard shortcuts, and <span class="kbd">Ctrl K</span> to search.</p>`;
   d.onclick = (ev) => {
@@ -855,6 +862,7 @@ function openSettings() {
     if (!b) return;
     if (b.dataset.goal) { activity.goal = +b.dataset.goal; save(AKEY, activity); updateTopbar(); openSettings(); if (!location.hash || location.hash === '#/') renderHome(); toast(`Daily goal set to <b>${b.dataset.goal}</b> exercise${b.dataset.goal === '1' ? '' : 's'}.`); }
     else if (b.dataset.x === 'close') d.close();
+    else if (b.dataset.x === 'lbremove') return;
     else if (b.dataset.x === 'theme') document.getElementById('themeBtn')?.click();
     else if (b.dataset.x === 'export') {
       const data = { app: 'ruc-finance-lab', version: 1, saved: new Date().toISOString(), data: Object.fromEntries(STORE_KEYS.map((k) => [k, localStorage.getItem(k)])) };
@@ -863,7 +871,7 @@ function openSettings() {
       a.download = `finance-lab-backup-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } else if (b.dataset.x === 'reset') {
       if (!window.confirm('Delete all your progress, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
-      STORE_KEYS.filter((k) => k !== 'rfl-theme').forEach((k) => localStorage.removeItem(k));
+      STORE_KEYS.filter((k) => k !== 'rfl-theme' && k !== 'rfl-lb-v1').forEach((k) => localStorage.removeItem(k));
       location.hash = '#/'; location.reload();
     }
   };
@@ -877,6 +885,7 @@ function openSettings() {
       location.reload();
     } catch (_) { window.alert('That file is not a Finance Lab backup.'); }
   };
+  wireLbSettings(d, { rerender: openSettings, toast, after: () => { if (/^#\/leaderboard/.test(location.hash)) route(); } });
   if (!d.open) d.showModal();
 }
 
@@ -889,7 +898,7 @@ function route() {
   document.getElementById('palette')?.remove();
   updateTopbar();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', (a.dataset.nav === 'exam') === (parts[0] === 'exam')));
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ exam: 'exam', leaderboard: 'leaderboard' }[parts[0]] || 'learn')));
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);
     if (l) {
@@ -900,6 +909,8 @@ function route() {
     }
   }
   if (parts[0] === 'exam') return renderExam(app, { gradeOne, setTitle });
+  if (parts[0] === 'leaderboard') return renderLeaderboard(app, { setTitle, toast, openSettings });
+  if (parts[0] === 'privacy') return renderPrivacy(app, { setTitle });
   renderHome();
 }
 // light / dark theme (follows the system until the student picks one)
@@ -916,3 +927,4 @@ window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); })
 // installable app with offline support
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
+lbFlush(); // send points that were saved while offline
