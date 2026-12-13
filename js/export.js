@@ -3,7 +3,7 @@
 // with their own spreadsheet cells (formulas kept live), their answers, the correct answers and the solution.
 import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
-import { SheetModel, parseLiteral, parse } from './sheet.js';
+import { SheetModel, parseLiteral, parse, closeBrackets } from './sheet.js';
 
 // ---------- tiny zip writer (stored, no compression) ----------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -137,7 +137,7 @@ function exerciseSheet(name, title, ex, st, extra) {
   const model = new SheetModel(raw);
   for (const ref in raw) {
     const m = ref.match(/^([A-H])(\d+)$/); if (!m) continue;
-    const col = m[1].charCodeAt(0) - 65, row = +m[2] - 1, r = raw[ref];
+    const col = m[1].charCodeAt(0) - 65, row = +m[2] - 1, r = closeBrackets(raw[ref]);
     let v; try { v = model.value(ref); } catch (_) { v = ''; }
     // a formula our sheet cannot read (like "=PV(") would make Excel refuse the file, so it goes in as text
     let ok = r[0] === '='; if (ok) { try { parse(r.slice(1)); } catch (_) { ok = false; } }

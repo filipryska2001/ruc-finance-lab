@@ -88,17 +88,20 @@ export function parse(src) {
     if (t.t === 'num') return { k: 'num', v: t.v };
     if (t.t === 'ref') return { k: 'ref', v: t.v };
     if (t.t === 'range') return { k: 'range', a: t.a, b: t.b };
-    if (t.t === '(') { const e = compare(); if (!peek() || next().t !== ')') err('#ERROR!'); return e; }
+    // like Excel, a missing ) at the very end is added for you
+    if (t.t === '(') { const e = compare(); if (!peek()) return e; if (next().t !== ')') err('#ERROR!'); return e; }
     if (t.t === 'name') {
       if (peek() && peek().t === '(') {
         next();
         const args = [];
         if (peek() && peek().t === ')') { next(); return { k: 'fn', name: t.v, args }; }
+        if (!peek()) err('#ERROR!'); // just "=PV(" with nothing typed yet
         for (;;) {
-          if (peek() && (peek().t === ',' || peek().t === ')')) args.push({ k: 'empty' });
+          // an empty argument (",," or a comma at the end) counts as left out, so it uses its default (usually 0)
+          if (!peek() || peek().t === ',' || peek().t === ')') args.push({ k: 'empty' });
           else args.push(compare());
           const s = next();
-          if (!s) err('#ERROR!');
+          if (!s) break; // missing ) at the very end: close it, like Excel
           if (s.t === ')') break;
           if (s.t !== ',') err('#ERROR!');
         }
@@ -114,6 +117,14 @@ export function parse(src) {
   const ast = compare();
   if (p < toks.length) err('#ERROR!');
   return ast;
+}
+
+// Like Excel: when a formula is saved with brackets left open, add the missing ) at the end.
+export function closeBrackets(raw) {
+  if (typeof raw !== 'string' || raw[0] !== '=') return raw;
+  let open = 0;
+  for (const c of raw) { if (c === '(') open++; else if (c === ')' && open > 0) open--; }
+  return open > 0 ? raw + ')'.repeat(open) : raw;
 }
 
 function splitRef(r) { const m = r.match(/^([A-Z])(\d+)$/); return [COLS.indexOf(m[1]), parseInt(m[2], 10) - 1]; }
@@ -496,7 +507,8 @@ export class SheetView {
   commit(ref, keepDisplay) {
     const inp = this.inputs[ref];
     const before = this.model.get(ref);
-    const val = inp.value.trim();
+    const val = closeBrackets(inp.value.trim());
+    if (val !== inp.value) inp.value = val;
     if (val !== before) { this.model.set(ref, val); this.onChange(this.model.raw); }
     if (this.editing === ref) this.editing = null;
     this.refresh(keepDisplay ? null : undefined);
