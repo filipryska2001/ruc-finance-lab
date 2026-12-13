@@ -200,7 +200,7 @@ function renderHome() {
   app.appendChild(h(`
     <section class="hero">
       <p class="eyebrow">Finance · Subject module 4/5</p>
-      <h1>Learn finance by doing the maths.</h1>
+      <h1>A student experiment</h1>
       <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
       <p class="muted small">Progress is saved in this browser only.${total ? ` ${totalDone} of ${total} exercise types solved.` : ''}</p>
     </section>
