@@ -2,7 +2,7 @@
 import { SITE } from './site.js';
 import { lbEnabled } from './leaderboard.js';
 
-const REPO = 'https://github.com/filipryska2001/ruc-finance-lab';
+const REPO = 'https://github.com/filipryska2001/study-greenhouse';
 
 export function renderPrivacy(app, { setTitle }) {
   setTitle('Privacy');
