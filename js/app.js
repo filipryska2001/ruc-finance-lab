@@ -14,6 +14,7 @@ import L9 from './lectures/l9.js';
 import { renderExam } from './exam.js';
 import { explain } from './explain.js';
 import { SITE } from './site.js';
+import { mountGreenhouse } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 
@@ -480,7 +481,7 @@ function renderHome() {
       }).join('')}
     </section>
 
-    <section class="gallery reveal" aria-label="What you get"><i class="deco deco-sprig1" aria-hidden="true"></i>
+    <section class="gallery reveal" aria-label="What you get">
       <div class="sechead"><h2>What you get</h2><span class="muted small">Swipe, drag or use the arrows</span></div>
       <div class="gtrack" tabindex="0">${GALLERY.map((g, i) => `<article class="gcard g${i}" aria-roledescription="slide" aria-label="${i + 1} of ${GALLERY.length}">
         <p class="eyebrow">${g.k}</p><h3>${g.t}</h3><p class="gtext">${g.p}</p><div class="gvis" aria-hidden="true">${g.v}</div>
@@ -488,11 +489,11 @@ function renderHome() {
       <div class="gnav"><button class="gbtn gprev" aria-label="Previous">‹</button><div class="gdots">${GALLERY.map((_, i) => `<button aria-label="Show ${i + 1}"${i ? '' : ' class="on"'}></button>`).join('')}</div><button class="gbtn gnext" aria-label="Next">›</button></div>
     </section>
 
-    <section class="bignums" aria-label="In numbers"><i class="deco deco-sprig2" aria-hidden="true"></i>
+    <section class="bignums" aria-label="In numbers">
       ${[[LECTURES.length, 'lectures', 'Everything in the course except the review week'], [LECTURES.reduce((a, l) => a + l.exercises.length, 0), 'exercise types', 'Each one with new numbers every time'], [3, 'hints each', 'Opened one at a time, only if you need them'], [100, 'points', 'In a full mock exam, built like the real one']].map(([n, u, d]) => `<div class="bignum reveal"><b data-to="${n}">${n}</b><span>${u}</span><p>${d}</p></div>`).join('')}
     </section>
 
-    <section class="howto reveal"><i class="deco deco-sprig4" aria-hidden="true"></i>
+    <section class="howto reveal">
       <h2>How it works</h2>
       <div class="howgrid">
         <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
@@ -503,7 +504,7 @@ function renderHome() {
       <p class="muted small tipline">Tip: press <span class="kbd">Ctrl K</span> or <span class="kbd">/</span> to search for any exercise, and <span class="kbd">?</span> for all keyboard shortcuts. Use ⚙ to set your daily goal or move your progress to another device.</p>
     </section>
 
-    <section class="lbhome reveal" aria-label="Leaderboard"><i class="deco deco-small" aria-hidden="true"></i><i class="deco deco-sprig3" aria-hidden="true"></i><div class="lbin"></div></section>
+    <section class="lbhome reveal" aria-label="Leaderboard"><div class="lbin"></div></section>
   `));
   wireHomeMotion();
 }
@@ -1065,6 +1066,9 @@ const onScroll = () => topEl?.classList.toggle('scrolled', window.scrollY > 4);
 window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 // installable app with offline support
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// a different greenhouse behind the page on every load (?scene=N shows layout N)
+const sceneQ = new URLSearchParams(location.search).get('scene');
+try { mountGreenhouse(document.getElementById('greenhouse'), sceneQ === null ? undefined : +sceneQ); } catch (e) { console.warn(e); }
 route();
 moveNavPill(false);
 lbFlush(); // send points that were saved while offline

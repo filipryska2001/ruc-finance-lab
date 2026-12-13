@@ -56,7 +56,6 @@ h3 { font-size: .76rem; font-weight: 600; text-transform: uppercase; letter-spac
 .plant { position: absolute; background-repeat: no-repeat; background-size: contain; opacity: var(--plant-op); transition: opacity .25s; }
 /* Filip's own plant: a marbled pothos trailing from a sage tulip pot */
 .p-pothos-l { top: 64px; left: 0; width: 200px; height: 692px; background-image: url(../img/pothos-a.svg); }
-.p-pothos-r { top: 26%; right: 6px; width: 170px; height: 298px; background-image: url(../img/plant-snake.svg); }
 @media (max-width: 1600px) { .plant { opacity: calc(var(--plant-op) * .7); } }
 @media (max-width: 1400px) { .plant { opacity: calc(var(--plant-op) * .5); } }
 @media (max-width: 700px) { .p-pothos-l { width: 120px; height: 415px; top: 60px; } .p-pothos-r { display: none; } }
@@ -797,17 +796,9 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 /* no plant is ever cut by a hard edge: every plant sits fully inside the window, and its edges fade out softly */
 .plant, .deco { -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; }
 /* more of Filip's pothos around the page: fixed ones at the edges, plus some that scroll with the home page */
-.p-sprig-bl { bottom: 10px; left: 14px; width: 220px; height: 138px; background-image: url(../img/plant-succulent.svg); }
-.p-mid-l { top: 56%; left: calc(50% - 920px); width: 180px; height: 180px; background-image: url(../img/plant-fern.svg); }
-.p-small-br { bottom: 6px; right: 14px; width: 140px; height: 305px; background-image: url(../img/plant-fiddle.svg); }
 main { isolation: isolate; }
 .gallery, .bignums, .howto, .lbhome, .lecgrid, .review { position: relative; }
 .deco { position: absolute; z-index: -1; pointer-events: none; background: no-repeat center / contain; opacity: calc(var(--plant-op) * .9); }
-.deco-sprig1 { width: 90px; height: 160px; top: -150px; right: 4%; background-image: url(../img/plant-cactus.svg); }
-.deco-sprig2 { width: 230px; height: 118px; bottom: -70px; left: 0; background-image: url(../img/plant-olive.svg); }
-.deco-small { width: 110px; height: 161px; bottom: -150px; right: 3%; background-image: url(../img/plant-calathea.svg); }
-.deco-sprig3 { width: 74px; height: 97px; top: -40px; left: 150px; background-image: url(../img/plant-monstera.svg); }
-.deco-sprig4 { width: 150px; height: 94px; top: -50px; left: 22%; background-image: url(../img/plant-succulent.svg); }
 /* the hanging vines and corner plants only where there is room beside the content */
 @media (max-width: 1600px) { .p-pothos-r { width: 96px; height: 168px; right: 2px; } }
 @media (max-width: 1840px) { .p-mid-l, .p-sprig-bl, .p-small-br { display: none; } }
@@ -829,7 +820,6 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .examhero::before { content: ""; position: absolute; inset: 0; width: auto; height: auto; background-color: transparent; background-image: linear-gradient(rgba(255,255,255,.07) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(255,255,255,.07) 1.5px, transparent 1.5px); background-size: 64px 64px; pointer-events: none; border-radius: inherit; }
 .examhero > * { position: relative; }
 @media (max-width: 700px) { .homehero::before { top: 0; width: 160%; } }
-@media (max-width: 700px) { .deco-hang, .deco-sprig2, .deco-sprig3, .deco-sprig4 { display: none; } .deco-sprig1 { width: 160px; height: 92px; right: -30px; } .deco-small { width: 90px; height: 180px; right: -20px; } }
 
 /* Report a mistake */
 .linkbtn { background: none; border: 0; padding: 4px 0; font: inherit; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
@@ -843,3 +833,54 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .reportform .rstatus { color: var(--clay); min-height: 1em; margin: 6px 0; }
 .reportform .rbtns { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .reportform .rbtns a { color: var(--muted); }
+
+/* ---------- the greenhouse behind every page (js/greenhouse.js, 20 layouts, new one each load) ---------- */
+:root {
+  --gh-sky1: #fbf3df; --gh-sky2: #eef0e2; --gh-air: #f1efe4; --gh-frame: #8fa597; --gh-floor: #dcd8c6; --gh-path: #d2c7b0; --gh-stone: #e4dccb; --gh-stoneb: #cfc7b6;
+  --gh-water: #a9c7c0; --gh-sand: #ead9b8; --gh-sandpath: #f2e4c6; --gh-gravel: #e2d9c4; --gh-rock: #c9b9a0;
+  --gh-l1: #a8c69a; --gh-l2: #7faa73; --gh-l3: #5f8f5e; --gh-l4: #4c7a50; --gh-stem: #6f9465; --gh-vein: #d9e8cf;
+  --gh-flower: #e98a57; --gh-beak: #d9653f; --gh-cactus: #8fb07f; --gh-agave: #9fb7a3; --gh-pot: #d9a58a; --gh-trunk: #8a7a62; --gh-olive: #9fb09a; --gh-lav: #a993c8;
+  --gh-pitcher: #a96a6a; --gh-trap: #8fb06a; --gh-tooth: #c46a5a; --gh-dew: #e86f8a; --gh-orchid: #e7b8d0; --gh-lily: #f2c6d4;
+  --gh-op: .62; --gh-veil: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+:root[data-scene="desert"] { --gh-sky1: #fdf0d6; --gh-sky2: #f6ead2; --gh-air: #f5ecda; --gh-floor: #ead9b8; --gh-l1: #b5c99a; --gh-l2: #9cb486; --gh-l3: #8aa478; }
+:root[data-scene="carnivore"] { --gh-floor: #cfd2bb; --gh-l1: #9fbf7f; --gh-l2: #77a060; --gh-sky2: #e7eddc; }
+:root[data-scene="grotto"] { --gh-sky1: #eef3ea; --gh-sky2: #e2ebe2; --gh-floor: #d3d8c8; }
+:root[data-scene="med"] { --gh-sky1: #fbf1dc; --gh-floor: #e6dcc4; }
+:root[data-theme="dark"] {
+  --gh-sky1: #1b2724; --gh-sky2: #16201e; --gh-air: #141c1a; --gh-frame: #5d7a6c; --gh-floor: #1a2421; --gh-path: #232d2a; --gh-stone: #2a3531; --gh-stoneb: #2f3a36;
+  --gh-water: #24403c; --gh-sand: #2c2a22; --gh-sandpath: #353126; --gh-gravel: #29291f; --gh-rock: #3a362c;
+  --gh-l1: #3e6a50; --gh-l2: #335c45; --gh-l3: #2a4f3b; --gh-l4: #224432; --gh-stem: #3f6a52; --gh-vein: #5f8a72;
+  --gh-flower: #b8683f; --gh-beak: #a34f30; --gh-cactus: #47704f; --gh-agave: #4c6b5a; --gh-pot: #6e4a3a; --gh-trunk: #5a4c3c; --gh-olive: #4d6355; --gh-lav: #6b5a88;
+  --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
+  --gh-op: .55; --gh-veil: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --gh-sky1: #1b2724; --gh-sky2: #16201e; --gh-air: #141c1a; --gh-frame: #5d7a6c; --gh-floor: #1a2421; --gh-path: #232d2a; --gh-stone: #2a3531; --gh-stoneb: #2f3a36;
+  --gh-water: #24403c; --gh-sand: #2c2a22; --gh-sandpath: #353126; --gh-gravel: #29291f; --gh-rock: #3a362c;
+  --gh-l1: #3e6a50; --gh-l2: #335c45; --gh-l3: #2a4f3b; --gh-l4: #224432; --gh-stem: #3f6a52; --gh-vein: #5f8a72;
+  --gh-flower: #b8683f; --gh-beak: #a34f30; --gh-cactus: #47704f; --gh-agave: #4c6b5a; --gh-pot: #6e4a3a; --gh-trunk: #5a4c3c; --gh-olive: #4d6355; --gh-lav: #6b5a88;
+  --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
+  --gh-op: .55; --gh-veil: color-mix(in srgb, var(--bg) 78%, transparent);
+} }
+.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--gh-op); }
+.gh-scene { width: 100%; height: 100%; display: block; }
+/* a soft veil over the middle keeps all text easy to read; the plants stay clear at the sides */
+.gh-veil { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0, var(--gh-veil) min(22vw, 360px), var(--gh-veil) calc(100% - min(22vw, 360px)), transparent 100%); }
+@media (max-width: 900px) { .gh-veil { background: var(--gh-veil); } }
+.gh-air { fill: var(--gh-air); } .gh-floor { fill: var(--gh-floor); } .gh-sand { fill: var(--gh-sand); } .gh-gravel { fill: var(--gh-gravel); }
+.gh-path { fill: var(--gh-path); } .gh-sandpath { fill: var(--gh-sandpath); } .gh-stone { fill: var(--gh-stone); } .gh-stoneb { fill: var(--gh-stoneb); } .gh-rock { fill: var(--gh-rock); }
+.gh-water { fill: var(--gh-water); } .gh-spray { fill: none; stroke: var(--gh-water); stroke-width: 2.4; stroke-linecap: round; }
+.gh-frame { fill: none; stroke: var(--gh-frame); stroke-linecap: round; }
+.gh-glass { opacity: .75; }
+.gh-l1 { fill: var(--gh-l1); } .gh-l2 { fill: var(--gh-l2); } .gh-l3 { fill: var(--gh-l3); } .gh-l4 { fill: var(--gh-l4); }
+.gh-stem, .gh-rope, .gh-vein, .gh-cut, .gh-frond, .gh-rib, .gh-arm, .gh-trunk, .gh-sundew, .gh-lid, .gh-tooth { fill: none; stroke-linecap: round; }
+.gh-stem { stroke: var(--gh-stem); } .gh-rope { stroke: var(--gh-trunk); stroke-width: 1.2; } .gh-vein { stroke: var(--gh-vein); opacity: .7; } .gh-cut { stroke: var(--gh-air); }
+.gh-frond { stroke: var(--gh-l2); } .gh-frond.gh-sl1 { stroke: var(--gh-l1); } .gh-frond.gh-sl3 { stroke: var(--gh-l3); } .gh-frond.gh-sl4 { stroke: var(--gh-l4); }
+.gh-flower { fill: var(--gh-flower); } .gh-beak { fill: var(--gh-beak); } .gh-cactus { fill: var(--gh-cactus); } .gh-agave { fill: var(--gh-agave); } .gh-arm { stroke: var(--gh-cactus); }
+.gh-rib { stroke: var(--gh-l3); stroke-width: 1.4; opacity: .5; } .gh-pot { fill: var(--gh-pot); } .gh-trunk { stroke: var(--gh-trunk); } .gh-ring { fill: none; stroke: var(--gh-air); stroke-width: 2; opacity: .5; } .gh-olive { fill: var(--gh-olive); } .gh-lav { fill: var(--gh-lav); }
+.gh-pitcher { fill: var(--gh-pitcher); } .gh-lid { stroke: var(--gh-pitcher); stroke-width: 3; } .gh-trap { fill: var(--gh-trap); } .gh-tooth { stroke: var(--gh-tooth); stroke-width: 1.4; }
+.gh-sundew { stroke: var(--gh-l1); stroke-width: 1.4; } .gh-dew { fill: var(--gh-dew); } .gh-orchid { fill: var(--gh-orchid); } .gh-lily { fill: var(--gh-lily); }
+.gh-far { opacity: .45; } .gh-mid { opacity: .85; }
+/* the old warm glow and line drawing are now part of the scene */
+.homehero::before { display: none; }
