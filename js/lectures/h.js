@@ -30,19 +30,37 @@ export const person = (r) => r.pick(PEOPLE);
 export const two = (r, arr) => r.shuffle(arr).slice(0, 2);
 export const firms2 = (r) => two(r, FIRMS);
 
-// Three hints per exercise, opened one at a time by the student:
-// 1 = which kind of problem and which formula, 2 = what is what, 3 = how to set up the calculation (no results).
-// Generators give `how` and `vars`; hint 3 is `setup` if given, otherwise the solution steps without their results.
+// Black–Scholes with continuous compounding. Returns d1, d2, call and put.
+export function bs(S, E, r, sig, T) {
+  const d1 = (Math.log(S / E) + (r + sig * sig / 2) * T) / (sig * Math.sqrt(T)), d2 = d1 - sig * Math.sqrt(T);
+  const call = S * F.normsdist(d1) - E * Math.exp(-r * T) * F.normsdist(d2);
+  return { d1, d2, n1: F.normsdist(d1), n2: F.normsdist(d2), call, put: call + E * Math.exp(-r * T) - S };
+}
+
+// Three hints, opened one at a time by the student. The app shows the hints of the first answer that is not yet right.
+// 1 = which kind of problem and which formula (`how`), 2 = what is what (`vars`), 3 = how to set up the calculation, without results.
+// Hint 3 is built from the solution steps that lead to that answer (matched through the step's result).
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmts = (v) => [n(v), n(v, 0), n(v, 4), (v * 100).toFixed(2) + '%', (v * 100).toFixed(4) + '%', ...[2, 3, 4, 5].map((d) => (+v.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d }))];
+const stepList = (steps) => `<ol>${steps.map((st) => `<li>${st.t}${st.x ? ` <code>${esc(st.x)}</code>` : ''}</li>`).join('')}</ol>`;
 export function withHints(e) {
   return { ...e, gen(rng) {
     const ex = e.gen(rng);
-    if (!ex.hints) {
-      const setup = ex.setup || `<ol>${ex.steps.filter((st) => st.x || st.v).map((st) => `<li>${st.t}${st.x ? ` <code>${esc(st.x)}</code>` : ''}</li>`).join('')}</ol>`;
-      ex.hints = [ex.how || 'Read the question again and decide what is being asked for: a value today, a value in the future, a payment, a rate or a number of periods. The formula recap (button at the top) lists the formulas for this lecture.',
-        ex.vars || `The given numbers are: ${ex.data.filter((d) => d[1] !== '' && d[1] != null).map((d) => `${esc(d[0])} = ${esc(d[1])}`).join(' · ')}`,
-        `Set it up like this, then do the calculation yourself:${setup}`];
-    }
+    const how = ex.how || 'Decide what is being asked for: a value today, a value in the future, a payment, a rate or a number of periods. The <b>Formulas</b> button lists the formulas of this lecture.';
+    const vars = ex.vars || `The given numbers: ${ex.data.filter((d) => d[1] !== '' && d[1] != null).map((d) => `${esc(d[0])} = ${esc(d[1])}`).join(' · ')}`;
+    const calc = ex.steps.filter((st) => st.x || st.v);
+    let from = 0;
+    ex.answers.forEach((a, ai) => {
+      if (a.hints) return;
+      const f = fmts(a.value);
+      let idx = calc.findIndex((st, i) => i >= from && st.v && f.some((x) => String(st.v).includes(x)));
+      if (idx < 0) idx = calc.findIndex((st, i) => i >= from && f.some((x) => st.t.includes(x)));
+      const mine = idx < 0 ? calc.slice(from) : calc.slice(from, idx + 1);
+      if (idx >= 0) from = idx + 1;
+      const setup = a.setup || (mine.length ? stepList(mine) : stepList(calc));
+      a.hints = [ai === 0 || ex.answers.length === 1 ? how : (a.how || `Build on the parts you already have. The idea behind the whole exercise: ${how}`), vars, `Set it up like this and do the calculation yourself:${setup}`];
+    });
+    ex.hints = ex.answers[0].hints;
     return ex;
   } };
 }

@@ -61,7 +61,7 @@ ${cfTable(['Cash flow'], [cfs])}<p>What is the NPV and the IRR? Should the firm 
           { value: v / (1 + k), msg: 'You put the year-0 cost inside Excel\'s NPV function, which discounted everything one year too much. Use =NPV(r, year 1 to last) + year 0.' },
           { value: v - cfs[0], msg: 'That is the present value of the inflows. Subtract the initial cost to get the NPV.' },
           { value: sum(cfs), msg: 'You added the cash flows without discounting them.' }] },
-        { label: 'IRR', value: irr, kind: 'pct', mistakes: [{ value: F.irr(cfs.slice(1)), msg: 'Include the year-0 cost in the IRR range.' }] },
+        { label: 'IRR', value: irr, kind: 'pct', mistakes: [] },
       ],
       steps: [
         { t: `NPV = −${n(-cfs[0], 0)} + ${pvText(cfs.slice(1), k)}`, x: `=NPV(${k}, B3:B${T + 2}) + B2`, v: n(v) },
