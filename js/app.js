@@ -957,10 +957,10 @@ function openSettings() {
     else if (b.dataset.x === 'lbremove') return;
     else if (b.dataset.x === 'theme') document.getElementById('themeBtn')?.click();
     else if (b.dataset.x === 'export') {
-      const data = { app: 'ruc-finance-lab', version: 1, saved: new Date().toISOString(), data: Object.fromEntries(STORE_KEYS.map((k) => [k, localStorage.getItem(k)])) };
+      const data = { app: 'study-greenhouse', version: 1, saved: new Date().toISOString(), data: Object.fromEntries(STORE_KEYS.map((k) => [k, localStorage.getItem(k)])) };
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-      a.download = `finance-lab-backup-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      a.download = `study-greenhouse-backup-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } else if (b.dataset.x === 'reset') {
       if (!window.confirm('Delete all your progress, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
       STORE_KEYS.filter((k) => k !== 'rfl-theme' && k !== 'rfl-lb-v1').forEach((k) => localStorage.removeItem(k));
@@ -971,7 +971,7 @@ function openSettings() {
     const f = ev.target.files[0]; if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (j.app !== 'ruc-finance-lab' || !j.data) throw new Error('not ours');
+      if (!['study-greenhouse', 'ruc-finance-lab'].includes(j.app) || !j.data) throw new Error('not ours');
       if (!window.confirm(`Load the backup from ${new Date(j.saved).toLocaleString('en-GB')}? It replaces the progress in this browser.`)) return;
       Object.entries(j.data).forEach(([k, v]) => { if (STORE_KEYS.includes(k)) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } });
       location.reload();
