@@ -170,7 +170,8 @@ table.data th { font-weight: 600; color: var(--muted); font-size: .82rem; }
 .fbar { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: #faf8f3; }
 .fref { width: 54px; text-align: center; font-weight: 600; font-size: .84rem; border-right: 1px solid var(--line); padding: 7px 0; color: var(--muted); }
 .fx { padding: 0 8px; color: var(--clay); font-style: italic; font-family: Georgia, serif; }
-.finput { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; outline: none; }
+.fwrap { flex: 1; min-width: 0; position: relative; display: flex; }
+.finput { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; outline: none; }
 .gridwrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: #fff; }
 table.grid { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 820px; }
 table.grid th { position: sticky; top: 0; background: #faf8f3; font-weight: 500; font-size: .76rem; color: var(--muted); border: 1px solid var(--line2); padding: 3px; z-index: 1; }
@@ -196,3 +197,13 @@ table.grid td.sel input { text-align: left; }
 dialog { max-width: 820px; width: 92vw; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 26px; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: rgba(31,42,42,.35); }
 .dlghead { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -18px; background: var(--paper); padding: 8px 0; }
+
+/* coloured references while editing a formula */
+.mirror { position: absolute; inset: 0; overflow: hidden; white-space: pre; pointer-events: none; color: var(--ink); }
+.mirror span { display: inline-block; }
+.mirror.mf { padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; line-height: normal; }
+.mirror.mc { padding: 5px 7px; font: 13.5px "DM Sans", system-ui, sans-serif; line-height: normal; }
+input.mirrored { color: transparent !important; caret-color: var(--ink); }
+table.grid td { position: relative; }
+table.grid td.refhl { box-shadow: inset 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--hl) 10%, #fff); }
+table.grid td.refhl input { cursor: cell; }

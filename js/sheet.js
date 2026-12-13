@@ -2,6 +2,7 @@
 import * as F from './fin.js';
 
 const COLS = 'ABCDEFGH'.split('');
+const REF_COLORS = ['#2f6fb5', '#c2473a', '#7a4fb0', '#2f7a55', '#c2742c', '#b03a7c', '#1f8a8a'];
 const ROWS = 30;
 
 class SheetError extends Error {
@@ -328,8 +329,19 @@ export class SheetView {
     this.fbar.className = 'finput';
     this.fbar.spellcheck = false;
     this.fbar.placeholder = 'Type a number or a formula like =PV(B2,B3,0,-B1)';
-    bar.appendChild(this.fbar);
+    const fwrap = document.createElement('div');
+    fwrap.className = 'fwrap';
+    fwrap.appendChild(this.fbar);
+    bar.appendChild(fwrap);
     this.el.appendChild(bar);
+    const mk = (cls) => { const d = document.createElement('div'); d.className = 'mirror hidden ' + cls; d.appendChild(document.createElement('span')); return d; };
+    this.mirrorF = mk('mf'); this.mirrorC = mk('mc');
+    fwrap.appendChild(this.mirrorF); this.el.appendChild(this.mirrorC);
+    const syncScroll = (el, mir) => () => { mir.firstChild.style.transform = `translateX(${-el.scrollLeft}px)`; };
+    this.fbar.addEventListener('scroll', syncScroll(this.fbar, this.mirrorF));
+    this.fbar.addEventListener('focus', () => this.highlight());
+    this.onUp = () => { this.dragging = false; };
+    document.addEventListener('mouseup', this.onUp);
     this.fref = bar.querySelector('.fref');
 
     const wrap = document.createElement('div');
@@ -349,10 +361,12 @@ export class SheetView {
         const inp = document.createElement('input');
         inp.dataset.ref = ref; inp.spellcheck = false; inp.autocomplete = 'off';
         inp.setAttribute('aria-label', 'Cell ' + ref);
-        inp.addEventListener('focus', () => this.select(ref, true));
+        inp.addEventListener('focus', () => { this.select(ref, true); this.highlight(); });
         inp.addEventListener('mousedown', (e) => this.maybeInsertRef(e, ref));
-        inp.addEventListener('input', () => { this.fbar.value = inp.value; this.suggest(inp); });
-        inp.addEventListener('blur', () => { this.hideSuggest(); this.commit(ref); });
+        inp.addEventListener('mouseenter', (e) => { if (e.buttons & 1) this.dragTo(ref); });
+        inp.addEventListener('input', () => { this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
+        inp.addEventListener('scroll', () => { this.mirrorC.firstChild.style.transform = `translateX(${-inp.scrollLeft}px)`; });
+        inp.addEventListener('blur', () => { this.point = null; this.clearHighlight(); this.hideSuggest(); this.commit(ref); });
         inp.addEventListener('keydown', (e) => this.key(e, ci, r));
         td.appendChild(inp); tr.appendChild(td);
         this.inputs[ref] = inp;
@@ -366,27 +380,103 @@ export class SheetView {
     this.el.appendChild(this.pop);
     this.sugIdx = 0; this.sugList = [];
 
-    this.fbar.addEventListener('input', () => { this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); });
+    this.fbar.addEventListener('input', () => { this.point = null; this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); this.highlight(); });
     this.fbar.addEventListener('keydown', (e) => {
       if (this.suggestKey(e, this.fbar)) return;
       if (e.key === 'Enter') { e.preventDefault(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel); this.move(0, 1); }
     });
-    this.fbar.addEventListener('blur', () => { this.hideSuggest(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel, true); });
+    this.fbar.addEventListener('blur', () => { this.point = null; this.clearHighlight(); this.hideSuggest(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel, true); });
     this.refresh();
   }
 
+  // ---- point mode: click or drag cells while writing a formula to insert their references ----
+  activeInput() {
+    const a = document.activeElement;
+    if (a === this.fbar) return a;
+    if (a && a.dataset && a.dataset.ref && this.inputs[a.dataset.ref] === a) return a;
+    return null;
+  }
+
   maybeInsertRef(e, ref) {
-    const cur = this.editing;
-    if (!cur || cur === ref) return;
-    const inp = this.inputs[cur];
+    const inp = this.activeInput();
+    if (!inp || e.button !== 0) return;
+    const editingRef = inp === this.fbar ? this.sel : inp.dataset.ref;
+    if (editingRef === ref) return;
     const v = inp.value;
-    if (v.startsWith('=') && /[=+\-*/^(,;:]$/.test(v)) {
-      e.preventDefault();
-      inp.value = v + ref;
-      this.fbar.value = inp.value;
-      inp.focus();
-      const n = inp.value.length; inp.setSelectionRange(n, n);
+    if (!v.startsWith('=')) return;
+    const pos = inp.selectionStart ?? v.length;
+    const pt = this.point;
+    let start;
+    if (pt && pt.inp === inp && pt.end === pos && v.slice(pt.start, pt.end) === pt.text) start = pt.start; // replace the reference just picked
+    else if (/[=+\-*/^(,;:<>]\s*$/.test(v.slice(0, pos))) start = pos;
+    else return; // not expecting a reference: behave like a normal click
+    e.preventDefault();
+    this.point = { inp, start, end: pos, text: v.slice(start, pos), anchor: ref };
+    this.putPoint(ref);
+    this.dragging = true;
+  }
+
+  dragTo(ref) {
+    if (!this.dragging || !this.point) return;
+    const a = this.point.anchor;
+    if (a === ref) return this.putPoint(a);
+    const [c1, r1] = splitRef(a), [c2, r2] = splitRef(ref);
+    this.putPoint(refName(Math.min(c1, c2), Math.min(r1, r2)) + ':' + refName(Math.max(c1, c2), Math.max(r1, r2)));
+  }
+
+  putPoint(text) {
+    const pt = this.point, inp = pt.inp;
+    const v = inp.value;
+    inp.value = v.slice(0, pt.start) + text + v.slice(pt.end);
+    pt.end = pt.start + text.length; pt.text = text;
+    inp.setSelectionRange(pt.end, pt.end);
+    if (inp === this.fbar) this.inputs[this.sel].value = inp.value; else this.fbar.value = inp.value;
+    this.hideSuggest();
+    this.highlight();
+  }
+
+  // ---- coloured references, like Excel ----
+  highlight() {
+    const inp = this.activeInput();
+    const text = inp ? inp.value : '';
+    this.clearHighlight();
+    if (!inp || !text.startsWith('=')) return;
+    const re = /(^|[^A-Za-z0-9_.])(\$?[A-Ha-h]\$?\d{1,2}(?::\$?[A-Ha-h]\$?\d{1,2})?)(?![A-Za-z0-9_(.])/g;
+    const colors = {}; let n = 0, html = '', last = 0, m;
+    const escH = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    while ((m = re.exec(text))) {
+      const refText = m[2], at = m.index + m[1].length;
+      const k = refText.replace(/\$/g, '').toUpperCase();
+      const [a, b] = k.split(':');
+      const [c1, r1] = splitRef(a), [c2, r2] = splitRef(b || a);
+      if (Math.max(r1, r2) >= ROWS) continue;
+      if (!(k in colors)) colors[k] = REF_COLORS[n++ % REF_COLORS.length];
+      const col = colors[k];
+      html += escH(text.slice(last, at)) + `<span style="color:${col}">${escH(refText)}</span>`;
+      last = at + refText.length;
+      for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++)
+        for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+          const td = this.inputs[refName(c, r)].parentElement;
+          td.classList.add('refhl'); td.style.setProperty('--hl', col);
+        }
     }
+    html += escH(text.slice(last));
+    if (!n) return;
+    // paint the coloured text over the formula bar and the cell being edited
+    const cell = this.inputs[this.sel];
+    [[this.fbar, this.mirrorF], [cell, this.mirrorC]].forEach(([el, mir]) => {
+      if (mir.parentElement !== el.parentElement) el.parentElement.appendChild(mir);
+      mir.firstChild.innerHTML = html;
+      mir.firstChild.style.transform = `translateX(${-el.scrollLeft}px)`;
+      mir.classList.remove('hidden');
+      el.classList.add('mirrored');
+    });
+  }
+
+  clearHighlight() {
+    this.el.querySelectorAll('td.refhl').forEach((td) => { td.classList.remove('refhl'); td.style.removeProperty('--hl'); });
+    this.el.querySelectorAll('.mirrored').forEach((i) => i.classList.remove('mirrored'));
+    this.mirrorF.classList.add('hidden'); this.mirrorC.classList.add('hidden');
   }
 
   select(ref, focusCell) {
@@ -442,6 +532,7 @@ export class SheetView {
     if (inp === this.fbar) this.inputs[this.sel].value = inp.value; else this.fbar.value = inp.value;
     this.sugIdx = 0;
     this.suggest(inp);
+    this.highlight();
   }
   suggestKey(e, inp) {
     if (this.pop.classList.contains('hidden') || !this.sugList.length) return false;
