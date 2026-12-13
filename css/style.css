@@ -16,8 +16,8 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #141a19; --paper: #1b2321; --field: #202a28; --ink: #e9ece7; --ink2: #c9cfc9; --muted: #98a19c; --line: #2c3734; --line2: #252f2d;
-  --sage: #7fb39e; --sage-ink: #9fcab8; --sage2: #24352f; --sage3: #4f7465; --clay: #df9a7c; --clay2: #3a2a23; --clay3: #5a3d31;
+  --bg: #141a19; --paper: #1b2321; --field: #202a28; --ink: #e9ece7; --ink2: #c9cfc9; --muted: #b4bcb7; --line: #2c3734; --line2: #252f2d;
+  --sage: #7fb39e; --sage-ink: #b8dccb; --sage2: #24352f; --sage3: #4f7465; --clay: #df9a7c; --clay2: #3a2a23; --clay3: #5a3d31;
   --ok: #7cc79f; --okbg: #1d3328; --bad: #ec8f78; --badbg: #3b231d; --near: #e3bb63; --nearbg: #3a301a;
   --lv0: #2c3734; --lv1: #b8913f; --lv2: #4f7465; --lv3: #7fb39e;
   --head: #1f2826; --formula: #1f2e29; --hintbg: #1f2624;
@@ -27,8 +27,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #141a19; --paper: #1b2321; --field: #202a28; --ink: #e9ece7; --ink2: #c9cfc9; --muted: #98a19c; --line: #2c3734; --line2: #252f2d;
-    --sage: #7fb39e; --sage-ink: #9fcab8; --sage2: #24352f; --sage3: #4f7465; --clay: #df9a7c; --clay2: #3a2a23; --clay3: #5a3d31;
+    --bg: #141a19; --paper: #1b2321; --field: #202a28; --ink: #e9ece7; --ink2: #c9cfc9; --muted: #b4bcb7; --line: #2c3734; --line2: #252f2d;
+    --sage: #7fb39e; --sage-ink: #b8dccb; --sage2: #24352f; --sage3: #4f7465; --clay: #df9a7c; --clay2: #3a2a23; --clay3: #5a3d31;
     --ok: #7cc79f; --okbg: #1d3328; --bad: #ec8f78; --badbg: #3b231d; --near: #e3bb63; --nearbg: #3a301a;
     --lv0: #2c3734; --lv1: #b8913f; --lv2: #4f7465; --lv3: #7fb39e;
     --head: #1f2826; --formula: #1f2e29; --hintbg: #1f2624;
@@ -561,3 +561,29 @@ dialog.smalldlg { max-width: 560px; }
 @media (max-width: 560px) { .top { gap: 8px; padding: 10px 12px; } .topright { gap: 4px; } .nav a { padding: 6px 9px; } main { padding-left: 14px; padding-right: 14px; } }
 @media (max-width: 480px) { .top .logo { display: none; } .nav { margin-right: auto; } }
 @media (max-width: 350px) { .nav { gap: 0; padding: 3px; } .nav a { padding: 5px 7px; font-size: .8rem; } .top { gap: 6px; padding: 10px 8px; } .searchbtn, .iconbtn { width: 32px !important; height: 32px; } }
+
+/* dark mode: brighter, heavier numbers so they are easy to read */
+:root[data-theme="dark"] .cardnum { font-weight: 500; color: #cfe7db; }
+:root[data-theme="dark"] table.grid td input { color: #f3f5f1; }
+:root[data-theme="dark"] table.grid td.num input { font-weight: 600; letter-spacing: .01em; }
+:root[data-theme="dark"] table.grid th { color: #c3cbc6; }
+:root[data-theme="dark"] .fref { color: #d4dbd6; }
+:root[data-theme="dark"] .ainput input, :root[data-theme="dark"] .finput { color: #f3f5f1; font-weight: 500; }
+:root[data-theme="dark"] .ring b, :root[data-theme="dark"] .todaystats b, :root[data-theme="dark"] .score .pct, :root[data-theme="dark"] .scorebig .big, :root[data-theme="dark"] .bigring b { color: #f3f5f1; }
+:root[data-theme="dark"] .cardmeta, :root[data-theme="dark"] .exstat, :root[data-theme="dark"] .exch, :root[data-theme="dark"] .todaystats span, :root[data-theme="dark"] .todaystats small { color: #bcc4bf; }
+:root[data-theme="dark"] table.data td { color: #eef1ec; }
+:root[data-theme="dark"] .exnum { color: #d4dbd6; border-color: #4a5a55; }
+:root[data-theme="dark"] .ring-bg { stroke: #34423e; }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .cardnum { font-weight: 500; color: #cfe7db; }
+:root:not([data-theme="light"]) table.grid td input { color: #f3f5f1; }
+:root:not([data-theme="light"]) table.grid td.num input { font-weight: 600; letter-spacing: .01em; }
+:root:not([data-theme="light"]) table.grid th { color: #c3cbc6; }
+:root:not([data-theme="light"]) .fref { color: #d4dbd6; }
+:root:not([data-theme="light"]) .ainput input, :root:not([data-theme="light"]) .finput { color: #f3f5f1; font-weight: 500; }
+:root:not([data-theme="light"]) .ring b, :root:not([data-theme="light"]) .todaystats b, :root:not([data-theme="light"]) .score .pct, :root:not([data-theme="light"]) .scorebig .big, :root:not([data-theme="light"]) .bigring b { color: #f3f5f1; }
+:root:not([data-theme="light"]) .cardmeta, :root:not([data-theme="light"]) .exstat, :root:not([data-theme="light"]) .exch, :root:not([data-theme="light"]) .todaystats span, :root:not([data-theme="light"]) .todaystats small { color: #bcc4bf; }
+:root:not([data-theme="light"]) table.data td { color: #eef1ec; }
+:root:not([data-theme="light"]) .exnum { color: #d4dbd6; border-color: #4a5a55; }
+:root:not([data-theme="light"]) .ring-bg { stroke: #34423e; }
+}
