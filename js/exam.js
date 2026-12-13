@@ -2,6 +2,7 @@
 import { newSeed, parseAnswer, fmtAnswer, esc } from './core.js';
 import { SheetModel, SheetView } from './sheet.js';
 import { buildExam } from './exam-problems.js';
+import { openReport } from './report.js';
 
 const KEY = 'rfl-exam-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } };
@@ -108,6 +109,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
         <div class="probhead"><h2>Problem ${pi + 1} <span class="muted">[max ${pr.points} points]</span></h2><span class="probscore" id="ps${pi}"></span></div>
         <p class="probtitle">${esc(pr.title)}</p>
         <div class="problem">${pr.intro}</div>
+        <p class="reportrow"><button class="linkbtn reportlink" type="button" data-report="${pi}" title="Tell us about a wrong answer or a confusing question">⚑ Report a mistake</button></p>
         ${pr.mc ? pr.questions.map((q, qi) => `<div class="qpart mcq" data-mc="${pi}-${qi}">
             <div class="qhead"><span class="ql">${pi + 1}.${qi + 1}</span><div class="qt">${esc(q.q)}</div><span class="qp">${pts(q.points)} p</span></div>
             ${q.opts.map((o, oi) => `<label class="mcopt"><input type="radio" name="mc${pi}-${qi}" value="${oi}" ${cur.mc[`${pi}-${qi}`] === oi ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${LETTERS[oi]}) ${esc(o)}</span></label>`).join('')}
@@ -151,12 +153,13 @@ export function renderExam(app, { gradeOne, setTitle }) {
 
     // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
-    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; persist(); });
-    document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; persist(); };
+    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); });
+    document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; snapRefs(); persist(); };
+    app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`Mock exam (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
     app.querySelectorAll('.loadData').forEach((b) => b.onclick = () => {
       const raw = {};
       exam.problems[+b.dataset.pi].data.forEach((row, i) => row.forEach((v, c) => { if (v !== '' && v !== null && v !== undefined) raw['ABCDEFGH'[c] + (i + 1)] = String(v); }));
-      view.setAll(raw); cur.sheet = raw; persist();
+      view.setAll(raw); cur.sheet = raw; snapRefs(); persist();
     });
 
     const clockEl = document.getElementById('clock');
@@ -173,6 +176,19 @@ export function renderExam(app, { gradeOne, setTitle }) {
       }
       return parseAnswer(t);
     };
+    // One sheet serves the whole exam, so "Paste the data" on a later problem can wipe the cells an earlier answer
+    // points to (like C4). An answer given as a cell keeps the value the cell had while its own problem was on screen.
+    cur.refv = cur.refv || {};
+    const isRef = (t) => /^=?\$?[A-Ha-h]\$?\d{1,2}$/.test(String(t || '').trim());
+    function snapRefs() {
+      if (done) return;
+      Object.keys(cur.inputs).forEach((id) => {
+        if (!id.startsWith(`${cur.slide}-`)) return;
+        const r = isRef(cur.inputs[id]) ? resolve(cur.inputs[id]) : null;
+        if (r && typeof r.v === 'number') cur.refv[id] = r.v; else delete cur.refv[id];
+      });
+    }
+    const answerOf = (id, typed) => (isRef(typed) && typeof cur.refv[id] === 'number' ? { v: cur.refv[id], pct: false } : resolve(typed));
 
     if (!done) {
       // ---- clock: add up the time the exam is open and not paused
@@ -250,12 +266,12 @@ export function renderExam(app, { gradeOne, setTitle }) {
       }));
 
       // ---- answers
-      app.querySelectorAll('input.num').forEach((inp) => inp.addEventListener('input', () => { cur.inputs[inp.dataset.id] = inp.value; persist(); countLeft(); }));
+      app.querySelectorAll('input.num').forEach((inp) => inp.addEventListener('input', () => { cur.inputs[inp.dataset.id] = inp.value; snapRefs(); persist(); countLeft(); }));
       app.querySelectorAll('textarea.expl').forEach((ta) => ta.addEventListener('input', () => { cur.texts[ta.dataset.id] = ta.value; persist(); countLeft(); }));
       app.querySelectorAll('.mcq input').forEach((rb) => rb.addEventListener('change', () => { cur.mc[rb.name.slice(2)] = +rb.value; persist(); countLeft(); }));
       app.querySelectorAll('.cellbtn').forEach((b) => {
         b.addEventListener('mousedown', (ev) => ev.preventDefault());
-        b.onclick = () => { const inp = document.getElementById('x' + b.dataset.id); inp.value = view.sel; cur.inputs[b.dataset.id] = view.sel; persist(); countLeft(); };
+        b.onclick = () => { const inp = document.getElementById('x' + b.dataset.id); inp.value = view.sel; cur.inputs[b.dataset.id] = view.sel; snapRefs(); persist(); countLeft(); };
       });
 
       hb.onclick = () => {
@@ -287,7 +303,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
         if (part.explain) return;
         part.answers.forEach((a, ai) => {
           const id = `${pi}-${qi}-${ai}`, row = app.querySelector(`[data-a="${id}"]`), typed = cur.inputs[id];
-          const res = (typed || '').trim() ? gradeOne(a, resolve(typed)) : { ok: false, msg: 'Not answered.' };
+          const res = (typed || '').trim() ? gradeOne(a, answerOf(id, typed)) : { ok: false, msg: 'Not answered.' };
           row.classList.add(res.ok ? 'ok' : 'bad'); if (res.near) row.classList.add('near');
           row.querySelector('.fb').innerHTML = res.ok ? res.msg : `${res.msg} <span class="rightval">Correct answer: <b>${fmtAnswer(a.value, a.kind)}</b></span>`;
           if (res.ok) got += part.points / part.answers.length;

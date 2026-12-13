@@ -37,20 +37,23 @@ export function parseAnswer(str) {
   if (str == null) return null;
   let t = String(str).trim().replace(/\s/g, '').replace(/[€£$]/g, '');
   if (!t) return null;
-  let pct = false;
+  let pct = false, alt;
   if (t.endsWith('%')) { pct = true; t = t.slice(0, -1); }
+  // "2,325" can be two thousand (comma groups) or 2.325 (decimal comma): keep both readings
+  if (/^-?\d{1,3},\d{3}$/.test(t)) alt = parseFloat(t.replace(',', '.'));
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
   else if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
   const v = parseFloat(t);
-  return { v, pct };
+  return alt === undefined ? { v, pct } : { v, pct, alt };
 }
 
 // Compare a typed value with the correct one.
 // kind: 'money' | 'pct' | 'num' | 'years'
-export function close(user, correct, kind) {
+// dp: optional number of decimals the answer is asked for (e.g. 4 for a variance like 0.0321)
+export function close(user, correct, kind, dp) {
   const relTol = kind === 'pct' ? 0.003 : 0.002;
-  const absTol = kind === 'pct' ? 0.00006 : kind === 'money' ? 0.015 : 0.0051;
+  const absTol = dp ? 0.6 * 10 ** -dp : kind === 'pct' ? 0.00006 : kind === 'money' ? 0.015 : 0.0051;
   const d = Math.abs(user - correct);
   return d <= absTol || d <= relTol * Math.abs(correct);
 }
@@ -59,9 +62,10 @@ export function close(user, correct, kind) {
 // For percentage answers students may type 7.12, 7.12% or 0.0712.
 export function candidates(parsed, kind) {
   if (!parsed) return [];
-  if (parsed.pct) return [parsed.v / 100];
-  if (kind === 'pct') return [parsed.v, parsed.v / 100];
-  return [parsed.v];
+  const vs = parsed.alt !== undefined && kind !== 'money' ? [parsed.v, parsed.alt] : [parsed.v];
+  if (parsed.pct) return vs.map((v) => v / 100);
+  if (kind === 'pct') return vs.flatMap((v) => [v, v / 100]);
+  return vs;
 }
 
 export function fmtAnswer(v, kind) {

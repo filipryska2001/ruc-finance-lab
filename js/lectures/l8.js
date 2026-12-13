@@ -210,7 +210,7 @@ const swap = {
         { t: `First find the two gaps. In the fixed market ${fb} pays ${pp(dFix)} more. In the floating market it pays ${pp(dFl)} more. The gain is the difference between the gaps: ${pp(dFix)} − ${pp(dFl)}`, v: p(total, 3) },
         { t: `The bank takes its part first. The two firms share the rest equally: (${pp(total)} − ${pp(dealer)}) / 2`, v: p(each, 3) },
         { t: `${fb} wants a fixed rate. On its own it would pay ${pp(fixB)}. With the swap it saves its share: ${pp(fixB)} − ${pp(each)}`, v: p(fixB - each, 3) },
-        { t: `${fa} wants a floating rate. On its own it would pay EURIBOR + ${pp(flA)}. With the swap it saves its share: EURIBOR + ${pp(flA)} − ${pp(each)}`, v: `EURIBOR ${flA - each >= 0 ? '+' : '−'} ${pp(Math.abs(flA - each))}` },
+        { t: `${fa} wants a floating rate. On its own it would pay EURIBOR + ${pp(flA)}. With the swap it saves its share: EURIBOR + ${pp(flA)} − ${pp(each)}`, v: `${p(flA - each, 3)}, so it pays EURIBOR ${flA - each >= 0 ? '+' : '−'} ${pp(Math.abs(flA - each))}` },
         { t: `How it is done: ${fa} is ${pp(dFix)} cheaper in the fixed market but only ${pp(dFl)} cheaper in the floating market. So ${fa} is relatively best at fixed loans (its comparative advantage). ${fa} borrows fixed, ${fb} borrows floating, and they swap the payments through the bank.` },
       ],
     };
