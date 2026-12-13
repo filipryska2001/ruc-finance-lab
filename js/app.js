@@ -82,7 +82,7 @@ function updateTopbar() {
   const s = streak(), t = todayCount(), g = GOAL();
   el.innerHTML = `
     <span class="chip ${s ? 'on' : ''}" title="Days in a row with at least one solved exercise">${LEAF}<b>${s}</b><span class="chiplbl"> day${s === 1 ? '' : 's'}</span></span>
-    <span class="chip goalchip ${t >= g ? 'done' : ''}" title="Today's goal: solve ${g} exercises">${ring(t / g, { size: 22, w: 3 })}<b>${Math.min(t, g)}/${g}</b><span class="chiplbl"> today</span></span>`;
+    <span class="chip goalchip ${t >= g ? 'done' : ''}" title="Today's goal: solve ${g} exercises. Click to change it." role="button" tabindex="0">${ring(t / g, { size: 22, w: 3 })}<b>${Math.min(t, g)}/${g}</b><span class="chiplbl"> today</span></span>`;
 }
 const LEAF = '<svg class="leaf" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 4C11 4 5 8.5 5 15c0 1.7.5 3.2 1.3 4.4L4 21.7l1.3 1.3 2.4-2.4C8.9 21.5 10.3 22 12 22c6.5 0 10-6 8-18Zm-8 15.5c-1 0-2-.3-2.8-.8 2.2-3.4 5-6.1 8.3-8.2-3.9 1.4-7.1 4-9.4 7.1-.4-.8-.6-1.7-.6-2.6C7.5 10.4 11.6 7 18.4 6.6c1 7.6-1.6 12.9-6.4 12.9Z" fill="currentColor"/></svg>';
 
@@ -303,6 +303,9 @@ function renderHome() {
   const next = LECTURES.find((l) => { const s = lectureStats(l); return s && s.done < s.total; }) || LECTURES[0];
   const s = streak(), t = todayCount(), g = GOAL();
   const last = activity.last;
+  const review = reviewQueue();
+  const examStore = load('rfl-exam-v1');
+  const examStats = { n: (examStore.history || []).length, best: Math.round(Math.max(0, ...(examStore.history || []).map((x) => +x.score || 0))), cur: !!examStore.cur && !examStore.cur.done };
   // last 7 days for the streak strip
   const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { on: !!activity.days[dayKey(d)], today: i === 6, l: 'SMTWTFS'[d.getDay()] }; });
   const firstNew = (l) => l.exercises.find((e) => !progress[key(l, e)]?.solved) || l.exercises[0];
@@ -335,8 +338,22 @@ function renderHome() {
       </aside>
     </section>
 
+    ${review.length ? `<section class="review">
+      <div class="sechead"><h2>Review</h2><a class="btn ghost small" href="${surprise()}">Surprise me ↻</a></div>
+      <p class="muted small">Exercises worth another go: ones you have not solved yet, missed in a test, or not practised for a while. Coming back to them later is what makes it stick.</p>
+      <div class="revlist">${review.slice(0, 6).map((x) => `<a class="revitem" href="#/l/${x.l.n}/${x.e.id}"><span class="revwhy">${x.why}</span><b>${esc(x.e.title)}</b><span class="muted small">Lecture ${x.l.n} · ${esc(x.e.ch)}</span></a>`).join('')}</div>
+    </section>` : ''}
     <div class="sechead"><h2>Your path</h2><span class="legend"><i class="lv1"></i>Tried <i class="lv2"></i>Practised <i class="lv3"></i>Mastered (solved ${MASTER_AT}×)</span></div>
-    <section class="cards">
+    <a class="examhero" href="#/exam">
+      <div class="examtext">
+        <p class="eyebrow">Ready to test yourself?</p>
+        <h2>Mock exam</h2>
+        <p>A full random exam with new stories and numbers every time, built like the 2024 and 2025 papers. Get a score out of 100, feedback on every answer and full solutions.</p>
+        <div class="examfacts"><span>4 problems</span><span>100 points</span><span>4 hours, open book</span>${examStats.n ? `<span>Best so far: <b>${examStats.best} / 100</b></span>` : ''}</div>
+      </div>
+      <span class="btn big examstart">${examStats.cur ? 'Continue your exam' : 'Start a mock exam'} →</span>
+    </a>
+    <section class="cards lecgrid">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
         const best = tests[l.id]?.best;
@@ -350,12 +367,6 @@ function renderHome() {
           <div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>
         </a>`;
       }).join('')}
-      <a class="card examcard" href="#/exam">
-        <div class="cardtop"><span class="cardnum">Mock exam</span></div>
-        <div class="cardtitle">A full random exam with a score</div>
-        <div class="cardmeta">4 problems · 100 points · built like the 2024 and 2025 papers</div>
-        <span class="examgo">Start →</span>
-      </a>
     </section>
 
     <section class="howto">
@@ -366,6 +377,7 @@ function renderHome() {
         <div class="how"><span class="hownum">3</span><b>Use the spreadsheet</b><p>The spreadsheet starts empty. Type in the numbers from the question yourself, or press <b>Paste the data</b> if you get stuck. Use <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>PMT</code>, <code>NPV</code>, <code>IRR</code> and more.</p></div>
         <div class="how"><span class="hownum">4</span><b>Check and learn</b><p>Type a number or a cell like <code>C4</code>. Stuck? Open hints one at a time. Wrong? Press <b>Explain my mistake</b> to see where it went wrong.</p></div>
       </div>
+      <p class="muted small tipline">Tip: press <span class="kbd">Ctrl K</span> or <span class="kbd">/</span> to search for any exercise, and <span class="kbd">?</span> for all keyboard shortcuts. Use ⚙ to set your daily goal or move your progress to another device.</p>
     </section>
   `));
 }
@@ -521,9 +533,8 @@ function renderTest(l) {
     if (!window.confirm('End the test now? Unanswered questions count as 0.')) return;
     finishTest(l, t); persist(); route(); window.scrollTo(0, 0);
   };
-  const dlg = document.getElementById('recapDlg');
-  document.getElementById('recapBtn').onclick = () => dlg.showModal();
-  document.getElementById('closeDlg').onclick = () => dlg.close();
+  const toggleF = wireFormulas(l);
+  pageKeys = { f: toggleF, h: () => document.querySelector('#hints .hint.closed:not([disabled])')?.click() };
 }
 
 function finishTest(l, t) {
@@ -535,11 +546,10 @@ function finishTest(l, t) {
   rec.best[t.size] = Math.max(rec.best[t.size] ?? 0, t.pct);
   rec.history = (rec.history || []).concat([{ size: t.size, pct: t.pct, at: Date.now() }]).slice(-20);
   t.items.forEach((it) => {
-    if (it.result && it.result.score === 1) {
-      const k = `${l.id}/${it.id}`;
-      const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
-      p.tries++; p.correct++; p.solved = true;
-    }
+    const k = `${l.id}/${it.id}`;
+    const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
+    if (it.result && it.result.score === 1) { p.tries++; p.correct++; p.solved = true; p.last = Date.now(); }
+    else if (it.result) { p.tries++; p.missed = Date.now(); } // comes back in Review
   });
   save(PKEY, progress);
 }
@@ -606,13 +616,15 @@ function renderExercise(l, e) {
     <div class="exhead">
       <div><p class="eyebrow">${esc(e.ch)} · exercise ${idx + 1} of ${l.exercises.length} · <span class="lvchip lv${mastery(progress[k]).lv}">${mastery(progress[k]).name}</span></p><h1>${esc(e.title)}</h1></div>
       <div class="exbtns">
-        <button class="btn ghost" id="recapBtn">Formulas</button>
-        <button class="btn ghost" id="newBtn">↻ New numbers</button>
+        <a class="btn ghost iconish ${idx ? '' : 'off'}" ${idx ? `href="#/l/${l.n}/${l.exercises[idx - 1].id}"` : ''} title="Previous exercise ( [ )" aria-label="Previous exercise">←</a>
+        <a class="btn ghost iconish ${nextEx ? '' : 'off'}" ${nextEx ? `href="#/l/${l.n}/${nextEx.id}"` : ''} title="Next exercise ( ] )" aria-label="Next exercise">→</a>
+        <button class="btn ghost" id="recapBtn" title="Formulas (F)">Formulas</button>
+        <button class="btn ghost" id="newBtn" title="New numbers (N)">↻ New numbers</button>
       </div>
     </div>
     <nav class="lecpath" aria-label="Exercises in this lecture">${l.exercises.map((x, i) => `<a href="#/l/${l.n}/${x.id}" class="lv${lvs[i]} ${x === e ? 'cur' : ''}" title="${esc(x.title)}"></a>`).join('')}</nav>
     ${questionHTML(ex, st.inputs)}
-    ${feedbackBar(`<button class="btn ghost big" id="solBtn">Show solution</button><button class="btn primary big" id="checkBtn">Check</button>${nextEx ? `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}">Back to lecture →</a>`}`)}
+    ${feedbackBar(`<button class="btn ghost big" id="solBtn" title="Show solution (S)">Show solution</button><button class="btn primary big" id="checkBtn">Check</button>${nextEx ? `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}">Back to lecture →</a>`}`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
   document.body.classList.add('hasbar');
@@ -627,8 +639,11 @@ function renderExercise(l, e) {
     if (allOk) {
       let goal = false;
       if (!st.counted) { p.correct++; st.counted = true; persist(); goal = recordSolve(); }
-      p.solved = true;
+      const wasLv = mastery(p).lv;
+      p.solved = true; p.last = Date.now();
       const m = mastery(p);
+      if (m.lv === 3 && wasLv < 3) setTimeout(() => toast(`${LEAF} <b>Mastered:</b> ${esc(e.title)}`), 400);
+      if (goal) setTimeout(() => toast(`<b>Daily goal reached!</b> ${streak()} day streak.`), 900);
       setFeedback('ok', goal ? 'Daily goal reached!' : pick(PRAISE), `${m.lv === 3 ? 'Mastered. ' : ''}Solved ${p.correct}× so far. Try <a href="#" id="again">new numbers</a> to lock it in${nextEx ? ', or press Enter to move on' : ''}.`);
       const ag = document.getElementById('again'); if (ag) ag.onclick = (ev) => { ev.preventDefault(); newNumbers(); };
       document.getElementById('solution').classList.remove('hidden');
@@ -655,15 +670,196 @@ function renderExercise(l, e) {
   };
   const newNumbers = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
   document.getElementById('newBtn').onclick = newNumbers;
+  const toggleF = wireFormulas(l);
+  const prevEx = l.exercises[idx - 1];
+  pageKeys = {
+    f: toggleF, n: newNumbers, s: () => solBtn.click(),
+    h: () => { const b = document.querySelector('#hints .hint.closed:not([disabled])'); if (b) { b.click(); document.getElementById('hints').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } },
+    '[': () => { if (prevEx) location.hash = `#/l/${l.n}/${prevEx.id}`; },
+    ']': () => { if (nextEx) location.hash = `#/l/${l.n}/${nextEx.id}`; },
+  };
+}
+
+
+// ================= quality of life =================
+const ALL = () => LECTURES.flatMap((l) => l.exercises.map((e, i) => ({ l, e, i, k: key(l, e) })));
+const DAY = 86400000;
+
+// ----- weak spots and review: things to come back to, like the review queue in learning apps -----
+// 1. tried but never solved, 2. missed in a test since the last solve, 3. solved but not practised for a while (spaced review)
+function reviewQueue() {
+  const now = Date.now(), out = [];
+  ALL().forEach((x) => {
+    const p = progress[x.k];
+    if (!p || !p.tries) return;
+    if (!p.solved) out.push({ ...x, why: 'Not solved yet', w: 3 });
+    else if (p.missed && p.missed > (p.last || 0)) out.push({ ...x, why: 'Missed in a test', w: 2 });
+    else if (p.last && (p.correct || 0) < MASTER_AT + 2 && now - p.last > (p.correct >= MASTER_AT ? 7 : 3) * DAY) out.push({ ...x, why: `Last solved ${Math.round((now - p.last) / DAY)} days ago`, w: 1 });
+  });
+  return out.sort((a, b) => b.w - a.w);
+}
+function surprise() {
+  // mixed practice across lectures: prefer review items, then unsolved types, then anything
+  const q = reviewQueue();
+  const pool = q.length ? q : ALL().filter((x) => !progress[x.k]?.solved);
+  const pickFrom = pool.length ? pool : ALL();
+  const x = pickFrom[Math.floor(Math.random() * Math.min(pickFrom.length, q.length ? 5 : pickFrom.length))];
+  return `#/l/${x.l.n}/${x.e.id}`;
+}
+
+// ----- toast -----
+function toast(html, ms = 3200) {
+  let box = document.getElementById('toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = 'toast'; t.innerHTML = html;
+  box.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms);
+}
+
+// ----- search palette (Ctrl+K or /) -----
+function openSearch() {
+  if (document.getElementById('palette')) return;
+  const items = [
+    { t: 'Mock exam', s: 'A full random exam with a score', href: '#/exam', g: 'Go to' },
+    { t: 'Surprise me', s: 'A random exercise, weak spots first', href: null, act: () => { location.hash = surprise(); }, g: 'Go to' },
+    { t: 'Home', s: 'Your path and today’s goal', href: '#/', g: 'Go to' },
+    ...LECTURES.map((l) => ({ t: `Lecture ${l.n}: ${l.title}`, s: l.chapters, href: `#/l/${l.n}`, g: 'Lectures' })),
+    ...ALL().map((x) => ({ t: x.e.title, s: `Lecture ${x.l.n} · ${x.e.ch} · ${mastery(progress[x.k]).name}`, href: `#/l/${x.l.n}/${x.e.id}`, g: 'Exercises' })),
+  ];
+  const wrap = document.createElement('div');
+  wrap.id = 'palette'; wrap.className = 'palette';
+  wrap.innerHTML = `<div class="palbox" role="dialog" aria-label="Search">
+    <div class="palin"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="palq" placeholder="Search exercises and lectures, e.g. NPV, bond, WACC" autocomplete="off"><span class="kbd">Esc</span></div>
+    <div class="pallist" id="pallist"></div>
+    <div class="palfoot"><span><span class="kbd">↑</span><span class="kbd">↓</span> move</span><span><span class="kbd">Enter ↵</span> open</span><span><span class="kbd">?</span> all shortcuts</span></div></div>`;
+  document.body.appendChild(wrap);
+  const q = wrap.querySelector('#palq'), list = wrap.querySelector('#pallist');
+  let shown = [], idx = 0;
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const draw = () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    shown = items.filter((it) => { const hay = norm(it.t + ' ' + it.s); return words.every((w) => hay.includes(w)); }).slice(0, 40);
+    idx = Math.min(idx, Math.max(0, shown.length - 1));
+    let g = '';
+    list.innerHTML = shown.length ? shown.map((it, i) => `${it.g !== g ? `<div class="palg">${(g = it.g)}</div>` : ''}<a class="palitem ${i === idx ? 'on' : ''}" data-i="${i}" ${it.href ? `href="${it.href}"` : 'href="#"'}><b>${esc(it.t)}</b><span>${esc(it.s)}</span></a>`).join('') : '<p class="muted small" style="padding:12px 16px">Nothing found. Try another word.</p>';
+    list.querySelector('.palitem.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  const close = () => wrap.remove();
+  const go = (i) => { const it = shown[i]; if (!it) return; close(); if (it.act) it.act(); else location.hash = it.href; };
+  q.addEventListener('input', () => { idx = 0; draw(); });
+  q.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown') { idx = Math.min(idx + 1, shown.length - 1); draw(); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { idx = Math.max(idx - 1, 0); draw(); ev.preventDefault(); }
+    else if (ev.key === 'Enter') { go(idx); ev.preventDefault(); }
+    else if (ev.key === 'Escape') close();
+  });
+  list.addEventListener('click', (ev) => { const a = ev.target.closest('.palitem'); if (a) { ev.preventDefault(); go(+a.dataset.i); } });
+  wrap.addEventListener('mousedown', (ev) => { if (ev.target === wrap) close(); });
+  draw(); q.focus();
+}
+
+// ----- shortcuts -----
+const SHORTCUTS = [
+  ['Ctrl K  or  /', 'Search exercises and lectures'],
+  ['Enter', 'Check your answer, then go on'],
+  ['H', 'Open the next hint'],
+  ['N', 'New numbers'],
+  ['S', 'Show the solution'],
+  ['F', 'Formulas side panel'],
+  ['[  and  ]', 'Previous / next exercise'],
+  ['R', 'Surprise me: a random exercise'],
+  ['D', 'Switch light / dark'],
+  ['?', 'This list'],
+];
+function showShortcuts() {
+  const d = document.getElementById('kbdDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'kbdDlg', className: 'smalldlg' }));
+  d.innerHTML = `<div class="dlghead"><b>Keyboard shortcuts</b><button class="btn small ghost" onclick="this.closest('dialog').close()">Close</button></div>
+    <div class="kbdlist">${SHORTCUTS.map(([k, t]) => `<div><span>${k.split('  ').map((x) => /^(or|and)$/.test(x.trim()) ? `<i>${x.trim()}</i>` : `<span class="kbd">${x.trim()}</span>`).join(' ')}</span><span>${t}</span></div>`).join('')}</div>
+    <p class="muted small">Letter shortcuts work when you are not typing in a box.</p>`;
+  if (!d.open) d.showModal();
+}
+const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+// page-specific actions, set by the exercise page
+let pageKeys = {};
+const modalOpen = () => { try { return !!document.querySelector('dialog[open]:modal'); } catch (_) { return [...document.querySelectorAll('dialog[open]')].some((d) => !d.classList.contains('drawer')); } };
+document.addEventListener('keydown', (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); openSearch(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev.target) || modalOpen() || document.getElementById('palette')) return;
+  const k = ev.key;
+  if (k === '/') { ev.preventDefault(); openSearch(); }
+  else if (k === '?') showShortcuts();
+  else if (k === 'r' || k === 'R') location.hash = surprise();
+  else if (k === 'd' || k === 'D') document.getElementById('themeBtn')?.click();
+  else if (pageKeys[k.toLowerCase()] || pageKeys[k]) { ev.preventDefault(); (pageKeys[k] || pageKeys[k.toLowerCase()])(); }
+});
+
+// ----- formulas as a side panel (the spreadsheet stays usable) -----
+function wireFormulas(l) {
   const dlg = document.getElementById('recapDlg');
-  document.getElementById('recapBtn').onclick = () => dlg.showModal();
+  dlg.classList.add('drawer');
+  const toggle = () => { if (dlg.open) dlg.close(); else { dlg.show(); dlg.scrollTop = 0; document.getElementById('closeDlg').focus({ preventScroll: true }); document.body.classList.add('drawer-open'); } };
+  dlg.addEventListener('close', () => document.body.classList.remove('drawer-open'));
+  dlg.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dlg.close(); });
+  document.getElementById('recapBtn').onclick = toggle;
   document.getElementById('closeDlg').onclick = () => dlg.close();
+  return toggle;
+}
+
+// ----- settings: daily goal, backup and restore, reset -----
+const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme'];
+function openSettings() {
+  const d = document.getElementById('setDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'setDlg', className: 'smalldlg' }));
+  const g = GOAL();
+  d.innerHTML = `<div class="dlghead"><b>Settings</b><button class="btn small ghost" data-x="close">Close</button></div>
+    <h3>Daily goal</h3>
+    <p class="muted small">How many exercises do you want to solve each day?</p>
+    <div class="seg">${[1, 3, 5, 10].map((n) => `<button class="${n === g ? 'on' : ''}" data-goal="${n}">${n}<span>${n === 1 ? 'Casual' : n === 3 ? 'Regular' : n === 5 ? 'Serious' : 'Exam week'}</span></button>`).join('')}</div>
+    <h3>Theme</h3>
+    <div class="checkrow" style="margin-top:0"><button class="btn ghost" data-x="theme">Switch light / dark</button></div>
+    <h3>Your progress</h3>
+    <p class="muted small">Progress lives in this browser only. Save a backup file to move it to another computer or phone, then load it there.</p>
+    <div class="checkrow"><button class="btn ghost" data-x="export">↓ Save backup</button><label class="btn ghost">↑ Load backup<input type="file" accept=".json,application/json" hidden data-x="import"></label><button class="btn ghost danger" data-x="reset">Reset everything</button></div>
+    <h3>Shortcuts</h3>
+    <p class="muted small">Press <span class="kbd">?</span> anywhere to see all keyboard shortcuts, and <span class="kbd">Ctrl K</span> to search.</p>`;
+  d.onclick = (ev) => {
+    const b = ev.target.closest('[data-goal],[data-x]');
+    if (!b) return;
+    if (b.dataset.goal) { activity.goal = +b.dataset.goal; save(AKEY, activity); updateTopbar(); openSettings(); if (!location.hash || location.hash === '#/') renderHome(); toast(`Daily goal set to <b>${b.dataset.goal}</b> exercise${b.dataset.goal === '1' ? '' : 's'}.`); }
+    else if (b.dataset.x === 'close') d.close();
+    else if (b.dataset.x === 'theme') document.getElementById('themeBtn')?.click();
+    else if (b.dataset.x === 'export') {
+      const data = { app: 'ruc-finance-lab', version: 1, saved: new Date().toISOString(), data: Object.fromEntries(STORE_KEYS.map((k) => [k, localStorage.getItem(k)])) };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      a.download = `finance-lab-backup-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else if (b.dataset.x === 'reset') {
+      if (!window.confirm('Delete all your progress, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
+      STORE_KEYS.filter((k) => k !== 'rfl-theme').forEach((k) => localStorage.removeItem(k));
+      location.hash = '#/'; location.reload();
+    }
+  };
+  d.querySelector('[data-x="import"]').onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'ruc-finance-lab' || !j.data) throw new Error('not ours');
+      if (!window.confirm(`Load the backup from ${new Date(j.saved).toLocaleString('en-GB')}? It replaces the progress in this browser.`)) return;
+      Object.entries(j.data).forEach(([k, v]) => { if (STORE_KEYS.includes(k)) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } });
+      location.reload();
+    } catch (_) { window.alert('That file is not a Finance Lab backup.'); }
+  };
+  if (!d.open) d.showModal();
 }
 
 // ---------- router ----------
 function route() {
   document.body.classList.remove('hasbar');
   document.onkeydown = null;
+  pageKeys = {};
+  document.body.classList.remove('drawer-open');
+  document.getElementById('palette')?.remove();
   updateTopbar();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', (a.dataset.nav === 'exam') === (parts[0] === 'exam')));
@@ -680,6 +876,9 @@ function route() {
   renderHome();
 }
 // light / dark theme (follows the system until the student picks one)
+document.getElementById('searchBtn')?.addEventListener('click', openSearch);
+document.getElementById('setBtn')?.addEventListener('click', openSettings);
+document.getElementById('topstats')?.addEventListener('click', (ev) => { if (ev.target.closest('.goalchip')) openSettings(); });
 document.getElementById('themeBtn')?.addEventListener('click', () => {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -687,4 +886,6 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
   try { localStorage.setItem('rfl-theme', root.dataset.theme); } catch (_) {}
 });
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+// installable app with offline support
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
