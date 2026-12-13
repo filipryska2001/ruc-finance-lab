@@ -56,7 +56,7 @@ h3 { font-size: .76rem; font-weight: 600; text-transform: uppercase; letter-spac
 .plant { position: absolute; background-repeat: no-repeat; background-size: contain; opacity: var(--plant-op); transition: opacity .25s; }
 /* Filip's own plant: a marbled pothos trailing from a sage tulip pot */
 .p-pothos-l { top: 64px; left: 0; width: 200px; height: 692px; background-image: url(../img/pothos-a.svg); }
-.p-pothos-r { top: 24%; right: 0; width: 190px; height: 658px; background-image: url(../img/pothos-b.svg); transform: scaleX(-1); }
+.p-pothos-r { top: 26%; right: 6px; width: 170px; height: 298px; background-image: url(../img/plant-snake.svg); }
 @media (max-width: 1600px) { .plant { opacity: calc(var(--plant-op) * .7); } }
 @media (max-width: 1400px) { .plant { opacity: calc(var(--plant-op) * .5); } }
 @media (max-width: 700px) { .p-pothos-l { width: 120px; height: 415px; top: 60px; } .p-pothos-r { display: none; } }
@@ -795,22 +795,22 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 /* no plant is ever cut by a hard edge: every plant sits fully inside the window, and its edges fade out softly */
 .plant, .deco { -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; }
 /* more of Filip's pothos around the page: fixed ones at the edges, plus some that scroll with the home page */
-.p-sprig-bl { bottom: 8px; left: 8px; width: 300px; height: 171px; background-image: url(../img/pothos-sprig.svg); }
-.p-mid-l { top: 54%; left: calc(50% - 900px); width: 130px; height: 260px; background-image: url(../img/pothos-small.svg); }
-.p-small-br { bottom: 0; right: 8px; width: 150px; height: 300px; background-image: url(../img/pothos-small.svg); }
+.p-sprig-bl { bottom: 10px; left: 14px; width: 220px; height: 138px; background-image: url(../img/plant-succulent.svg); }
+.p-mid-l { top: 56%; left: calc(50% - 920px); width: 180px; height: 180px; background-image: url(../img/plant-fern.svg); }
+.p-small-br { bottom: 6px; right: 14px; width: 140px; height: 305px; background-image: url(../img/plant-fiddle.svg); }
 main { isolation: isolate; }
 .gallery, .bignums, .howto, .lbhome, .lecgrid, .review { position: relative; }
 .deco { position: absolute; z-index: -1; pointer-events: none; background: no-repeat center / contain; opacity: calc(var(--plant-op) * .9); }
-.deco-sprig1 { width: 220px; height: 126px; top: -110px; right: 0; background-image: url(../img/pothos-sprig.svg); transform: rotate(14deg) scaleX(-1); }
-.deco-sprig2 { width: 240px; height: 137px; bottom: -60px; left: 0; background-image: url(../img/pothos-sprig.svg); transform: rotate(-12deg); }
-.deco-small { width: 130px; height: 260px; top: -150px; right: 0; background-image: url(../img/pothos-small.svg); }
-.deco-sprig3 { width: 200px; height: 114px; top: -26px; left: 42%; background-image: url(../img/pothos-sprig.svg); transform: rotate(4deg); }
-.deco-sprig4 { width: 200px; height: 114px; top: -40px; left: 18%; background-image: url(../img/pothos-sprig.svg); transform: rotate(-6deg) scaleX(-1); }
-.deco-hang { width: 110px; height: 341px; top: -60px; right: 30%; background-image: url(../img/pothos-hang.svg); opacity: calc(var(--plant-op) * .55); }
+.deco-sprig1 { width: 90px; height: 160px; top: -150px; right: 4%; background-image: url(../img/plant-cactus.svg); }
+.deco-sprig2 { width: 230px; height: 118px; bottom: -70px; left: 0; background-image: url(../img/plant-olive.svg); }
+.deco-small { width: 110px; height: 161px; bottom: -150px; right: 3%; background-image: url(../img/plant-calathea.svg); }
+.deco-sprig3 { width: 74px; height: 97px; top: -40px; left: 150px; background-image: url(../img/plant-monstera.svg); }
+.deco-sprig4 { width: 150px; height: 94px; top: -50px; left: 22%; background-image: url(../img/plant-succulent.svg); }
 /* the hanging vines and corner plants only where there is room beside the content */
+@media (max-width: 1600px) { .p-pothos-r { width: 96px; height: 168px; right: 2px; } }
 @media (max-width: 1840px) { .p-mid-l, .p-sprig-bl, .p-small-br { display: none; } }
 @media (max-width: 1100px) { .deco { opacity: calc(var(--plant-op) * .5); } }
-@media (max-width: 700px) { .deco-hang, .deco-sprig2, .deco-sprig3, .deco-sprig4 { display: none; } .deco-sprig1 { width: 160px; height: 92px; right: 0; } .deco-small { width: 90px; height: 180px; right: 0; } }
+@media (max-width: 700px) { .deco-sprig2, .deco-sprig3, .deco-sprig4 { display: none; } .deco-sprig1 { width: 64px; height: 114px; top: -120px; } .deco-small { width: 80px; height: 117px; bottom: -110px; } }
 
 /* ---------- greenhouse feel ---------- */
 /* warm light falling in from above, like sun through glass */
