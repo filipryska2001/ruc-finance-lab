@@ -1,5 +1,5 @@
 import { rng, newSeed, parseAnswer, close, candidates, fmtAnswer, esc } from './core.js';
-import { SheetModel, SheetView, parseLiteral } from './sheet.js';
+import { SheetModel, SheetView } from './sheet.js';
 import L1 from './lectures/l1.js';
 import L2 from './lectures/l2.js';
 
@@ -13,13 +13,15 @@ const LECTURES = [
   { id: 'l8', n: 8, title: 'Hedging with derivatives', chapters: 'Ch 20 · List 9a' },
   { id: 'l9', n: 9, title: 'Options: put–call parity, binomial, Black–Scholes', chapters: 'Ch 21 · List 9b' },
 ];
+const TEST_SIZES = [3, 5, 10];
 
 // ---------- storage ----------
-const PKEY = 'rfl-progress-v1', SKEY = 'rfl-state-v1';
+const PKEY = 'rfl-progress-v1', SKEY = 'rfl-state-v1', TKEY = 'rfl-tests-v1';
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (_) { return {}; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
 let progress = load(PKEY);
 let state = load(SKEY);
+let tests = load(TKEY); // { [lectureId]: { current, best: {3: pct, 5: pct, 10: pct}, history } }
 const key = (l, e) => `${l.id}/${e.id}`;
 
 function lectureStats(l) {
@@ -28,11 +30,111 @@ function lectureStats(l) {
   return { done, total: l.exercises.length };
 }
 
-// ---------- rendering helpers ----------
 const app = document.getElementById('app');
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
+const setTitle = (t) => { document.title = t ? `${t} · RUC Finance Lab` : 'RUC Finance Lab'; };
+const pad = (n) => String(n).padStart(2, '0');
 
-function setTitle(t) { document.title = t ? `${t} · RUC Finance Lab` : 'RUC Finance Lab'; }
+// ---------- grading ----------
+function gradeOne(a, parsed) {
+  if (!parsed || parsed.error) return { ok: false, empty: true, msg: parsed?.error || 'Enter a number (or a cell reference like C5).' };
+  const cands = candidates(parsed, a.kind);
+  if (cands.some((c) => close(c, a.value, a.kind))) return { ok: true, msg: `Correct: ${fmtAnswer(a.value, a.kind)}` };
+  const mistake = (a.mistakes || []).find((m) => isFinite(m.value) && !close(m.value, a.value, a.kind) && cands.some((c) => close(c, m.value, a.kind)));
+  if (mistake) return { ok: false, msg: mistake.msg };
+  if (cands.some((c) => close(-c, a.value, a.kind))) return { ok: false, msg: 'Right size, wrong sign. Excel returns PV, FV and PMT as negative numbers when the other amount is positive (money in vs money out). Flip the sign.' };
+  if (cands.some((c) => Math.abs(c - a.value) <= 0.02 * Math.abs(a.value))) return { ok: false, near: true, msg: 'Very close, but not within rounding. Did you round an intermediate result (for example a rate)? Use the full value through cell references.' };
+  return { ok: false, msg: 'Not correct. Check which formula applies, then compare your steps with the solution.' };
+}
+
+// ---------- shared question block (problem + answers + sheet + solution) ----------
+function questionHTML(ex, inputs, { checkLabel = 'Check', extraButtons = '' } = {}) {
+  return `
+    <div class="exgrid">
+      <div class="left">
+        <div class="panel problem">${ex.text}</div>
+        <div class="panel answers">
+          <h3>Your answers</h3>
+          ${ex.answers.map((a, i) => `
+            <div class="arow" data-i="${i}">
+              <label for="ans${i}">${esc(a.label)}</label>
+              <div class="ainput">
+                <input id="ans${i}" inputmode="decimal" autocomplete="off" placeholder="${a.kind === 'pct' ? 'e.g. 7.12%' : 'number or cell, e.g. C5'}" value="${esc(inputs?.[i] ?? '')}">
+                <button class="btn small ghost cellbtn" data-i="${i}" title="Use the selected spreadsheet cell">← cell</button>
+              </div>
+              <div class="fb" id="fb${i}"></div>
+            </div>`).join('')}
+          <div class="checkrow">
+            <button class="btn primary" id="checkBtn">${checkLabel}</button>
+            ${extraButtons}
+          </div>
+          <div class="summary" id="summary"></div>
+        </div>
+        <div class="panel solution hidden" id="solution">
+          <h3>Step-by-step solution</h3>
+          <ol>${ex.steps.map((s) => `<li><div>${s.t}</div>${s.x ? `<code class="xl">${esc(s.x)}</code>` : ''}${s.v ? `<div class="sv">= <b>${s.v}</b></div>` : ''}</li>`).join('')}</ol>
+          <div class="final">${ex.answers.map((a) => `<div>${esc(a.label)}: <b>${fmtAnswer(a.value, a.kind)}</b></div>`).join('')}</div>
+        </div>
+      </div>
+      <div class="panel right">
+        <div class="sheethead">
+          <h3>Spreadsheet</h3>
+          <div>
+            <button class="btn small ghost" id="loadBtn" title="Put the given numbers in columns A and B">Reload data</button>
+            <button class="btn small ghost" id="clearBtn">Clear</button>
+          </div>
+        </div>
+        <div id="sheet"></div>
+        <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference.</p>
+      </div>
+    </div>`;
+}
+
+// Wires the sheet and the answer inputs. Returns helpers to grade.
+function wireQuestion(ex, st, persist) {
+  const dataRaw = () => {
+    const raw = {};
+    ex.data.forEach(([label, v], i) => {
+      raw['A' + (i + 1)] = label;
+      if (v !== '' && v !== null && v !== undefined) raw['B' + (i + 1)] = String(v);
+    });
+    return raw;
+  };
+  if (!st.sheet) { st.sheet = dataRaw(); persist(); }
+  const model = new SheetModel(st.sheet);
+  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); });
+  document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
+  document.getElementById('clearBtn').onclick = () => { view.setAll({}); st.sheet = {}; persist(); };
+
+  const inputs = ex.answers.map((_, i) => document.getElementById('ans' + i));
+  inputs.forEach((inp, i) => inp.addEventListener('input', () => { st.inputs = st.inputs || {}; st.inputs[i] = inp.value; persist(); }));
+  app.querySelectorAll('.cellbtn').forEach((b) => {
+    b.addEventListener('mousedown', (ev) => ev.preventDefault());
+    b.onclick = () => { const i = +b.dataset.i; inputs[i].value = view.sel; st.inputs = st.inputs || {}; st.inputs[i] = view.sel; persist(); };
+  });
+
+  const resolve = (txt) => {
+    const t = txt.trim();
+    const m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
+    if (m) {
+      const v = view.valueOf(m[1] + m[2]);
+      if (typeof v === 'number') return { v, pct: false };
+      return { error: `Cell ${m[1].toUpperCase()}${m[2]} does not contain a number.` };
+    }
+    return parseAnswer(t);
+  };
+
+  const grade = () => ex.answers.map((a, i) => {
+    const r = gradeOne(a, resolve(inputs[i].value));
+    const fb = document.getElementById('fb' + i), row = fb.parentElement;
+    row.classList.remove('ok', 'bad', 'near');
+    row.classList.add(r.ok ? 'ok' : 'bad');
+    if (r.near) row.classList.add('near');
+    fb.innerHTML = r.msg;
+    return r;
+  });
+  return { grade, inputs, view };
+}
 
 // ---------- home ----------
 function renderHome() {
@@ -42,31 +144,32 @@ function renderHome() {
   app.innerHTML = '';
   app.appendChild(h(`
     <section class="hero">
-      <h1>RUC Finance Lab</h1>
-      <p>Practise the calculations from the RUC Finance course, lecture by lecture. Every exercise gets new numbers each time, you work it out in the built-in spreadsheet, and the app checks your answer, tells you what went wrong and shows the full solution.</p>
-      <p class="muted">Your progress is saved in this browser only. ${total ? `You have solved ${totalDone} of ${total} exercise types so far.` : ''}</p>
+      <p class="eyebrow">Finance · Subject module 4/5</p>
+      <h1>Learn finance by doing the maths.</h1>
+      <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
+      <p class="muted small">Progress is saved in this browser only.${total ? ` ${totalDone} of ${total} exercise types solved.` : ''}</p>
     </section>
     <section class="cards">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
         const ready = !!l.exercises;
+        const best = tests[l.id]?.best;
+        const bestTxt = best && Object.keys(best).length ? `best test ${Math.max(...Object.values(best))}%` : '';
         return `<a class="card ${ready ? '' : 'soon'}" ${ready ? `href="#/l/${l.n}"` : ''}>
-          <div class="cardnum">Lecture ${l.n}</div>
+          <div class="cardnum">${pad(l.n)}</div>
           <div class="cardtitle">${esc(l.title)}</div>
           <div class="cardmeta">${esc(l.chapters)}</div>
-          ${ready ? `<div class="bar"><span style="width:${(100 * st.done) / st.total}%"></span></div><div class="cardmeta">${st.done} / ${st.total} solved</div>` : '<div class="badge">Coming soon</div>'}
+          ${ready ? `<div class="bar"><span style="width:${(100 * st.done) / st.total}%"></span></div><div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>` : '<div class="badge">Coming soon</div>'}
         </a>`;
       }).join('')}
-      <a class="card soon"><div class="cardnum">Mock exam</div><div class="cardtitle">Timed exam in the style of the 2024 and 2025 papers</div><div class="badge">Coming soon</div></a>
     </section>
-    <section class="howto">
+    <section class="panel howto">
       <h2>How it works</h2>
       <ol>
         <li>Pick a lecture and read the short formula recap.</li>
-        <li>Open an exercise. The given numbers are already placed in the spreadsheet (column A labels, column B values).</li>
-        <li>Calculate in the spreadsheet with formulas like <code>=B1*(1+B2)^B3</code> or Excel functions <code>PV</code>, <code>FV</code>, <code>PMT</code>, <code>RATE</code>, <code>NPER</code>, <code>NPV</code>, <code>IRR</code>, <code>EXP</code>, <code>LN</code>.</li>
-        <li>Type your answers (a number, or a cell like <code>C4</code>) and press <b>Check</b>. Percentages can be typed as 7.12, 7.12% or 0.0712.</li>
-        <li>Press <b>New numbers</b> to practise the same type again.</li>
+        <li>Practise one exercise type at a time, or take a random <b>test</b> of 3, 5 or 10 questions for a score.</li>
+        <li>The given numbers are already in the spreadsheet (labels in column A, values in column B). Use formulas like <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>FV</code>, <code>PMT</code>, <code>RATE</code>, <code>NPER</code>, <code>NPV</code>, <code>IRR</code>.</li>
+        <li>Type an answer (a number, or a cell like <code>C4</code>). Percentages can be typed as 7.12, 7.12% or 0.0712.</li>
       </ol>
     </section>
   `));
@@ -76,27 +179,174 @@ function renderHome() {
 function renderLecture(l) {
   setTitle(`Lecture ${l.n}`);
   const st = lectureStats(l);
+  const t = tests[l.id] || {};
+  const cur = t.current && !t.current.finished ? t.current : null;
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> › Lecture ${l.n}</nav>
-    <h1>Lecture ${l.n}: ${esc(l.title)}</h1>
-    <p class="muted">${esc(l.chapters)} · ${st.done} of ${st.total} exercise types solved</p>
-    <details class="recap" open><summary>Formula recap</summary><div class="recapbody">${l.recap}</div></details>
-    <h2>Exercises</h2>
+    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> Lecture ${l.n}</nav>
+    <p class="eyebrow">Lecture ${pad(l.n)} · ${esc(l.chapters)}</p>
+    <h1>${esc(l.title)}</h1>
+
+    <section class="panel testbox">
+      <div class="testintro">
+        <h2>Test yourself</h2>
+        <p class="muted">Random questions from the whole lecture, with new numbers every time. One try per question, and a score at the end.</p>
+        ${t.best && Object.keys(t.best).length ? `<p class="small">Best: ${TEST_SIZES.filter((n) => t.best[n] != null).map((n) => `${n} questions <b>${t.best[n]}%</b>`).join(' · ')}</p>` : ''}
+      </div>
+      <div class="testbtns">
+        ${TEST_SIZES.map((n) => `<button class="testbtn" data-n="${n}"><span class="big">${n}</span><span class="lbl">${n === 3 ? 'Quick' : n === 5 ? 'Standard' : 'Long'}</span></button>`).join('')}
+      </div>
+      ${cur ? `<a class="btn ghost resume" href="#/l/${l.n}/test">Resume your test (question ${cur.i + 1} of ${cur.items.length})</a>` : ''}
+    </section>
+
+    <details class="panel recap"><summary>Formula recap</summary><div class="recapbody">${l.recap}</div></details>
+
+    <h2>Practise by exercise type</h2>
     <div class="exlist">
       ${l.exercises.map((e, i) => {
         const pr = progress[key(l, e)] || {};
         return `<a class="exrow ${pr.solved ? 'solved' : ''}" href="#/l/${l.n}/${e.id}">
-          <span class="exnum">${i + 1}</span>
+          <span class="exnum">${pr.solved ? '✓' : i + 1}</span>
           <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
-          <span class="exstat">${pr.solved ? `✓ solved ${pr.correct}×` : pr.tries ? `${pr.tries} tries` : ''}</span>
+          <span class="exstat">${pr.solved ? `solved ${pr.correct}×` : pr.tries ? `${pr.tries} tries` : ''}</span>
+        </a>`;
+      }).join('')}
+    </div>
+    <p class="muted small">${st.done} of ${st.total} exercise types solved.</p>
+  `));
+  app.querySelectorAll('.testbtn').forEach((b) => b.onclick = () => startTest(l, +b.dataset.n));
+}
+
+// ---------- tests ----------
+function startTest(l, size) {
+  const ids = l.exercises.map((e) => e.id);
+  const types = [];
+  while (types.length < size) types.push(...rng(newSeed()).shuffle(ids));
+  const items = types.slice(0, size).map((id) => ({ id, seed: newSeed(), inputs: {}, sheet: null, result: null }));
+  tests[l.id] = tests[l.id] || {};
+  tests[l.id].current = { size, items, i: 0, started: Date.now(), finished: false };
+  save(TKEY, tests);
+  if (location.hash === `#/l/${l.n}/test`) { route(); window.scrollTo(0, 0); } else location.hash = `#/l/${l.n}/test`;
+}
+
+const dotsHTML = (t) => `<div class="steps">${t.items.map((it, j) => `<span class="dot ${j === t.i ? 'cur' : ''} ${it.result ? (it.result.score === 1 ? 'good' : it.result.score > 0 ? 'part' : 'miss') : ''}"></span>`).join('')}</div>`;
+
+function renderTest(l) {
+  const t = tests[l.id]?.current;
+  if (!t) { location.hash = `#/l/${l.n}`; return; }
+  if (t.finished) return renderTestResult(l, t);
+  const item = t.items[t.i];
+  const e = l.exercises.find((x) => x.id === item.id);
+  const ex = e.gen(rng(item.seed));
+  const persist = () => save(TKEY, tests);
+  setTitle(`Lecture ${l.n} test`);
+
+  app.innerHTML = '';
+  app.appendChild(h(`
+    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test</nav>
+    <div class="exhead">
+      <div><p class="eyebrow">Test · question ${t.i + 1} of ${t.items.length}</p><h1>${esc(e.title)}</h1></div>
+      <div class="exbtns"><button class="btn ghost" id="recapBtn">Formulas</button><button class="btn ghost" id="quitBtn">End test</button></div>
+    </div>
+    ${dotsHTML(t)}
+    ${questionHTML(ex, item.inputs, {
+      checkLabel: 'Submit answer',
+      extraButtons: `<button class="btn" id="nextBtn" disabled>${t.i + 1 < t.items.length ? 'Next question →' : 'See my score →'}</button>`,
+    })}
+    <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
+  `));
+
+  const q = wireQuestion(ex, item, persist);
+  const checkBtn = document.getElementById('checkBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const lock = () => {
+    q.inputs.forEach((i) => (i.disabled = true));
+    app.querySelectorAll('.cellbtn').forEach((b) => (b.disabled = true));
+    checkBtn.disabled = true; nextBtn.disabled = false;
+    document.getElementById('solution').classList.remove('hidden');
+    const s = item.result;
+    const sum = document.getElementById('summary');
+    sum.className = 'summary ' + (s.score === 1 ? 'ok' : 'bad');
+    sum.innerHTML = s.score === 1 ? '<b>Correct.</b> The worked solution is below.' : `${s.right} of ${s.total} correct. Read the solution below, then go on.`;
+    app.querySelector('.steps').outerHTML = dotsHTML(t);
+  };
+  const submit = () => {
+    if (item.result) return;
+    const res = q.grade();
+    if (res.every((r) => r.empty) && !window.confirm('You have not entered any answers. Submit anyway?')) return;
+    const right = res.filter((r) => r.ok).length;
+    item.result = { right, total: res.length, score: right / res.length };
+    persist(); lock();
+  };
+  checkBtn.onclick = submit;
+  q.inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); }));
+  if (item.result) { q.grade(); lock(); }
+  nextBtn.onclick = () => {
+    if (t.i + 1 < t.items.length) t.i++;
+    else finishTest(l, t);
+    persist(); route(); window.scrollTo(0, 0);
+  };
+  document.getElementById('quitBtn').onclick = () => {
+    if (!window.confirm('End the test now? Unanswered questions count as 0.')) return;
+    finishTest(l, t); persist(); route(); window.scrollTo(0, 0);
+  };
+  const dlg = document.getElementById('recapDlg');
+  document.getElementById('recapBtn').onclick = () => dlg.showModal();
+  document.getElementById('closeDlg').onclick = () => dlg.close();
+}
+
+function finishTest(l, t) {
+  t.finished = true;
+  t.points = t.items.reduce((a, it) => a + (it.result ? it.result.score : 0), 0);
+  t.pct = Math.round((100 * t.points) / t.items.length);
+  const rec = tests[l.id];
+  rec.best = rec.best || {};
+  rec.best[t.size] = Math.max(rec.best[t.size] ?? 0, t.pct);
+  rec.history = (rec.history || []).concat([{ size: t.size, pct: t.pct, at: Date.now() }]).slice(-20);
+  t.items.forEach((it) => {
+    if (it.result && it.result.score === 1) {
+      const k = `${l.id}/${it.id}`;
+      const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
+      p.tries++; p.correct++; p.solved = true;
+    }
+  });
+  save(PKEY, progress);
+}
+
+function renderTestResult(l, t) {
+  setTitle(`Lecture ${l.n} test result`);
+  const full = t.items.filter((it) => it.result?.score === 1).length;
+  const msg = t.pct >= 90 ? 'Excellent. You are ready for this lecture.' : t.pct >= 70 ? 'Good work. Practise the ones you missed.' : t.pct >= 40 ? 'Getting there. Go through the solutions and practise the weak types.' : 'Start with the formula recap and practise the types one by one.';
+  app.innerHTML = '';
+  app.appendChild(h(`
+    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test result</nav>
+    <section class="panel result">
+      <p class="eyebrow">Lecture ${pad(l.n)} · ${t.size}-question test</p>
+      <div class="score"><span class="pct">${t.pct}%</span><span class="muted">${+t.points.toFixed(2)} of ${t.items.length} points · ${full} fully correct</span></div>
+      <p>${msg}</p>
+      <div class="checkrow">
+        ${TEST_SIZES.map((n) => `<button class="btn ${n === t.size ? '' : 'ghost'} again" data-n="${n}">New ${n}-question test</button>`).join('')}
+        <a class="btn ghost" href="#/l/${l.n}">Back to lecture</a>
+      </div>
+    </section>
+    <h2>Question by question</h2>
+    <div class="exlist">
+      ${t.items.map((it, j) => {
+        const e = l.exercises.find((x) => x.id === it.id);
+        const r = it.result;
+        const cls = !r ? 'miss' : r.score === 1 ? 'good' : r.score > 0 ? 'part' : 'miss';
+        return `<a class="exrow resrow ${cls}" href="#/l/${l.n}/${e.id}">
+          <span class="exnum">${j + 1}</span>
+          <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
+          <span class="exstat">${r ? `${r.right} / ${r.total}` : 'not answered'} · practise →</span>
         </a>`;
       }).join('')}
     </div>
   `));
+  app.querySelectorAll('.again').forEach((b) => b.onclick = () => startTest(l, +b.dataset.n));
 }
 
-// ---------- exercise page ----------
+// ---------- single exercise practice ----------
 function renderExercise(l, e) {
   setTitle(e.title);
   const k = key(l, e);
@@ -105,161 +355,50 @@ function renderExercise(l, e) {
   const ex = e.gen(rng(st.seed));
   const idx = l.exercises.indexOf(e);
   const nextEx = l.exercises[idx + 1];
-  const pr = progress[k] || {};
+  const persist = () => save(SKEY, state);
 
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> › <a href="#/l/${l.n}">Lecture ${l.n}</a> › ${esc(e.title)}</nav>
+    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> ${esc(e.title)}</nav>
     <div class="exhead">
-      <h1>${esc(e.title)}</h1>
+      <div><p class="eyebrow">${esc(e.ch)} · exercise ${idx + 1} of ${l.exercises.length}</p><h1>${esc(e.title)}</h1></div>
       <div class="exbtns">
         <button class="btn ghost" id="recapBtn">Formulas</button>
         <button class="btn" id="newBtn">New numbers</button>
       </div>
     </div>
-    <div class="exgrid">
-      <div class="left">
-        <div class="problem">${ex.text}</div>
-        <div class="answers" id="answers">
-          <h3>Your answers</h3>
-          ${ex.answers.map((a, i) => `
-            <div class="arow" data-i="${i}">
-              <label for="ans${i}">${esc(a.label)}</label>
-              <div class="ainput">
-                <input id="ans${i}" inputmode="decimal" autocomplete="off" placeholder="${a.kind === 'pct' ? 'e.g. 7.12%' : 'number or cell, e.g. C5'}" value="${esc(st.inputs?.[i] ?? '')}">
-                <button class="btn small ghost cellbtn" data-i="${i}" title="Use the selected spreadsheet cell">← cell</button>
-              </div>
-              <div class="fb" id="fb${i}"></div>
-            </div>`).join('')}
-          <div class="checkrow">
-            <button class="btn primary" id="checkBtn">Check</button>
-            <button class="btn ghost" id="solBtn">Show solution</button>
-            ${nextEx ? `<a class="btn ghost" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn ghost" href="#/l/${l.n}">Back to lecture</a>`}
-          </div>
-          <div class="summary" id="summary"></div>
-        </div>
-        <div class="solution hidden" id="solution">
-          <h3>Step-by-step solution</h3>
-          <ol>${ex.steps.map((s) => `<li><div>${s.t}</div>${s.x ? `<code class="xl">${esc(s.x)}</code>` : ''}${s.v ? `<div class="sv">= <b>${s.v}</b></div>` : ''}</li>`).join('')}</ol>
-          <div class="final">${ex.answers.map((a) => `<div>${esc(a.label)}: <b>${fmtAnswer(a.value, a.kind)}</b></div>`).join('')}</div>
-        </div>
-      </div>
-      <div class="right">
-        <div class="sheethead">
-          <h3>Spreadsheet</h3>
-          <div>
-            <button class="btn small ghost" id="loadBtn" title="Put the given numbers in columns A and B">Reload data</button>
-            <button class="btn small ghost" id="clearBtn">Clear</button>
-          </div>
-        </div>
-        <div id="sheet"></div>
-        <p class="muted small">Start a formula with <code>=</code>. While typing a formula, click another cell to insert its reference. Functions: PV, FV, PMT, RATE, NPER, NPV, IRR, EFFECT, EXP, LN, SQRT, SUM, AVERAGE, MAX, MIN, ROUND, POWER.</p>
-      </div>
-    </div>
+    ${questionHTML(ex, st.inputs, {
+      extraButtons: `<button class="btn ghost" id="solBtn">Show solution</button>${nextEx ? `<a class="btn ghost" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn ghost" href="#/l/${l.n}">Back to lecture</a>`}`,
+    })}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
 
-  // spreadsheet
-  const dataRaw = () => {
-    const raw = {};
-    ex.data.forEach(([label, v], i) => {
-      raw['A' + (i + 1)] = label;
-      if (v !== '' && v !== null && v !== undefined) raw['B' + (i + 1)] = String(v);
-    });
-    return raw;
-  };
-  if (!st.sheet) { st.sheet = dataRaw(); save(SKEY, state); }
-  const model = new SheetModel(st.sheet);
-  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; save(SKEY, state); });
-
-  document.getElementById('loadBtn').onclick = () => {
-    const merged = { ...model.raw, ...dataRaw() };
-    view.setAll(merged); st.sheet = merged; save(SKEY, state);
-  };
-  document.getElementById('clearBtn').onclick = () => { view.setAll({}); st.sheet = {}; save(SKEY, state); };
-
-  // answers
-  const inputs = ex.answers.map((_, i) => document.getElementById('ans' + i));
-  inputs.forEach((inp, i) => inp.addEventListener('input', () => { st.inputs = st.inputs || {}; st.inputs[i] = inp.value; save(SKEY, state); }));
-  inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') check(); }));
-  app.querySelectorAll('.cellbtn').forEach((b) => b.addEventListener('mousedown', (ev) => ev.preventDefault()));
-  app.querySelectorAll('.cellbtn').forEach((b) => b.onclick = () => {
-    const i = +b.dataset.i; inputs[i].value = view.sel; st.inputs = st.inputs || {}; st.inputs[i] = view.sel; save(SKEY, state);
-  });
-
-  const resolve = (txt) => {
-    const t = txt.trim();
-    const m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
-    if (m) {
-      const v = view.valueOf(m[1] + m[2]);
-      if (typeof v === 'number') {
-        const raw = model.get((m[1] + m[2]).toUpperCase());
-        return { v, pct: false, fromCell: true, rawPct: /%$/.test(raw) };
-      }
-      return { error: `Cell ${m[1].toUpperCase()}${m[2]} does not contain a number.` };
-    }
-    return parseAnswer(t);
-  };
-
-  function check() {
-    let allOk = true;
-    const results = ex.answers.map((a, i) => {
-      const fb = document.getElementById('fb' + i);
-      const row = fb.parentElement;
-      row.classList.remove('ok', 'bad', 'near');
-      const parsed = resolve(inputs[i].value);
-      if (!parsed || parsed.error) {
-        allOk = false;
-        fb.innerHTML = parsed?.error || 'Enter a number (or a cell reference like C5).';
-        row.classList.add('bad');
-        return false;
-      }
-      // a value from a cell is already a decimal; typed percentages may be 7.12 or 0.0712
-      const cands = candidates(parsed, a.kind);
-      if (cands.some((c) => close(c, a.value, a.kind))) {
-        fb.innerHTML = `Correct: ${fmtAnswer(a.value, a.kind)}`;
-        row.classList.add('ok');
-        return true;
-      }
-      allOk = false;
-      const u = cands[0];
-      const mistake = (a.mistakes || []).find((m) => isFinite(m.value) && !close(m.value, a.value, a.kind) && cands.some((c) => close(c, m.value, a.kind)));
-      let msg;
-      if (mistake) msg = mistake.msg;
-      else if (cands.some((c) => close(-c, a.value, a.kind))) msg = 'Right size, wrong sign. Excel returns PV, FV and PMT as negative numbers when the other amount is positive (money in vs money out). Flip the sign.';
-      else if (cands.some((c) => Math.abs(c - a.value) <= 0.02 * Math.abs(a.value))) {
-        msg = 'Very close, but not within rounding. Did you round an intermediate result (for example a rate)? Use the full value through cell references.';
-        row.classList.add('near');
-      } else msg = 'Not correct. Check which formula applies, then compare your steps with the solution.';
-      fb.innerHTML = msg;
-      row.classList.add('bad');
-      return false;
-    });
-
+  const q = wireQuestion(ex, st, persist);
+  const check = () => {
+    const res = q.grade();
+    const allOk = res.every((r) => r.ok);
     const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
     p.tries++;
     const summary = document.getElementById('summary');
     if (allOk) {
-      if (!st.counted) { p.correct++; st.counted = true; save(SKEY, state); }
+      if (!st.counted) { p.correct++; st.counted = true; persist(); }
       p.solved = true;
       summary.innerHTML = `<b>All correct.</b> Press <b>New numbers</b> to try another version${nextEx ? ', or go to the next exercise' : ''}.`;
       summary.className = 'summary ok';
       document.getElementById('solution').classList.remove('hidden');
     } else {
-      const nOk = results.filter(Boolean).length;
-      summary.innerHTML = `${nOk} of ${results.length} correct. Fix the red ones, or press <b>Show solution</b>.`;
+      summary.innerHTML = `${res.filter((r) => r.ok).length} of ${res.length} correct. Fix the red ones, or press <b>Show solution</b>.`;
       summary.className = 'summary bad';
     }
     save(PKEY, progress);
-  }
+  };
   document.getElementById('checkBtn').onclick = check;
+  q.inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') check(); }));
   document.getElementById('solBtn').onclick = () => {
     const sol = document.getElementById('solution');
     sol.classList.remove('hidden'); sol.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  document.getElementById('newBtn').onclick = () => {
-    state[k] = { seed: newSeed() }; save(SKEY, state); renderExercise(l, e); window.scrollTo(0, 0);
-  };
+  document.getElementById('newBtn').onclick = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
   const dlg = document.getElementById('recapDlg');
   document.getElementById('recapBtn').onclick = () => dlg.showModal();
   document.getElementById('closeDlg').onclick = () => dlg.close();
@@ -271,6 +410,7 @@ function route() {
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);
     if (l) {
+      if (parts[2] === 'test') return renderTest(l);
       const e = parts[2] && l.exercises.find((x) => x.id === parts[2]);
       if (e) return renderExercise(l, e);
       return renderLecture(l);
@@ -280,5 +420,3 @@ function route() {
 }
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
 route();
-
-export { LECTURES, parseLiteral };

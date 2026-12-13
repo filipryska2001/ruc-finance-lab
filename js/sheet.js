@@ -163,6 +163,68 @@ function variance(v, ddof) {
   return v.reduce((s, x) => s + (x - m) * (x - m), 0) / (v.length - ddof);
 }
 
+
+// Function help for autocomplete: signature and a short description.
+export const FUNC_HELP = {
+  PV: ['rate, nper, pmt, [fv], [type]', 'Present value of a loan or annuity'],
+  FV: ['rate, nper, pmt, [pv], [type]', 'Future value of an investment or annuity'],
+  PMT: ['rate, nper, pv, [fv], [type]', 'Payment per period of a loan or annuity'],
+  NPER: ['rate, pmt, pv, [fv], [type]', 'Number of periods'],
+  RATE: ['nper, pmt, pv, [fv], [type], [guess]', 'Interest rate per period'],
+  NPV: ['rate, value1, [value2], ...', 'Net present value of cash flows from period 1 on'],
+  IRR: ['values, [guess]', 'Internal rate of return (include the period-0 cash flow)'],
+  EFFECT: ['nominal_rate, npery', 'Effective annual rate from a quoted rate'],
+  NOMINAL: ['effect_rate, npery', 'Quoted (nominal) rate from an effective rate'],
+  EXP: ['number', 'e raised to a power (continuous compounding)'],
+  LN: ['number', 'Natural logarithm'],
+  LOG: ['number, [base]', 'Logarithm (base 10 by default)'],
+  SQRT: ['number', 'Square root'],
+  POWER: ['number, power', 'Number raised to a power'],
+  ABS: ['number', 'Absolute value'],
+  ROUND: ['number, num_digits', 'Round to a number of decimals'],
+  SUM: ['number1, [number2], ...', 'Adds numbers or a range'],
+  AVERAGE: ['number1, [number2], ...', 'Arithmetic mean'],
+  PRODUCT: ['number1, [number2], ...', 'Multiplies numbers'],
+  MIN: ['number1, [number2], ...', 'Smallest value'],
+  MAX: ['number1, [number2], ...', 'Largest value'],
+  COUNT: ['value1, [value2], ...', 'Counts numbers'],
+  IF: ['test, value_if_true, value_if_false', 'Chooses a value based on a test'],
+  'VAR.S': ['number1, [number2], ...', 'Sample variance'],
+  'VAR.P': ['number1, [number2], ...', 'Population variance'],
+  VAR: ['number1, [number2], ...', 'Sample variance'],
+  'STDEV.S': ['number1, [number2], ...', 'Sample standard deviation'],
+  'STDEV.P': ['number1, [number2], ...', 'Population standard deviation'],
+  STDEV: ['number1, [number2], ...', 'Sample standard deviation'],
+  'NORM.S.DIST': ['z, [cumulative]', 'Standard normal cumulative distribution N(z)'],
+  NORMSDIST: ['z', 'Standard normal cumulative distribution N(z)'],
+};
+
+// What to suggest for the text before the caret.
+export function formulaContext(text) {
+  if (!text.startsWith('=')) return null;
+  const body = text.slice(1);
+  const tok = body.match(/(^|[^A-Za-z0-9_.$])([A-Za-z][A-Za-z0-9_.]*)$/);
+  let suggestions = [];
+  if (tok && !/^[A-Za-z]\d+$/.test(tok[2]) ) {
+    const pre = tok[2].toUpperCase();
+    suggestions = Object.keys(FUNC_HELP).filter((f) => f.startsWith(pre) && f !== pre);
+    if (FUNC_HELP[pre]) suggestions.unshift(pre);
+  } else if (tok && /^[A-Za-z]$/.test(tok[2].replace(/\d+$/, '')) && /^[A-Za-z]\d+$/.test(tok[2])) {
+    suggestions = [];
+  }
+  // innermost open function call, and which argument we are in
+  let depth = 0, arg = 0, fn = null;
+  for (let i = body.length - 1; i >= 0; i--) {
+    const c = body[i];
+    if (c === ')') depth++;
+    else if (c === '(') {
+      if (depth === 0) { const m = body.slice(0, i).match(/([A-Za-z][A-Za-z0-9_.]*)$/); fn = m ? m[1].toUpperCase() : null; break; }
+      depth--;
+    } else if ((c === ',' || c === ';') && depth === 0) arg++;
+  }
+  return { token: tok ? tok[2] : '', suggestions, fn: fn && FUNC_HELP[fn] ? fn : null, arg };
+}
+
 // ---------- model ----------
 export class SheetModel {
   constructor(raw = {}) { this.raw = { ...raw }; this.cache = {}; }
@@ -289,8 +351,8 @@ export class SheetView {
         inp.setAttribute('aria-label', 'Cell ' + ref);
         inp.addEventListener('focus', () => this.select(ref, true));
         inp.addEventListener('mousedown', (e) => this.maybeInsertRef(e, ref));
-        inp.addEventListener('input', () => { this.fbar.value = inp.value; });
-        inp.addEventListener('blur', () => this.commit(ref));
+        inp.addEventListener('input', () => { this.fbar.value = inp.value; this.suggest(inp); });
+        inp.addEventListener('blur', () => { this.hideSuggest(); this.commit(ref); });
         inp.addEventListener('keydown', (e) => this.key(e, ci, r));
         td.appendChild(inp); tr.appendChild(td);
         this.inputs[ref] = inp;
@@ -299,12 +361,17 @@ export class SheetView {
     }
     wrap.appendChild(table);
     this.el.appendChild(wrap);
+    this.pop = document.createElement('div');
+    this.pop.className = 'suggest hidden';
+    this.el.appendChild(this.pop);
+    this.sugIdx = 0; this.sugList = [];
 
-    this.fbar.addEventListener('input', () => { this.inputs[this.sel].value = this.fbar.value; });
+    this.fbar.addEventListener('input', () => { this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); });
     this.fbar.addEventListener('keydown', (e) => {
+      if (this.suggestKey(e, this.fbar)) return;
       if (e.key === 'Enter') { e.preventDefault(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel); this.move(0, 1); }
     });
-    this.fbar.addEventListener('blur', () => { this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel, true); });
+    this.fbar.addEventListener('blur', () => { this.hideSuggest(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel, true); });
     this.refresh();
   }
 
@@ -342,7 +409,54 @@ export class SheetView {
     this.refresh(keepDisplay ? null : undefined);
   }
 
+  // ---- autocomplete ----
+  suggest(inp) {
+    const pos = inp.selectionStart ?? inp.value.length;
+    const ctx = formulaContext(inp.value.slice(0, pos));
+    if (!ctx || (!ctx.suggestions.length && !ctx.fn)) return this.hideSuggest();
+    this.sugInput = inp; this.sugCtx = ctx; this.sugList = ctx.suggestions.slice(0, 8);
+    if (this.sugIdx >= this.sugList.length) this.sugIdx = 0;
+    let html = '';
+    if (this.sugList.length) {
+      html += this.sugList.map((f, i) => `<div class="sug ${i === this.sugIdx ? 'on' : ''}" data-f="${f}"><b>${f}</b><span>${FUNC_HELP[f][1]}</span></div>`).join('');
+    } else if (ctx.fn) {
+      const args = FUNC_HELP[ctx.fn][0].split(', ');
+      const shown = args.map((a, i) => (i === Math.min(ctx.arg, args.length - 1) ? `<b>${a}</b>` : a)).join(', ');
+      html = `<div class="sighint">${ctx.fn}(${shown})<span>${FUNC_HELP[ctx.fn][1]}</span></div>`;
+    }
+    this.pop.innerHTML = html;
+    this.pop.classList.remove('hidden');
+    const box = this.el.getBoundingClientRect(), r = inp.getBoundingClientRect();
+    this.pop.style.left = Math.max(0, Math.min(r.left - box.left, box.width - 300)) + 'px';
+    this.pop.style.top = (r.bottom - box.top + 2) + 'px';
+    this.pop.querySelectorAll('.sug').forEach((d) => d.addEventListener('mousedown', (ev) => { ev.preventDefault(); this.acceptSuggest(d.dataset.f); }));
+  }
+  hideSuggest() { this.pop.classList.add('hidden'); this.sugList = []; this.sugIdx = 0; }
+  acceptSuggest(f) {
+    const inp = this.sugInput; if (!inp) return;
+    const pos = inp.selectionStart ?? inp.value.length;
+    const before = inp.value.slice(0, pos), after = inp.value.slice(pos);
+    const nb = before.slice(0, before.length - this.sugCtx.token.length) + f + '(';
+    inp.value = nb + after;
+    inp.setSelectionRange(nb.length, nb.length);
+    if (inp === this.fbar) this.inputs[this.sel].value = inp.value; else this.fbar.value = inp.value;
+    this.sugIdx = 0;
+    this.suggest(inp);
+  }
+  suggestKey(e, inp) {
+    if (this.pop.classList.contains('hidden') || !this.sugList.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      this.sugIdx = (this.sugIdx + (e.key === 'ArrowDown' ? 1 : -1) + this.sugList.length) % this.sugList.length;
+      this.suggest(inp); return true;
+    }
+    if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); this.acceptSuggest(this.sugList[this.sugIdx]); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); this.hideSuggest(); return true; }
+    return false;
+  }
+
   key(e, c, r) {
+    if (this.suggestKey(e, this.inputs[this.sel])) return;
     if (e.key === 'Enter') { e.preventDefault(); this.move(0, e.shiftKey ? -1 : 1); }
     else if (e.key === 'Tab') { e.preventDefault(); this.move(e.shiftKey ? -1 : 1, 0); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); this.move(0, 1); }
