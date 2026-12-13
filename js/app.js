@@ -1053,9 +1053,11 @@ function navigate() {
   document.documentElement.dataset.dir = dir;
   const run = () => { route(); window.scrollTo(0, 0); moveNavPill(true); };
   if (reduceMotion()) return run();
-  if (document.startViewTransition) { const vt = document.startViewTransition(run); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((x) => x?.catch(() => {})); return; } // a fast second click skips the first transition: not an error
+  // Only the page content animates. The background, top bar and bottom bar stay still.
+  // (document.startViewTransition snapshots the whole window, which made the background and top bar blink on every click.)
   run();
   app.classList.remove('enter-fwd', 'enter-back', 'enter-same'); void app.offsetWidth; app.classList.add('enter-' + dir);
+  clearTimeout(navigate.t); navigate.t = setTimeout(() => app.classList.remove('enter-fwd', 'enter-back', 'enter-same'), 600);
 }
 window.addEventListener('hashchange', navigate);
 window.addEventListener('resize', () => moveNavPill(false));
