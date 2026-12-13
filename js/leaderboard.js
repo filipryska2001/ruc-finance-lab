@@ -3,6 +3,7 @@
 // The browser keeps a random secret (token) that proves "this is me" for adding points and "Remove me".
 import { LEADERBOARD } from './config.js';
 import { esc } from './core.js';
+import { withRivals, isRivalName, nickIdea } from './rivals.js';
 
 const LKEY = 'rfl-lb-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch (_) { return {}; } };
@@ -41,6 +42,7 @@ const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b
 export function checkNick(raw) {
   const v = String(raw || '').trim().replace(/\s+/g, ' ');
   if (v.length < 3 || v.length > 20 || !/^[A-Za-z0-9ÆØÅæøåÄÖÜäöüÉéÈè][A-Za-z0-9ÆØÅæøåÄÖÜäöüÉéÈè ._-]*$/.test(v)) return { error: msg('bad_nick') };
+  if (isRivalName(v)) return { error: msg('nick_taken') };
   return { nick: v };
 }
 
@@ -113,7 +115,8 @@ export function renderLeaderboard(app, { setTitle, toast, openSettings }) {
       <h2>Join with a nickname</h2>
       <p class="muted small">Pick a nickname, not your real name. Only your nickname, your points and the date you last practised are saved on the leaderboard server (in the EU). You can leave at any time and everything is deleted. <a href="#/privacy">Privacy note</a></p>
       <form class="lbform" id="lbForm" autocomplete="off">
-        <input id="lbNick" maxlength="20" placeholder="e.g. NPV Ninja" aria-label="Nickname" spellcheck="false">
+        <input id="lbNick" maxlength="20" placeholder="e.g. ${esc(nickIdea())}" aria-label="Nickname" spellcheck="false">
+        <button class="btn ghost" type="button" data-idea title="Suggest a nickname">🎲 Suggest one</button>
         <button class="btn primary" type="submit">Join the leaderboard</button>
       </form>
       <p class="lberr small" id="lbErr" role="alert"></p>
@@ -132,6 +135,7 @@ export function renderLeaderboard(app, { setTitle, toast, openSettings }) {
   document.getElementById('lbSettings')?.addEventListener('click', (ev) => { ev.preventDefault(); openSettings(); });
   app.querySelectorAll('.lbtabs button').forEach((b) => b.onclick = () => { sessionStorage.setItem('rfl-lb-board', b.dataset.b); renderLeaderboard(app, { setTitle, toast, openSettings }); });
   const form = document.getElementById('lbForm');
+  wireIdeas(app);
   if (form) form.onsubmit = async (ev) => {
     ev.preventDefault();
     const err = document.getElementById('lbErr'), btn = form.querySelector('button');
@@ -143,12 +147,12 @@ export function renderLeaderboard(app, { setTitle, toast, openSettings }) {
     } catch (e) { err.textContent = e.text || msg(e.code); btn.disabled = false; }
   };
   if (!lbEnabled()) return;
-  lbFlush();
-  api('lb_board', { p_board: board, p_token: lb.token || null }).then((r) => {
+  lbFlush().catch(() => {}).then(() => api('lb_board', { p_board: board, p_token: lb.token || null })).then((r) => {
     const el = document.getElementById('lbTable'); if (!el) return;
+    r.rows = withRivals(r.rows);
     if (!r.rows.length) { el.innerHTML = `<p class="muted">No points yet${board === 'month' ? ' this month' : ''}. Solve an exercise to be first!</p>`; return; }
     el.innerHTML = `<table class="lbtable"><thead><tr><th>#</th><th>Nickname</th><th class="num">Points</th><th class="num">Last practised</th></tr></thead><tbody>
-      ${r.rows.map((x, i) => `${i === 50 ? '<tr class="gap"><td colspan="4">…</td></tr>' : ''}<tr class="${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' + x.rank : ''}"><td>${x.rank}</td><td>${esc(x.nickname)}${x.me ? ' <span class="youtag">you</span>' : ''}</td><td class="num">${x.points}</td><td class="num muted">${fmtDay(x.last)}</td></tr>`).join('')}
+      ${r.rows.map((x, i) => `<tr class="${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' + x.rank : ''}"><td>${x.rank}</td><td>${esc(x.nickname)}${x.me ? ' <span class="youtag">you</span>' : ''}</td><td class="num">${x.points}</td><td class="num muted">${fmtDay(x.last)}</td></tr>`).join('')}
       </tbody></table>`;
   }).catch((e) => { const el = document.getElementById('lbTable'); if (el) el.innerHTML = `<p class="muted">${esc(msg(e.code))}</p>`; });
 }
@@ -164,7 +168,7 @@ export function renderLbPreview(el) {
   el.innerHTML = `${head}<div class="panel lbprev"><p class="muted small lbnote">Top 10 in ${monthName(now)}. The board starts again on the 1st of every month.</p><div class="lbprevtable"><p class="muted">Loading…</p></div>${me}</div>`;
   api('lb_board', { p_board: 'month', p_token: lb.token || null }).then((r) => {
     const t = el.querySelector('.lbprevtable'); if (!t) return;
-    const rows = (r.rows || []).filter((x) => x.rank <= 10 || x.me).slice(0, 11);
+    const rows = withRivals(r.rows).filter((x) => x.rank <= 10 || x.me).slice(0, 11);
     if (!rows.length) { t.innerHTML = `<p class="muted">No points yet this month. Solve an exercise to be first!</p>`; return; }
     t.innerHTML = `<table class="lbtable"><thead><tr><th>#</th><th>Nickname</th><th class="num">Points</th></tr></thead><tbody>
       ${rows.map((x) => `<tr class="${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' + x.rank : ''}"><td>${x.rank}</td><td>${esc(x.nickname)}${x.me ? ' <span class="youtag">you</span>' : ''}</td><td class="num">${x.points}</td></tr>`).join('')}
@@ -177,14 +181,23 @@ export function lbSettingsHTML() {
   if (!lbEnabled()) return '';
   return `<h3>Leaderboard</h3>
     ${lbJoined() ? `<p class="muted small">You are on the leaderboard as <b>${esc(lbNick())}</b>. Change your nickname, or leave: that deletes your nickname and points from the server right away.</p>
-      <form class="lbform" data-lbform="rename" autocomplete="off"><input name="nick" maxlength="20" value="${esc(lbNick())}" aria-label="Nickname" spellcheck="false"><button class="btn ghost" type="submit">Save nickname</button></form>
+      <form class="lbform" data-lbform="rename" autocomplete="off"><input name="nick" maxlength="20" value="${esc(lbNick())}" aria-label="Nickname" spellcheck="false"><button class="btn ghost" type="button" data-idea title="Suggest a nickname">🎲</button><button class="btn ghost" type="submit">Save nickname</button></form>
       <p class="lberr small" data-lberr role="alert"></p>
       <div class="checkrow"><a class="btn ghost" href="#/leaderboard" data-x="close">See the leaderboard</a><button class="btn ghost danger" data-x="lbremove">Remove me from the leaderboard</button></div>`
     : `<p class="muted small">Optional. Join with a nickname to collect points for solved exercises. Nothing is shared until you join. <a href="#/privacy" data-x="close">Privacy note</a></p>
-      <form class="lbform" data-lbform="join" autocomplete="off"><input name="nick" maxlength="20" placeholder="Nickname, e.g. NPV Ninja" aria-label="Nickname" spellcheck="false"><button class="btn ghost" type="submit">Join</button></form>
+      <form class="lbform" data-lbform="join" autocomplete="off"><input name="nick" maxlength="20" placeholder="e.g. ${esc(nickIdea())}" aria-label="Nickname" spellcheck="false"><button class="btn ghost" type="button" data-idea title="Suggest a nickname">🎲</button><button class="btn ghost" type="submit">Join</button></form>
       <p class="lberr small" data-lberr role="alert"></p>`}`;
 }
+// 🎲 buttons fill the nickname box next to them with a random plant-and-finance name
+function wireIdeas(root) {
+  root.querySelectorAll('[data-idea]').forEach((b) => b.onclick = () => {
+    const inp = b.parentElement.querySelector('input');
+    let v; do { v = nickIdea(); } while (v === inp.value);
+    inp.value = v; inp.focus();
+  });
+}
 export function wireLbSettings(d, { rerender, toast, after }) {
+  wireIdeas(d);
   const form = d.querySelector('[data-lbform]');
   if (form) form.onsubmit = async (ev) => {
     ev.preventDefault();
