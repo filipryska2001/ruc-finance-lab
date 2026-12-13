@@ -1022,3 +1022,10 @@ html.still .podsvg { animation: none !important; }
 /* plants look a touch darker and calmer in dark mode */
 :root[data-theme="dark"] :is(.btn, .card, .exrow, .testbtn, .contcard, .revitem)::after, :root[data-theme="dark"] :is(.btn, .card)::before { filter: brightness(.8) saturate(.9); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.btn, .card, .exrow, .testbtn, .contcard, .revitem)::after, :root:not([data-theme="light"]) :is(.btn, .card)::before { filter: brightness(.8) saturate(.9); } }
+
+/* the second hero button ("Try a mock exam") is solid, so it never gets lost against the greenhouse */
+.btn.mockbtn { background: var(--paper); color: var(--sage-ink); border: 2px solid var(--sage); font-weight: 700; box-shadow: 0 2px 0 color-mix(in srgb, var(--sage) 45%, transparent), 0 6px 18px color-mix(in srgb, var(--ink) 14%, transparent); }
+.btn.mockbtn svg { flex: none; }
+.btn.mockbtn:hover { background: var(--sage2); color: var(--sage-ink); }
+.btn.mockbtn:active { box-shadow: none; transform: translateY(2px); }
+.herobtns .btn.mockbtn::after { background-image: url(../img/sprouts/cactus.svg); width: 24px; height: 30px; top: -24px; right: 14px; }
