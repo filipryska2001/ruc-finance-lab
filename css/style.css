@@ -54,14 +54,12 @@ h3 { font-size: .76rem; font-weight: 600; text-transform: uppercase; letter-spac
 /* plants */
 .plants { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
 .plant { position: absolute; background-repeat: no-repeat; background-size: contain; opacity: var(--plant-op); transition: opacity .25s; }
-.p-vine { top: 0; left: 8px; width: 150px; height: 420px; background-image: url(../img/vine.svg); }
-.p-branch-l { top: 34%; left: -50px; width: 190px; height: 428px; background-image: url(../img/branch.svg); transform: scaleX(-1) rotate(8deg); opacity: calc(var(--plant-op) * .75); }
-.p-pot { bottom: -10px; left: -20px; width: 230px; height: 352px; background-image: url(../img/pot.svg); }
-.p-branch { top: 30px; right: -30px; width: 250px; height: 562px; background-image: url(../img/branch.svg); }
-.p-monstera { bottom: -20px; right: -40px; width: 290px; height: 444px; background-image: url(../img/monstera.svg); }
-.p-fern { top: 44%; right: -6px; width: 150px; height: 300px; background-image: url(../img/fern.svg); transform: scaleX(-1); opacity: calc(var(--plant-op) * .75); }
-@media (max-width: 1400px) { .plant { opacity: calc(var(--plant-op) * .57); } .p-branch-l, .p-fern { opacity: calc(var(--plant-op) * .43); } }
-@media (max-width: 700px) { .p-branch-l, .p-fern, .p-vine { display: none; } .p-branch { width: 140px; height: 315px; } .p-pot { width: 130px; height: 200px; } .p-monstera { width: 150px; height: 230px; } }
+/* Filip's own plant: a marbled pothos trailing from a sage tulip pot */
+.p-pothos-l { top: 64px; left: -28px; width: 200px; height: 692px; background-image: url(../img/pothos-a.svg); }
+.p-pothos-r { top: 24%; right: -30px; width: 190px; height: 658px; background-image: url(../img/pothos-b.svg); transform: scaleX(-1); }
+@media (max-width: 1600px) { .plant { opacity: calc(var(--plant-op) * .7); } }
+@media (max-width: 1400px) { .plant { opacity: calc(var(--plant-op) * .5); } }
+@media (max-width: 700px) { .p-pothos-l { width: 120px; height: 415px; top: 60px; } .p-pothos-r { display: none; } }
 .top, main, .foot { position: relative; z-index: 1; }
 
 /* top bar: logo, navigation, streak and today's goal */
