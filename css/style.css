@@ -145,6 +145,26 @@ body.hasbar .foot { display: none; }
 .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 44px; }
 .sechead h2 { margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; margin-top: 18px; }
+.cards.lecgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 980px) { .cards.lecgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .cards.lecgrid { grid-template-columns: 1fr; } }
+/* big mock exam card above the lecture grid */
+.examhero { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; margin-top: 18px; padding: 34px 40px; border-radius: var(--radius); background: #2f5d50; color: #fff; text-decoration: none; box-shadow: var(--shadow); transition: transform .2s, box-shadow .2s; }
+:root[data-theme="dark"] .examhero { background: #24433a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .examhero { background: #24433a; } }
+.examhero:hover { transform: translateY(-3px); box-shadow: var(--shadow-hi); }
+.examhero::before { content: ''; position: absolute; right: -80px; top: -120px; width: 340px; height: 340px; border-radius: 50%; background: rgba(255,255,255,.06); pointer-events: none; }
+.examhero::after { content: ''; position: absolute; right: 120px; bottom: -150px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.04); pointer-events: none; }
+.examtext { position: relative; flex: 1; min-width: 260px; max-width: 760px; }
+.examhero .eyebrow { color: #f0c3ae; }
+.examhero h2 { margin: 6px 0 8px; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.03em; line-height: 1.05; color: #fff; }
+.examhero p { margin: 0; color: #d5e2d8; font-size: 1.02rem; }
+.examfacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.examfacts span { font-size: .84rem; padding: 4px 12px; border-radius: 99px; background: rgba(255,255,255,.1); color: #eef3ef; }
+.examfacts b { color: #fff; }
+.examhero .examstart { position: relative; background: #fffdf9; color: #1f2a2a; border-color: #fffdf9; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+.examhero:hover .examstart { background: #fff; }
+@media (max-width: 620px) { .examhero { padding: 26px 22px; } .examhero .examstart { width: 100%; justify-content: center; } }
 .card { position: relative; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: transform .2s, box-shadow .2s, border-color .2s; min-height: 190px; }
 .card:hover { transform: translateY(-3px); border-color: var(--sage3); box-shadow: var(--shadow-hi); }
 .card.next { border-color: var(--sage); box-shadow: 0 0 0 3px var(--sage2), var(--shadow); }

@@ -303,6 +303,8 @@ function renderHome() {
   const next = LECTURES.find((l) => { const s = lectureStats(l); return s && s.done < s.total; }) || LECTURES[0];
   const s = streak(), t = todayCount(), g = GOAL();
   const last = activity.last;
+  const examStore = load('rfl-exam-v1');
+  const examStats = { n: (examStore.history || []).length, best: Math.round(Math.max(0, ...(examStore.history || []).map((x) => +x.score || 0))), cur: !!examStore.cur && !examStore.cur.done };
   // last 7 days for the streak strip
   const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { on: !!activity.days[dayKey(d)], today: i === 6, l: 'SMTWTFS'[d.getDay()] }; });
   const firstNew = (l) => l.exercises.find((e) => !progress[key(l, e)]?.solved) || l.exercises[0];
@@ -336,7 +338,16 @@ function renderHome() {
     </section>
 
     <div class="sechead"><h2>Your path</h2><span class="legend"><i class="lv1"></i>Tried <i class="lv2"></i>Practised <i class="lv3"></i>Mastered (solved ${MASTER_AT}×)</span></div>
-    <section class="cards">
+    <a class="examhero" href="#/exam">
+      <div class="examtext">
+        <p class="eyebrow">Ready to test yourself?</p>
+        <h2>Mock exam</h2>
+        <p>A full random exam with new stories and numbers every time, built like the 2024 and 2025 papers. Get a score out of 100, feedback on every answer and full solutions.</p>
+        <div class="examfacts"><span>4 problems</span><span>100 points</span><span>4 hours, open book</span>${examStats.n ? `<span>Best so far: <b>${examStats.best} / 100</b></span>` : ''}</div>
+      </div>
+      <span class="btn big examstart">${examStats.cur ? 'Continue your exam' : 'Start a mock exam'} →</span>
+    </a>
+    <section class="cards lecgrid">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
         const best = tests[l.id]?.best;
@@ -350,12 +361,6 @@ function renderHome() {
           <div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>
         </a>`;
       }).join('')}
-      <a class="card examcard" href="#/exam">
-        <div class="cardtop"><span class="cardnum">Mock exam</span></div>
-        <div class="cardtitle">A full random exam with a score</div>
-        <div class="cardmeta">4 problems · 100 points · built like the 2024 and 2025 papers</div>
-        <span class="examgo">Start →</span>
-      </a>
     </section>
 
     <section class="howto">
