@@ -30,6 +30,98 @@ function lectureStats(l) {
   return { done, total: l.exercises.length };
 }
 
+// ---------- daily activity: streak, daily goal, "continue where you left off" ----------
+const AKEY = 'rfl-activity-v1';
+let activity = load(AKEY); // { days: { 'YYYY-MM-DD': solvedCount }, last: { hash, title, sub }, goal }
+activity.days = activity.days || {};
+const GOAL = () => activity.goal || 3;
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayCount = () => activity.days[dayKey()] || 0;
+function streak() {
+  const d = new Date();
+  if (!activity.days[dayKey(d)]) d.setDate(d.getDate() - 1); // today not done yet: the streak can still be alive from yesterday
+  let n = 0;
+  while (activity.days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function recordSolve(times = 1) {
+  const k = dayKey();
+  const before = activity.days[k] || 0;
+  activity.days[k] = before + times;
+  save(AKEY, activity);
+  updateTopbar();
+  return before < GOAL() && activity.days[k] >= GOAL(); // true when this solve completed the daily goal
+}
+function setLast(title, sub, hash = location.hash) { activity.last = { hash, title, sub }; save(AKEY, activity); }
+
+// mastery level of one exercise type, like a skill level: new, tried, practised (solved once), mastered (solved 3 times)
+const MASTER_AT = 3;
+function mastery(pr) {
+  if (!pr || !pr.tries) return { lv: 0, name: 'New' };
+  if (!pr.solved) return { lv: 1, name: 'Tried' };
+  if ((pr.correct || 0) >= MASTER_AT) return { lv: 3, name: 'Mastered' };
+  return { lv: 2, name: 'Practised' };
+}
+const lectureMastery = (l) => l.exercises.map((e) => mastery(progress[key(l, e)]).lv);
+const segsHTML = (lvs) => `<div class="segs">${lvs.map((v) => `<i class="lv${v}"></i>`).join('')}</div>`;
+
+// progress ring (SVG)
+function ring(frac, { size = 56, w = 6, label = '', cls = '' } = {}) {
+  const r = (size - w) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+  return `<span class="ring ${cls}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${w}" class="ring-bg"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${w}" class="ring-fg" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg><b>${label}</b></span>`;
+}
+
+// top bar: streak + today's goal
+function updateTopbar() {
+  const el = document.getElementById('topstats');
+  if (!el) return;
+  const s = streak(), t = todayCount(), g = GOAL();
+  el.innerHTML = `
+    <span class="chip ${s ? 'on' : ''}" title="Days in a row with at least one solved exercise">${LEAF}<b>${s}</b><span class="chiplbl"> day${s === 1 ? '' : 's'}</span></span>
+    <span class="chip goalchip ${t >= g ? 'done' : ''}" title="Today's goal: solve ${g} exercises">${ring(t / g, { size: 22, w: 3 })}<b>${Math.min(t, g)}/${g}</b><span class="chiplbl"> today</span></span>`;
+}
+const LEAF = '<svg class="leaf" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 4C11 4 5 8.5 5 15c0 1.7.5 3.2 1.3 4.4L4 21.7l1.3 1.3 2.4-2.4C8.9 21.5 10.3 22 12 22c6.5 0 10-6 8-18Zm-8 15.5c-1 0-2-.3-2.8-.8 2.2-3.4 5-6.1 8.3-8.2-3.9 1.4-7.1 4-9.4 7.1-.4-.8-.6-1.7-.6-2.6C7.5 10.4 11.6 7 18.4 6.6c1 7.6-1.6 12.9-6.4 12.9Z" fill="currentColor"/></svg>';
+
+// small celebration: leaves falling from the feedback bar
+function celebrate() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const cols = ['#2f5d50', '#9db3a2', '#c47b5c', '#e2b866', '#6f9a80'];
+  for (let i = 0; i < 28; i++) {
+    const s = document.createElement('i');
+    s.style.left = 10 + Math.random() * 80 + '%';
+    s.style.background = cols[i % cols.length];
+    s.style.setProperty('--dx', (Math.random() * 2 - 1) * 120 + 'px');
+    s.style.setProperty('--rot', Math.random() * 720 - 360 + 'deg');
+    s.style.animationDelay = Math.random() * 0.15 + 's';
+    box.appendChild(s);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1600);
+}
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const PRAISE = ['Nicely done!', 'Spot on!', 'Exactly right.', 'You’ve got it!', 'Well worked!'];
+const NUDGE = ['Not quite yet.', 'Almost there.', 'Keep going.', 'Good try. Let’s fix it.'];
+
+// sticky feedback bar at the bottom of exercise and test pages
+function feedbackBar(innerButtons) {
+  return `<div class="fbbar" id="fbbar" role="status" aria-live="polite"><div class="fbin">
+    <div class="fbmsg"><span class="fbicon" id="fbicon"></span><div><b id="fbtitle">Work it out, then check your answer</b><div class="fbtext" id="fbtext"><span class="kbd">Enter ↵</span> checks from any answer box</div></div></div>
+    <div class="fbbtns">${innerButtons}</div></div></div>`;
+}
+function setFeedback(kind, title, text) {
+  const bar = document.getElementById('fbbar');
+  if (!bar) return;
+  bar.className = 'fbbar ' + kind;
+  document.getElementById('fbicon').innerHTML = kind === 'ok' ? '✓' : kind === 'bad' ? '!' : '';
+  document.getElementById('fbtitle').innerHTML = title;
+  document.getElementById('fbtext').innerHTML = text;
+}
+
 const app = document.getElementById('app');
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
 const setTitle = (t) => { document.title = t ? `${t} · RUC Finance Lab` : 'RUC Finance Lab'; };
@@ -71,12 +163,11 @@ function hintsFor(ex, ai) {
 }
 
 // ---------- shared question block (problem + answers + sheet + solution) ----------
-function questionHTML(ex, inputs, { checkLabel = 'Check', extraButtons = '' } = {}) {
+function questionHTML(ex, inputs) {
   return `
     <div class="exgrid">
       <div class="left">
-        <div class="panel problem">${ex.text}</div>
-        <div class="panel hints" id="hints"></div>
+        <div class="panel problem"><span class="qtag">Problem</span>${ex.text}</div>
         <div class="panel answers">
           <h3>Your answers</h3>
           ${ex.answers.map((a, i) => `
@@ -88,12 +179,8 @@ function questionHTML(ex, inputs, { checkLabel = 'Check', extraButtons = '' } = 
               </div>
               <div class="fb" id="fb${i}"></div>
             </div>`).join('')}
-          <div class="checkrow">
-            <button class="btn primary" id="checkBtn">${checkLabel}</button>
-            ${extraButtons}
-          </div>
-          <div class="summary" id="summary"></div>
         </div>
+        <div class="panel hints" id="hints"></div>
         <div class="panel solution hidden" id="solution">
           <h3>Step-by-step solution</h3>
           <ol>${ex.steps.map((s) => `<li><div>${s.t}</div>${s.x ? `<code class="xl">${esc(s.x)}</code>` : ''}${s.v ? `<div class="sv">= <b>${s.v}</b></div>` : ''}</li>`).join('')}</ol>
@@ -195,41 +282,73 @@ function renderHome() {
   setTitle('');
   const totalDone = LECTURES.reduce((a, l) => a + (lectureStats(l)?.done || 0), 0);
   const total = LECTURES.reduce((a, l) => a + (lectureStats(l)?.total || 0), 0);
+  const mastered = LECTURES.reduce((a, l) => a + lectureMastery(l).filter((v) => v === 3).length, 0);
+  const next = LECTURES.find((l) => { const s = lectureStats(l); return s && s.done < s.total; }) || LECTURES[0];
+  const s = streak(), t = todayCount(), g = GOAL();
+  const last = activity.last;
+  // last 7 days for the streak strip
+  const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { on: !!activity.days[dayKey(d)], today: i === 6, l: 'SMTWTFS'[d.getDay()] }; });
+  const firstNew = (l) => l.exercises.find((e) => !progress[key(l, e)]?.solved) || l.exercises[0];
+  const cont = last && last.hash ? { href: last.hash, title: last.title, sub: last.sub } : { href: `#/l/${next.n}/${firstNew(next).id}`, title: firstNew(next).title, sub: `Lecture ${next.n} · start here` };
   app.innerHTML = '';
   app.appendChild(h(`
-    <section class="hero">
-      <p class="eyebrow">Finance · Subject module 4/5</p>
-      <h1>A student experiment</h1>
-      <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
-      <p class="muted small">Progress is saved in this browser only.${total ? ` ${totalDone} of ${total} exercise types solved.` : ''}</p>
+    <section class="homehero">
+      <div class="hero">
+        <p class="eyebrow">Finance · Subject module 4/5</p>
+        <h1>A student experiment</h1>
+        <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
+        <div class="herobtns">
+          <a class="btn primary big" href="${cont.href}">${last ? 'Continue' : 'Start practising'} →</a>
+          <a class="btn ghost big" href="#/exam">Try a mock exam</a>
+        </div>
+        <p class="muted small">Progress is saved in this browser only. No account needed.</p>
+      </div>
+      <aside class="panel today">
+        <div class="todayhead">
+          ${ring(t / g, { size: 84, w: 8, label: `${Math.min(t, g)}/${g}`, cls: t >= g ? 'done' : '' })}
+          <div><h3>Today</h3><p class="todaymsg">${t >= g ? 'Daily goal reached. Nice work!' : t ? `${g - t} more to reach today’s goal.` : `Solve ${g} exercises to reach today’s goal.`}</p></div>
+        </div>
+        <div class="week">${week.map((d) => `<span class="wd ${d.on ? 'on' : ''} ${d.today ? 'now' : ''}"><i>${d.on ? '✓' : ''}</i>${d.l}</span>`).join('')}</div>
+        <div class="todaystats">
+          <div><b>${s}</b><span>day streak</span></div>
+          <div><b>${totalDone}<small>/${total}</small></b><span>types solved</span></div>
+          <div><b>${mastered}</b><span>mastered</span></div>
+        </div>
+        <a class="contcard" href="${cont.href}"><span class="muted small">${last ? 'Pick up where you left off' : 'Up next'}</span><b>${esc(cont.title)}</b><span class="muted small">${esc(cont.sub || '')}</span><span class="arrow">→</span></a>
+      </aside>
     </section>
+
+    <div class="sechead"><h2>Your path</h2><span class="legend"><i class="lv1"></i>Tried <i class="lv2"></i>Practised <i class="lv3"></i>Mastered (solved ${MASTER_AT}×)</span></div>
     <section class="cards">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
-        const ready = !!l.exercises;
         const best = tests[l.id]?.best;
-        const bestTxt = best && Object.keys(best).length ? `best test ${Math.max(...Object.values(best))}%` : '';
-        return `<a class="card ${ready ? '' : 'soon'}" ${ready ? `href="#/l/${l.n}"` : ''}>
-          <div class="cardnum">${pad(l.n)}</div>
+        const bestTxt = best && Object.keys(best).length ? `Best test ${Math.max(...Object.values(best))}%` : '';
+        const isNext = l === next && st.done < st.total;
+        return `<a class="card ${isNext ? 'next' : ''} ${st.done === st.total ? 'complete' : ''}" href="#/l/${l.n}">
+          <div class="cardtop"><span class="cardnum">${pad(l.n)}</span>${isNext ? '<span class="pill">Up next</span>' : st.done === st.total ? '<span class="pill okpill">✓ Complete</span>' : ''}${ring(st.done / st.total, { size: 40, w: 4 })}</div>
           <div class="cardtitle">${esc(l.title)}</div>
           <div class="cardmeta">${esc(l.chapters)}</div>
-          ${ready ? `<div class="bar"><span style="width:${(100 * st.done) / st.total}%"></span></div><div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>` : '<div class="badge">Coming soon</div>'}
+          ${segsHTML(lectureMastery(l))}
+          <div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>
         </a>`;
       }).join('')}
       <a class="card examcard" href="#/exam">
-        <div class="cardnum">Mock exam</div>
+        <div class="cardtop"><span class="cardnum">Mock exam</span></div>
         <div class="cardtitle">A full random exam with a score</div>
         <div class="cardmeta">4 problems · 100 points · built like the 2024 and 2025 papers</div>
+        <span class="examgo">Start →</span>
       </a>
     </section>
-    <section class="panel howto">
+
+    <section class="howto">
       <h2>How it works</h2>
-      <ol>
-        <li>Pick a lecture and read the short formula recap.</li>
-        <li>Practise one exercise type at a time, or take a random <b>test</b> of 3, 5 or 10 questions for a score.</li>
-        <li>The given numbers are already in the spreadsheet (labels in column A, values in column B). Use formulas like <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>FV</code>, <code>PMT</code>, <code>RATE</code>, <code>NPER</code>, <code>NPV</code>, <code>IRR</code>.</li>
-        <li>Type an answer (a number, or a cell like <code>C4</code>). Percentages can be typed as 7.12, 7.12% or 0.0712.</li>
-      </ol>
+      <div class="howgrid">
+        <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
+        <div class="how"><span class="hownum">2</span><b>Practise or test</b><p>Train one exercise type at a time, or take a random test of 3, 5 or 10 questions for a score.</p></div>
+        <div class="how"><span class="hownum">3</span><b>Use the spreadsheet</b><p>The numbers are already in columns A and B. Use <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>PMT</code>, <code>NPV</code>, <code>IRR</code> and more.</p></div>
+        <div class="how"><span class="hownum">4</span><b>Check and learn</b><p>Type a number or a cell like <code>C4</code>. Stuck? Open hints one at a time, then compare with the worked solution.</p></div>
+      </div>
     </section>
   `));
 }
@@ -240,11 +359,20 @@ function renderLecture(l) {
   const st = lectureStats(l);
   const t = tests[l.id] || {};
   const cur = t.current && !t.current.finished ? t.current : null;
+  const lvs = lectureMastery(l);
+  const count = (v) => lvs.filter((x) => x === v).length;
   app.innerHTML = '';
   app.appendChild(h(`
     <nav class="crumbs"><a href="#/">Home</a> <span>/</span> Lecture ${l.n}</nav>
-    <p class="eyebrow">Lecture ${pad(l.n)} · ${esc(l.chapters)}</p>
-    <h1>${esc(l.title)}</h1>
+    <section class="lechead">
+      <div>
+        <p class="eyebrow">Lecture ${pad(l.n)} · ${esc(l.chapters)}</p>
+        <h1>${esc(l.title)}</h1>
+        ${segsHTML(lvs)}
+        <p class="muted small lecstats"><span><i class="dotlv lv3"></i>${count(3)} mastered</span><span><i class="dotlv lv2"></i>${count(2)} practised</span><span><i class="dotlv lv1"></i>${count(1)} tried</span><span><i class="dotlv lv0"></i>${count(0)} new</span></p>
+      </div>
+      ${ring(st.done / st.total, { size: 104, w: 9, label: `${Math.round((100 * st.done) / st.total)}%`, cls: 'bigring' })}
+    </section>
 
     <section class="panel testbox">
       <div class="testintro">
@@ -264,14 +392,15 @@ function renderLecture(l) {
     <div class="exlist">
       ${l.exercises.map((e, i) => {
         const pr = progress[key(l, e)] || {};
-        return `<a class="exrow ${pr.solved ? 'solved' : ''}" href="#/l/${l.n}/${e.id}">
-          <span class="exnum">${pr.solved ? '✓' : i + 1}</span>
+        const m = mastery(pr);
+        return `<a class="exrow lvrow${m.lv}" href="#/l/${l.n}/${e.id}">
+          <span class="exnum">${m.lv >= 2 ? '✓' : i + 1}</span>
           <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
-          <span class="exstat">${pr.solved ? `solved ${pr.correct}×` : pr.tries ? `${pr.tries} tries` : ''}</span>
+          <span class="exstat">${pr.solved ? `solved ${pr.correct}×` : pr.tries ? `${pr.tries} ${pr.tries === 1 ? 'try' : 'tries'}` : ''}</span>
+          <span class="lvchip lv${m.lv}">${m.name}</span>
         </a>`;
       }).join('')}
     </div>
-    <p class="muted small">${st.done} of ${st.total} exercise types solved.</p>
 
     <section class="panel dlbox">
       <div>
@@ -316,6 +445,8 @@ function renderTest(l) {
   const ex = e.gen(rng(item.seed));
   const persist = () => save(TKEY, tests);
   setTitle(`Lecture ${l.n} test`);
+  setLast(`Lecture ${l.n} test`, `Question ${t.i + 1} of ${t.items.length}`);
+  const last = t.i + 1 >= t.items.length;
 
   app.innerHTML = '';
   app.appendChild(h(`
@@ -325,25 +456,25 @@ function renderTest(l) {
       <div class="exbtns"><button class="btn ghost" id="recapBtn">Formulas</button><button class="btn ghost" id="quitBtn">End test</button></div>
     </div>
     ${dotsHTML(t)}
-    ${questionHTML(ex, item.inputs, {
-      checkLabel: 'Submit answer',
-      extraButtons: `<button class="btn" id="nextBtn" disabled>${t.i + 1 < t.items.length ? 'Next question →' : 'See my score →'}</button>`,
-    })}
+    ${questionHTML(ex, item.inputs)}
+    ${feedbackBar(`<button class="btn primary big" id="checkBtn">Submit answer</button><button class="btn primary big hidden" id="nextBtn">${last ? 'See my score →' : 'Next question →'}</button>`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
+  document.body.classList.add('hasbar');
+  setFeedback('', 'One try per question', '<span class="kbd">Enter ↵</span> submits. Hints are allowed, and counted.');
 
   const q = wireQuestion(ex, item, persist);
   const checkBtn = document.getElementById('checkBtn');
   const nextBtn = document.getElementById('nextBtn');
-  const lock = () => {
+  const lock = (fresh) => {
     q.inputs.forEach((i) => (i.disabled = true));
     app.querySelectorAll('.cellbtn').forEach((b) => (b.disabled = true));
-    checkBtn.disabled = true; nextBtn.disabled = false;
+    checkBtn.classList.add('hidden'); nextBtn.classList.remove('hidden');
     document.getElementById('solution').classList.remove('hidden');
     const s = item.result;
-    const sum = document.getElementById('summary');
-    sum.className = 'summary ' + (s.score === 1 ? 'ok' : 'bad');
-    sum.innerHTML = s.score === 1 ? '<b>Correct.</b> The worked solution is below.' : `${s.right} of ${s.total} correct. Read the solution below, then go on.`;
+    if (s.score === 1) setFeedback('ok', pick(PRAISE), 'Full marks on this one. The worked solution is on the left.');
+    else setFeedback('bad', `${s.right} of ${s.total} correct`, 'Read the worked solution on the left, then go on.');
+    if (fresh && s.score === 1) celebrate();
     app.querySelector('.steps').outerHTML = dotsHTML(t);
   };
   const submit = () => {
@@ -352,11 +483,18 @@ function renderTest(l) {
     if (res.every((r) => r.empty) && !window.confirm('You have not entered any answers. Submit anyway?')) return;
     const right = res.filter((r) => r.ok).length;
     item.result = { right, total: res.length, score: right / res.length, hints: q.hintsUsed() };
-    persist(); lock();
+    if (item.result.score === 1 && recordSolve()) setTimeout(() => celebrate(), 300);
+    persist(); lock(true);
   };
   checkBtn.onclick = submit;
   q.inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); }));
-  if (item.result) { q.grade(); lock(); }
+  if (item.result) { q.grade(); lock(false); }
+  // Enter goes on to the next question once this one is submitted (the inputs are locked by then)
+  document.onkeydown = (ev) => {
+    if (ev.key !== 'Enter' || ev.repeat || nextBtn.classList.contains('hidden')) return;
+    if (ev.target !== document.body) return; // not the keypress that submitted, and not while typing elsewhere
+    ev.preventDefault(); nextBtn.click();
+  };
   nextBtn.onclick = () => {
     if (t.i + 1 < t.items.length) t.i++;
     else finishTest(l, t);
@@ -392,13 +530,19 @@ function finishTest(l, t) {
 function renderTestResult(l, t) {
   setTitle(`Lecture ${l.n} test result`);
   const full = t.items.filter((it) => it.result?.score === 1).length;
-  const msg = t.pct >= 90 ? 'Excellent. You are ready for this lecture.' : t.pct >= 70 ? 'Good work. Practise the ones you missed.' : t.pct >= 40 ? 'Getting there. Go through the solutions and practise the weak types.' : 'Start with the formula recap and practise the types one by one.';
+  const msg = t.pct >= 90 ? 'You are ready for this lecture.' : t.pct >= 70 ? 'Practise the ones you missed, then try a longer test.' : t.pct >= 40 ? 'Go through the solutions and practise the weak types.' : 'Start with the formula recap and practise the types one by one.';
   app.innerHTML = '';
   app.appendChild(h(`
     <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test result</nav>
     <section class="panel result">
-      <p class="eyebrow">Lecture ${pad(l.n)} · ${t.size}-question test</p>
-      <div class="score"><span class="pct">${t.pct}%</span><span class="muted">${+t.points.toFixed(2)} of ${t.items.length} points · ${full} fully correct</span></div>
+      <div class="resulthead">
+        ${ring(t.pct / 100, { size: 120, w: 10, label: `${t.pct}%`, cls: t.pct >= 70 ? 'done' : '' })}
+        <div>
+          <p class="eyebrow">Lecture ${pad(l.n)} · ${t.size}-question test</p>
+          <h2>${t.pct >= 90 ? 'Excellent!' : t.pct >= 70 ? 'Good work!' : t.pct >= 40 ? 'Getting there.' : 'Keep practising.'}</h2>
+          <p class="muted" style="margin:0">${+t.points.toFixed(2)} of ${t.items.length} points · ${full} fully correct${tests[l.id]?.best?.[t.size] === t.pct && t.pct > 0 ? ' · your best on this test size' : ''}</p>
+        </div>
+      </div>
       <p>${msg}</p>
       <div class="checkrow">
         ${TEST_SIZES.map((n) => `<button class="btn ${n === t.size ? '' : 'ghost'} again" data-n="${n}">New ${n}-question test</button>`).join('')}
@@ -422,6 +566,8 @@ function renderTestResult(l, t) {
   `));
   app.querySelectorAll('.again').forEach((b) => b.onclick = () => startTest(l, +b.dataset.n));
   wireDownload(l);
+  setLast(`Lecture ${l.n}: ${l.title}`, `Test done: ${t.pct}%. Practise the ones you missed`, `#/l/${l.n}`);
+  if (t.pct >= 70 && !t.celebrated) { t.celebrated = Date.now(); save(TKEY, tests); celebrate(); }
 }
 
 // ---------- single exercise practice ----------
@@ -434,49 +580,64 @@ function renderExercise(l, e) {
   const idx = l.exercises.indexOf(e);
   const nextEx = l.exercises[idx + 1];
   const persist = () => save(SKEY, state);
+  setLast(e.title, `Lecture ${l.n} · exercise ${idx + 1} of ${l.exercises.length}`);
+  const lvs = lectureMastery(l);
 
   app.innerHTML = '';
   app.appendChild(h(`
     <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> ${esc(e.title)}</nav>
     <div class="exhead">
-      <div><p class="eyebrow">${esc(e.ch)} · exercise ${idx + 1} of ${l.exercises.length}</p><h1>${esc(e.title)}</h1></div>
+      <div><p class="eyebrow">${esc(e.ch)} · exercise ${idx + 1} of ${l.exercises.length} · <span class="lvchip lv${mastery(progress[k]).lv}">${mastery(progress[k]).name}</span></p><h1>${esc(e.title)}</h1></div>
       <div class="exbtns">
         <button class="btn ghost" id="recapBtn">Formulas</button>
-        <button class="btn" id="newBtn">New numbers</button>
+        <button class="btn ghost" id="newBtn">↻ New numbers</button>
       </div>
     </div>
-    ${questionHTML(ex, st.inputs, {
-      extraButtons: `<button class="btn ghost" id="solBtn">Show solution</button>${nextEx ? `<a class="btn ghost" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn ghost" href="#/l/${l.n}">Back to lecture</a>`}`,
-    })}
+    <nav class="lecpath" aria-label="Exercises in this lecture">${l.exercises.map((x, i) => `<a href="#/l/${l.n}/${x.id}" class="lv${lvs[i]} ${x === e ? 'cur' : ''}" title="${esc(x.title)}"></a>`).join('')}</nav>
+    ${questionHTML(ex, st.inputs)}
+    ${feedbackBar(`<button class="btn ghost big" id="solBtn">Show solution</button><button class="btn primary big" id="checkBtn">Check</button>${nextEx ? `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}">Back to lecture →</a>`}`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
+  document.body.classList.add('hasbar');
 
   const q = wireQuestion(ex, st, persist);
+  const goNext = document.getElementById('goNext'), checkBtn = document.getElementById('checkBtn'), solBtn = document.getElementById('solBtn');
   const check = () => {
     const res = q.grade();
     const allOk = res.every((r) => r.ok);
     const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
     p.tries++;
-    const summary = document.getElementById('summary');
     if (allOk) {
-      if (!st.counted) { p.correct++; st.counted = true; persist(); }
+      let goal = false;
+      if (!st.counted) { p.correct++; st.counted = true; persist(); goal = recordSolve(); }
       p.solved = true;
-      summary.innerHTML = `<b>All correct.</b> Press <b>New numbers</b> to try another version${nextEx ? ', or go to the next exercise' : ''}.`;
-      summary.className = 'summary ok';
+      const m = mastery(p);
+      setFeedback('ok', goal ? 'Daily goal reached!' : pick(PRAISE), `${m.lv === 3 ? 'Mastered. ' : ''}Solved ${p.correct}× so far. Try <a href="#" id="again">new numbers</a> to lock it in${nextEx ? ', or press Enter to move on' : ''}.`);
+      const ag = document.getElementById('again'); if (ag) ag.onclick = (ev) => { ev.preventDefault(); newNumbers(); };
       document.getElementById('solution').classList.remove('hidden');
+      checkBtn.classList.add('hidden'); goNext.classList.remove('hidden');
+      celebrate();
     } else {
-      summary.innerHTML = `${res.filter((r) => r.ok).length} of ${res.length} correct. Fix the red ones, or press <b>Show solution</b>.`;
-      summary.className = 'summary bad';
+      const right = res.filter((r) => r.ok).length, near = res.some((r) => r.near);
+      setFeedback('bad', right ? `${right} of ${res.length} correct. ${pick(NUDGE)}` : near ? 'So close.' : pick(NUDGE), 'Fix the red answers above. Open a hint if you are stuck, or look at the solution.');
+      app.querySelector('.arow.bad input')?.focus();
     }
     save(PKEY, progress);
   };
-  document.getElementById('checkBtn').onclick = check;
-  q.inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') check(); }));
-  document.getElementById('solBtn').onclick = () => {
+  checkBtn.onclick = check;
+  // Enter checks; once everything is right, Enter goes on (like the Continue button in learning apps)
+  q.inputs.forEach((inp) => inp.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.repeat) return;
+    ev.preventDefault();
+    if (checkBtn.classList.contains('hidden')) goNext.click(); else check();
+  }));
+  q.inputs.forEach((inp) => inp.addEventListener('input', () => { if (!checkBtn.classList.contains('hidden')) return; checkBtn.classList.remove('hidden'); goNext.classList.add('hidden'); setFeedback('', 'Work it out, then check your answer', '<span class="kbd">Enter ↵</span> checks from any answer box'); }));
+  solBtn.onclick = () => {
     const sol = document.getElementById('solution');
     sol.classList.remove('hidden'); sol.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  document.getElementById('newBtn').onclick = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
+  const newNumbers = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
+  document.getElementById('newBtn').onclick = newNumbers;
   const dlg = document.getElementById('recapDlg');
   document.getElementById('recapBtn').onclick = () => dlg.showModal();
   document.getElementById('closeDlg').onclick = () => dlg.close();
@@ -484,7 +645,11 @@ function renderExercise(l, e) {
 
 // ---------- router ----------
 function route() {
+  document.body.classList.remove('hasbar');
+  document.onkeydown = null;
+  updateTopbar();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', (a.dataset.nav === 'exam') === (parts[0] === 'exam')));
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);
     if (l) {
@@ -497,5 +662,12 @@ function route() {
   if (parts[0] === 'exam') return renderExam(app, { gradeOne, setTitle });
   renderHome();
 }
+// light / dark theme (follows the system until the student picks one)
+document.getElementById('themeBtn')?.addEventListener('click', () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('rfl-theme', root.dataset.theme); } catch (_) {}
+});
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
 route();
