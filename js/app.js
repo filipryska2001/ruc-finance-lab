@@ -324,6 +324,95 @@ function wireQuestion(ex, st, persist) {
 }
 
 // ---------- home ----------
+// slides in the "What you get" gallery (small drawings are plain HTML/CSS)
+const GALLERY = [
+  { k: 'Spreadsheet', t: 'Work it out like in Excel.', p: 'A real spreadsheet next to every question. Formulas like PV, PMT, NPV and IRR work the way you know them.',
+    v: '<div class="vsheet"><span></span><span>A</span><span>B</span><span>1</span><span>Payment</span><span>2 500</span><span>2</span><span>Rate</span><span>4%</span><span>3</span><span>Years</span><span>10</span><span>4</span><span>Value</span><span class="vsel">=PV(B2,B3,-B1)</span></div>' },
+  { k: 'Hints', t: 'Stuck? One hint at a time.', p: 'Three hints for every answer. The first one gives a small push, the last one shows the way.',
+    v: '<div class="vhints"><span>1 · Which formula fits?</span><span>2 · Which number is the rate?</span><span class="dim">3 · Put it together</span></div>' },
+  { k: 'Explain my mistake', t: 'See where it went wrong.', p: 'Got it wrong? The site reads your cells and tells you which step to look at again.',
+    v: '<div class="vfb"><span class="vbad">✕ 18 532.10</span><span class="vtip">You used the yearly rate. The payments are monthly, so divide by 12.</span><span class="vok">✓ 20 213.45</span></div>' },
+  { k: 'Mock exam', t: 'A new exam every time.', p: 'Four problems with new stories and numbers, a score out of 100 and full solutions.',
+    v: '<div class="vring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" pathLength="100"/></svg><b>78<small>/100</small></b></div>' },
+  { k: 'Streak', t: 'Small steps, every few days.', p: 'Solve 3 exercises within 5 days to keep your streak. No stress about a missed day.',
+    v: '<div class="vweek"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i></i><i class="on now"></i></div>' },
+  { k: 'Leaderboard', t: 'Practise with friends.', p: 'Join the leaderboard with a nickname if you like. It is optional and resets every month.',
+    v: '<div class="vbars"><span style="--h:92%"></span><span style="--h:70%"></span><span style="--h:56%"></span><span style="--h:38%"></span></div>' },
+];
+const FAQ = [
+  ['Do I need an account?', 'No. Your progress is saved in this browser. Use ⚙ Settings to make a backup file and move it to another device.'],
+  ['Are these the exercises from the book?', 'No. Every exercise is written for this site, with new numbers each time. They train the same skills as the course.'],
+  ['Can I use it on my phone?', 'Yes. It works on a phone, and you can add it to your home screen. It also works offline once it has loaded.'],
+  ['What if I get an answer wrong?', 'Press <b>Explain my mistake</b>. It looks at what you typed and tells you which step to check.'],
+  ['How close is the mock exam to the real one?', 'It follows the 2024 and 2025 papers: problems with several parts, some multiple choice, and 100 points in total.'],
+];
+
+// Scroll effects on the home page: content fades up as it comes into view, the big statement lights up word by word,
+// the exam card zooms in, numbers count up and the gallery slides sideways. All of it is off with reduced motion.
+let revealObs = null;
+const homeFx = { words: [], scrolly: null, zoom: null, hero: null };
+function homeTick() {
+  const { scrolly, words, zoom, hero } = homeFx;
+  if (!scrolly?.isConnected) return;
+  const vh = window.innerHeight;
+  const r = scrolly.getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, (vh * .55 - r.top) / Math.max(1, r.height - vh * .6)));
+  const lit = Math.round(p * words.length * 1.08);
+  words.forEach((w, i) => w.classList.toggle('lit', i < lit));
+  if (zoom) { const z = zoom.getBoundingClientRect(); const q = Math.min(1, Math.max(0, (vh - z.top) / (vh * .6))); zoom.style.setProperty('--z', q.toFixed(3)); }
+  if (hero) { const q = Math.min(1, window.scrollY / (vh * .7)); hero.style.setProperty('--h', q.toFixed(3)); }
+}
+let tickQueued = false;
+window.addEventListener('scroll', () => { if (!tickQueued && homeFx.scrolly) { tickQueued = true; requestAnimationFrame(() => { tickQueued = false; homeTick(); }); } }, { passive: true });
+window.addEventListener('resize', () => homeFx.scrolly && homeTick());
+function countUp(el) {
+  const to = +el.dataset.to, t0 = performance.now(), dur = 1100;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  el.textContent = '0'; requestAnimationFrame(step);
+}
+function wireHomeMotion() {
+  const still = reduceMotion() || !('IntersectionObserver' in window);
+  document.documentElement.classList.toggle('still', still);
+  revealObs?.disconnect();
+  homeFx.scrolly = app.querySelector('.scrolly');
+  homeFx.words = [...app.querySelectorAll('.bigline span')];
+  homeFx.zoom = app.querySelector('.zoomin');
+  homeFx.hero = app.querySelector('.homehero .hero');
+  if (still) { app.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); homeFx.words.forEach((w) => w.classList.add('lit')); homeFx.scrolly = null; }
+  else {
+    revealObs = new IntersectionObserver((ents) => ents.forEach((en) => {
+      if (!en.isIntersecting) return;
+      en.target.classList.add('in'); revealObs.unobserve(en.target);
+      en.target.querySelectorAll?.('[data-to]').forEach(countUp);
+    }), { rootMargin: '0px 0px -12% 0px', threshold: .08 });
+    app.querySelectorAll('.reveal').forEach((e) => revealObs.observe(e));
+    homeTick();
+  }
+  // gallery: arrows, dots and keyboard, synced with the swipe position
+  const track = app.querySelector('.gtrack');
+  if (track) {
+    const cards = [...track.children], dots = [...app.querySelectorAll('.gdots button')];
+    const prev = app.querySelector('.gprev'), next = app.querySelector('.gnext');
+    const cur = () => { const x = track.scrollLeft; let best = 0; cards.forEach((c, i) => { if (Math.abs(c.offsetLeft - track.offsetLeft - x) < Math.abs(cards[best].offsetLeft - track.offsetLeft - x)) best = i; }); return best; };
+    const go = (i) => { i = Math.max(0, Math.min(cards.length - 1, i)); track.scrollTo({ left: cards[i].offsetLeft - track.offsetLeft, behavior: still ? 'auto' : 'smooth' }); };
+    const sync = () => {
+      const i = cur(), end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+      const at = end ? cards.length - 1 : i;
+      dots.forEach((d, k) => d.classList.toggle('on', k === at));
+      cards.forEach((c, k) => c.classList.toggle('cur', k === at));
+      prev.disabled = track.scrollLeft < 4; next.disabled = end;
+    };
+    let q = false;
+    track.addEventListener('scroll', () => { if (!q) { q = true; requestAnimationFrame(() => { q = false; sync(); }); } }, { passive: true });
+    prev.onclick = () => go(cur() - 1); next.onclick = () => go(cur() + 1);
+    dots.forEach((d, i) => { d.onclick = () => go(i); });
+    track.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowRight') { ev.preventDefault(); go(cur() + 1); } if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(cur() - 1); } });
+    sync();
+  }
+  const all = app.querySelector('.faqall');
+  if (all) all.onclick = () => { const items = [...app.querySelectorAll('.faqitem')]; const open = !items.every((d) => d.open); items.forEach((d) => { d.open = open; }); all.textContent = open ? 'Close all' : 'Open all'; };
+}
+
 function renderHome() {
   setTitle('');
   const totalDone = LECTURES.reduce((a, l) => a + (lectureStats(l)?.done || 0), 0);
@@ -373,8 +462,11 @@ function renderHome() {
       <p class="muted small">Exercises worth another go: ones you have not solved yet, missed in a test, or not practised for a while. Coming back to them later is what makes it stick.</p>
       <div class="revlist">${review.slice(0, 6).map((x) => `<a class="revitem" href="#/l/${x.l.n}/${x.e.id}"><span class="revwhy">${x.why}</span><b>${esc(x.e.title)}</b><span class="muted small">Lecture ${x.l.n} · ${esc(x.e.ch)}</span></a>`).join('')}</div>
     </section>` : ''}
-    <div class="sechead"><h2>Your path</h2><span class="legend"><i class="lv1"></i>Tried <i class="lv2"></i>Practised <i class="lv3"></i>Mastered (solved ${MASTER_AT}×)</span></div>
-    <a class="examhero" href="#/exam">
+    <section class="scrolly" aria-label="About this site">
+      <div class="scrollystick"><p class="bigline">${'We are not here to memorise formulas. The hard part is knowing which formula to use, and which number goes where. That is exactly what you practise here.'.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p></div>
+    </section>
+    <div class="sechead reveal"><h2>Your path</h2><span class="legend"><i class="lv1"></i>Tried <i class="lv2"></i>Practised <i class="lv3"></i>Mastered (solved ${MASTER_AT}×)</span></div>
+    <a class="examhero zoomin" href="#/exam">
       <div class="examtext">
         <p class="eyebrow">Ready to test yourself?</p>
         <h2>Mock exam</h2>
@@ -399,7 +491,19 @@ function renderHome() {
       }).join('')}
     </section>
 
-    <section class="howto">
+    <section class="gallery reveal" aria-label="What you get">
+      <div class="sechead"><h2>What you get</h2><span class="muted small">Swipe, drag or use the arrows</span></div>
+      <div class="gtrack" tabindex="0">${GALLERY.map((g, i) => `<article class="gcard g${i}" aria-roledescription="slide" aria-label="${i + 1} of ${GALLERY.length}">
+        <p class="eyebrow">${g.k}</p><h3>${g.t}</h3><p class="gtext">${g.p}</p><div class="gvis" aria-hidden="true">${g.v}</div>
+      </article>`).join('')}</div>
+      <div class="gnav"><button class="gbtn gprev" aria-label="Previous">‹</button><div class="gdots">${GALLERY.map((_, i) => `<button aria-label="Show ${i + 1}"${i ? '' : ' class="on"'}></button>`).join('')}</div><button class="gbtn gnext" aria-label="Next">›</button></div>
+    </section>
+
+    <section class="bignums" aria-label="In numbers">
+      ${[[LECTURES.length, 'lectures', 'Everything in the course except the review week'], [LECTURES.reduce((a, l) => a + l.exercises.length, 0), 'exercise types', 'Each one with new numbers every time'], [3, 'hints each', 'Opened one at a time, only if you need them'], [100, 'points', 'In a full mock exam, built like the real one']].map(([n, u, d]) => `<div class="bignum reveal"><b data-to="${n}">${n}</b><span>${u}</span><p>${d}</p></div>`).join('')}
+    </section>
+
+    <section class="howto reveal">
       <h2>How it works</h2>
       <div class="howgrid">
         <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
@@ -409,7 +513,13 @@ function renderHome() {
       </div>
       <p class="muted small tipline">Tip: press <span class="kbd">Ctrl K</span> or <span class="kbd">/</span> to search for any exercise, and <span class="kbd">?</span> for all keyboard shortcuts. Use ⚙ to set your daily goal or move your progress to another device.</p>
     </section>
+
+    <section class="faq reveal">
+      <div class="sechead"><h2>Questions</h2><button class="btn ghost small faqall">Open all</button></div>
+      ${FAQ.map(([q, a]) => `<details class="faqitem"><summary>${q}<i aria-hidden="true"></i></summary><div class="faqbody"><p>${a}</p></div></details>`).join('')}
+    </section>
   `));
+  wireHomeMotion();
 }
 
 // ---------- lecture page ----------
