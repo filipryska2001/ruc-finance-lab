@@ -242,7 +242,7 @@ export function formatCell(v, raw) {
   if (typeof v === 'string') return v;
   if (typeof raw === 'string' && /%\s*$/.test(raw) && raw[0] !== '=') return +(v * 100).toFixed(6) + '%';
   const a = Math.abs(v);
-  if (a >= 1000) return v.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  if (a >= 1000) return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   if (a === 0) return '0';
   if (a >= 1) return String(+v.toFixed(4));
   return String(+v.toPrecision(6));

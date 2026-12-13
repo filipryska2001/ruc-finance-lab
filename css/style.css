@@ -55,7 +55,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 24px 40px; }
 
 .exhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exbtns { display: flex; gap: 8px; }
-.exgrid { display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; gap: 18px; margin-top: 10px; align-items: start; }
+.exgrid > * { min-width: 0; }
+.exgrid { display: grid; grid-template-columns: minmax(300px, 4fr) 7fr; gap: 18px; margin-top: 10px; align-items: start; }
 @media (max-width: 960px) { .exgrid { grid-template-columns: 1fr; } }
 .problem, .answers, .solution, .right { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 .answers, .solution { margin-top: 14px; }
@@ -101,10 +102,10 @@ table.data th { background: #f1f4f7; }
 .fx { padding: 0 8px; color: var(--muted); font-style: italic; font-family: Georgia, serif; }
 .finput { flex: 1; border: 0; background: transparent; padding: 6px 8px; font: 14px ui-monospace, Menlo, Consolas, monospace; outline: none; }
 .gridwrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 7px 7px; }
-table.grid { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 640px; }
+table.grid { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 820px; }
 table.grid th { position: sticky; top: 0; background: #f1f4f7; font-weight: 500; font-size: .8rem; color: var(--muted); border: 1px solid var(--line); padding: 2px; z-index: 1; }
 table.grid tr th:first-child { width: 36px; position: sticky; left: 0; }
-table.grid tr:first-child th:nth-child(2) { width: 22%; }
+table.grid tr:first-child th:nth-child(2) { width: 170px; }
 table.grid td { border: 1px solid var(--line); padding: 0; background: #fff; }
 table.grid td input { width: 100%; border: 0; padding: 4px 6px; font: 13.5px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: transparent; outline: none; }
 table.grid td.num input { text-align: right; font-variant-numeric: tabular-nums; }
