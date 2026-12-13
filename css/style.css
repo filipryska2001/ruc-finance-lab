@@ -521,3 +521,6 @@ dialog.smalldlg { max-width: 560px; }
 .revitem:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .revwhy { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--near); }
 .tipline { margin-top: 16px; }
+
+.streaknote { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 14px; font-size: .84rem; color: var(--muted); line-height: 1.4; }
+.streaknote .leaf { flex: none; color: var(--sage); margin-top: 1px; }
