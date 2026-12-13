@@ -13,12 +13,22 @@ const pts = (x) => (+x.toFixed(1)).toString();
 const LETTERS = 'abcdefgh';
 let timer = null;
 
+// State of the running exam (store.cur):
+//   seed, start (id of this attempt), elapsed (ms the clock has run, pauses not counted), paused, slide (index of the
+//   problem on screen), hintsOpen { 'pi-qi': how many hints were opened }, inputs, mc, texts, marks, sheet, done.
+const HINT_KIND = ['Where to start', 'How to set it up', 'The last step'];
+const hintList = (x) => (Array.isArray(x && x.hints) ? x.hints.filter(Boolean).slice(0, 3) : []);
+
 export function renderExam(app, { gradeOne, setTitle }) {
   clearInterval(timer);
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
   const cur = store.cur;
+  const again = () => { renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0); };
   setTitle('Mock exam');
   if (!cur) return renderStart();
+  // exams saved by an older version only have a start time
+  if (typeof cur.elapsed !== 'number') cur.elapsed = Math.max(0, Date.now() - (cur.start || Date.now()));
+  cur.hintsOpen = cur.hintsOpen || {}; cur.inputs = cur.inputs || {}; cur.mc = cur.mc || {}; cur.texts = cur.texts || {}; cur.marks = cur.marks || {};
   return renderPaper();
 
   // ---------------------------------------------------------------- start screen
@@ -30,37 +40,58 @@ export function renderExam(app, { gradeOne, setTitle }) {
       <section class="hero">
         <p class="eyebrow">Mock exam</p>
         <h1>A full exam, new every time.</h1>
-        <p class="lead">Four problems and 100 points, built like the 2024 and 2025 papers but with new stories and new numbers each time you start.</p>
+        <p class="lead">Four problems and 100 points, built like the real papers but with new stories and new numbers each time you start.</p>
       </section>
       <section class="panel howto">
         <h2>How it works</h2>
         <ol>
-          <li>The real exam lasts <b>4 hours</b> and is open book. A clock counts up so you can see how you are doing, but nothing stops you at 4 hours.</li>
-          <li>Some exams start with five multiple-choice questions. The other problems are calculations around a small case, with sub-questions a), b), c) and the points for each.</li>
+          <li>The real exam lasts <b>4 hours</b> and is open book. A clock counts up so you can see how you are doing, but nothing stops you at 4 hours. Press <b>Pause</b> when you need a break. The clock stops and the questions are hidden until you come back.</li>
+          <li>You see <b>one problem at a time</b>. Use <b>Back</b> and <b>Next</b>, or the numbers at the top, to move between the problems. Your answers stay where they are.</li>
+          <li>Some exams start with multiple-choice questions. The other problems are calculations around a small case, with sub-questions a), b), c) and the points for each.</li>
           <li>Type each answer as a number, or as a cell in the spreadsheet such as <code>C4</code>. Percentages can be typed as 7.12, 7.12% or 0.0712.</li>
+          <li>Stuck? Each question has up to <b>3 hints</b>. Open them one at a time. They cost no points, but the result shows how many you used.</li>
           <li>The last part of each problem asks you to <b>explain in your own words</b>. Write your answer, and after you hand in you compare it with the key points and mark it yourself.</li>
-          <li>There are no hints and no feedback until you press <b>Hand in exam</b>. Then you get your score, what went wrong in each answer, and the full solutions.</li>
+          <li>You get no feedback until you press <b>Hand in exam</b> on the last problem. Then you see everything on one page: your score, what went wrong in each answer, all the hints, and the full solutions.</li>
         </ol>
         <p><button class="btn primary" id="startBtn">Start exam</button></p>
         <p class="muted small">Your exam is saved in this browser, so you can close the page and continue later.</p>
       </section>
       ${hist.length ? `<section class="panel result examhist"><h3>Your earlier exams</h3>
-        ${hist.slice(0, 8).map((x) => `<div class="histrow"><span>${esc(new Date(x.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span class="muted">${clock(x.elapsed || 0)}</span><b>${pts(x.score)} / 100</b></div>`).join('')}</section>` : ''}
+        ${hist.slice(0, 8).map((x) => `<div class="histrow hist4"><span>${esc(new Date(x.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span class="muted">${clock(x.elapsed || 0)}</span><span class="muted">${typeof x.hints === 'number' ? `${x.hints} hint${x.hints === 1 ? '' : 's'} used` : ''}</span><b>${pts(x.score)} / 100</b></div>`).join('')}</section>` : ''}
     `));
-    document.getElementById('startBtn').onclick = () => { store.cur = { seed: newSeed(), start: Date.now(), inputs: {}, mc: {}, texts: {}, marks: {}, sheet: {} }; persist(); renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0); };
+    document.getElementById('startBtn').onclick = () => { store.cur = { seed: newSeed(), start: Date.now(), elapsed: 0, paused: false, slide: 0, hintsOpen: {}, inputs: {}, mc: {}, texts: {}, marks: {}, sheet: {} }; persist(); again(); };
   }
 
-  // ---------------------------------------------------------------- the paper (and the result after hand-in)
+  // ---------------------------------------------------------------- the paper (slides) and the result (one page)
   function renderPaper() {
-    const exam = buildExam(cur.seed), done = !!cur.done;
+    const exam = buildExam(cur.seed), done = !!cur.done, N = exam.problems.length;
+    cur.slide = Math.min(Math.max(0, cur.slide | 0), N - 1);
+
+    // hints: every question that has hints, with its key
+    const hintItems = [];
+    exam.problems.forEach((pr, pi) => (pr.mc ? pr.questions : pr.parts).forEach((x, qi) => { const list = hintList(x); if (list.length) hintItems.push({ key: `${pi}-${qi}`, list }); }));
+    const hintOf = Object.fromEntries(hintItems.map((x) => [x.key, x.list]));
+    const usedOf = (key) => Math.min(cur.hintsOpen[key] || 0, (hintOf[key] || []).length);
+    const hintsMax = hintItems.reduce((a, x) => a + x.list.length, 0);
+    const hintsUsed = () => hintItems.reduce((a, x) => a + usedOf(x.key), 0);
+    const hintsInner = (key) => {
+      const list = hintOf[key], open = usedOf(key);
+      if (done) return `<div class="exhl">Hints for this question${open ? ` (you used ${open} of ${list.length})` : ' (you used none)'}</div>` + list.map((t, i) =>
+        `<div class="hint open ${i < open ? 'used' : 'unused'}"><span class="hn">${i + 1}</span><div class="ht">${t}</div><span class="hk">${i < open ? 'you used this hint' : 'not used'}</span></div>`).join('');
+      return list.slice(0, open).map((t, i) => `<div class="hint open"><span class="hn">${i + 1}</span><div class="ht">${t}</div></div>`).join('')
+        + (open < list.length ? `<button type="button" class="hint closed" data-key="${key}"><span class="hn">${open + 1}</span><span>Show hint ${open + 1}</span><span class="hk">${HINT_KIND[open] || ''} · ${open + 1} of ${list.length}</span></button>` : '');
+    };
+    const hintsHTML = (key) => (hintOf[key] ? `<div class="exhints${done ? ' done' : ''}" data-h="${key}">${hintsInner(key)}</div>` : '');
+
     const partHTML = (pr, pi, part, qi) => {
       const head = `<div class="qhead"><span class="ql">${LETTERS[qi]})</span><div class="qt">${part.text}</div><span class="qp">${part.points} p</span></div>`;
+      const id2 = `${pi}-${qi}`;
       if (part.explain) {
-        const id = `${pi}-${qi}`;
-        return `<div class="qpart" data-part="${id}">${head}
-          <textarea class="expl" data-id="${id}" rows="5" placeholder="Write your explanation here" ${done ? 'readonly' : ''}>${esc(cur.texts[id] || '')}</textarea>
+        return `<div class="qpart" data-part="${id2}">${head}
+          <textarea class="expl" data-id="${id2}" rows="5" placeholder="Write your explanation here" ${done ? 'readonly' : ''}>${esc(cur.texts[id2] || '')}</textarea>
+          ${hintsHTML(id2)}
           ${done ? `<div class="model"><h3>Key points of a good answer</h3>${part.model}
-            <div class="selfmark" data-id="${id}"><span>How much of this did you cover?</span>${[['1', 'All of it'], ['0.5', 'About half'], ['0', 'Little or nothing']].map(([v, l]) => `<label><input type="radio" name="sm${id}" value="${v}" ${String(cur.marks[id] ?? 0) === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>` : ''}
+            <div class="selfmark" data-id="${id2}"><span>How much of this did you cover?</span>${[['1', 'All of it'], ['0.5', 'About half'], ['0', 'Little or nothing']].map(([v, l]) => `<label><input type="radio" name="sm${id2}" value="${v}" ${String(cur.marks[id2] ?? 0) === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>` : ''}
         </div>`;
       }
       return `<div class="qpart">${head}${part.answers.map((a, ai) => {
@@ -70,17 +101,17 @@ export function renderExam(app, { gradeOne, setTitle }) {
           <div class="ainput"><input id="x${id}" data-id="${id}" class="num" inputmode="decimal" autocomplete="off" placeholder="${a.kind === 'pct' ? 'e.g. 7.12%' : 'number or cell, e.g. C5'}" value="${esc(cur.inputs[id] ?? '')}" ${done ? 'readonly' : ''}>
           ${done ? '' : `<button class="btn small ghost cellbtn" data-id="${id}" title="Use the selected spreadsheet cell">← cell</button>`}</div>
           <div class="fb"></div></div>`;
-      }).join('')}</div>`;
+      }).join('')}${hintsHTML(id2)}</div>`;
     };
     const problemHTML = (pr, pi) => `
-      <section class="panel exprob" id="prob${pi}">
+      <section class="panel exprob${done ? '' : ' exslide'}${!done && pi === cur.slide ? ' cur' : ''}" id="prob${pi}" data-slide="${pi}">
         <div class="probhead"><h2>Problem ${pi + 1} <span class="muted">[max ${pr.points} points]</span></h2><span class="probscore" id="ps${pi}"></span></div>
         <p class="probtitle">${esc(pr.title)}</p>
         <div class="problem">${pr.intro}</div>
         ${pr.mc ? pr.questions.map((q, qi) => `<div class="qpart mcq" data-mc="${pi}-${qi}">
             <div class="qhead"><span class="ql">${pi + 1}.${qi + 1}</span><div class="qt">${esc(q.q)}</div><span class="qp">${pts(q.points)} p</span></div>
             ${q.opts.map((o, oi) => `<label class="mcopt"><input type="radio" name="mc${pi}-${qi}" value="${oi}" ${cur.mc[`${pi}-${qi}`] === oi ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${LETTERS[oi]}) ${esc(o)}</span></label>`).join('')}
-            <div class="fb"></div></div>`).join('')
+            <div class="fb"></div>${hintsHTML(`${pi}-${qi}`)}</div>`).join('')
         : `${done ? '' : `<p><button class="btn small ghost loadData" data-pi="${pi}" title="Replaces everything in the spreadsheet with the numbers of this problem">Paste the data</button></p>`}
           ${pr.parts.map((part, qi) => partHTML(pr, pi, part, qi)).join('')}
           ${done ? `<details class="examsol" open><summary>Step-by-step solution</summary><ol>${pr.steps.map((st) => `<li><div>${st.t}</div>${st.x ? `<code class="xl">${esc(st.x)}</code>` : ''}${st.v ? `<div class="sv">= <b>${st.v}</b></div>` : ''}</li>`).join('')}</ol></details>` : ''}`}
@@ -90,24 +121,35 @@ export function renderExam(app, { gradeOne, setTitle }) {
     app.appendChild(h(`
       <nav class="crumbs"><a href="#/">Home</a><span>›</span>Mock exam</nav>
       <div class="exhead">
-        <div><p class="eyebrow">Mock exam · ${exam.style === 2025 ? 'multiple choice + 3 problems' : '4 problems'}</p><h1>${done ? 'Your result' : 'Corporate Finance, 4 hours, open book'}</h1></div>
-        <div class="exbtns"><span class="examclock" title="Time used. The real exam lasts 4 hours."><b id="clock">0:00:00</b> <span class="muted">/ 4:00:00</span></span>
-          ${done ? '<button class="btn primary" id="newExam">New exam</button>' : '<button class="btn ghost" id="quitExam">Give up this exam</button>'}</div>
+        <div><p class="eyebrow">Mock exam · ${exam.problems[0].mc ? `multiple choice + ${N - 1} problems` : `${N} problems`}</p><h1>${done ? 'Your result' : 'Corporate Finance, 4 hours, open book'}</h1></div>
+        <div class="exbtns"><span class="examclock" title="Time used, breaks not counted. The real exam lasts 4 hours."><b id="clock">0:00:00</b> <span class="muted">/ 4:00:00</span></span>
+          ${done ? '<button class="btn primary" id="newExam">New exam</button>' : '<button class="btn" id="pauseBtn">Pause</button> <button class="btn ghost" id="quitExam">Give up this exam</button>'}</div>
       </div>
-      ${done ? '<section class="panel result examresult" id="scorebox"></section>' : ''}
-      <div class="exgrid examgrid">
-        <div class="left">
-          ${exam.problems.map(problemHTML).join('')}
-          ${done ? '<p><button class="btn primary" id="newExam2">New exam</button></p>' : `<section class="panel handin"><p>When you hand in, the exam is graded and you can no longer change your answers.</p><button class="btn primary" id="handIn">Hand in exam</button> <span class="muted small" id="leftTxt"></span></section>`}
-        </div>
-        <div class="panel right">
-          <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
-          <div id="sheet"></div>
-          <p class="muted small">One spreadsheet for the whole exam. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference.</p>
+      ${done ? '<section class="panel result examresult" id="scorebox"></section>' : `
+      <section class="panel expause" id="pausePanel" hidden>
+        <h2>Exam paused</h2>
+        <p>The clock has stopped. Your answers and your spreadsheet are saved. The questions are hidden until you continue.</p>
+        <p><button class="btn primary" id="resumeBtn">Resume exam</button></p>
+      </section>`}
+      <div class="exwork" id="exwork">
+        ${done ? '' : `<div class="exstrip" id="strip" role="tablist" aria-label="Problems">${exam.problems.map((pr, pi) => `<button type="button" class="exdot" data-go="${pi}" role="tab"><span class="exnum">${pi + 1}</span><span class="exdt"><b>${pr.mc ? 'Multiple choice' : `Problem ${pi + 1}`}</b><span class="exfill"></span></span></button>`).join('')}</div>`}
+        <div class="exgrid examgrid">
+          <div class="left">
+            ${exam.problems.map(problemHTML).join('')}
+            ${done ? '<p><button class="btn primary" id="newExam2">New exam</button></p>' : `<section class="panel handin exnav">
+              <div class="exnavrow"><button class="btn" id="prevBtn">← Back</button><span class="muted" id="navTxt"></span><button class="btn primary" id="nextBtn">Next →</button><button class="btn primary" id="handIn" hidden>Hand in exam</button></div>
+              <p class="muted small" id="handNote" hidden>This is the last problem. When you hand in, the exam is graded and you can no longer change your answers.</p>
+              <p class="muted small" id="leftTxt"></p></section>`}
+          </div>
+          <div class="panel right">
+            <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
+            <div id="sheet"></div>
+            <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference.</p>
+          </div>
         </div>
       </div>`));
 
-    // spreadsheet
+    // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
     const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; persist(); });
     document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; persist(); };
@@ -117,9 +159,9 @@ export function renderExam(app, { gradeOne, setTitle }) {
       view.setAll(raw); cur.sheet = raw; persist();
     });
 
-    // clock
-    const tick = () => { const el = document.getElementById('clock'); if (!el) return clearInterval(timer); el.textContent = clock(done ? cur.elapsed : Date.now() - cur.start); };
-    tick(); if (!done) timer = setInterval(tick, 1000);
+    const clockEl = document.getElementById('clock');
+    const showClock = () => { clockEl.textContent = clock(cur.elapsed); };
+    showClock();
 
     const resolve = (txt) => {
       const t = String(txt || '').trim();
@@ -133,15 +175,81 @@ export function renderExam(app, { gradeOne, setTitle }) {
     };
 
     if (!done) {
+      // ---- clock: add up the time the exam is open and not paused
+      let last = Date.now();
+      const tick = () => {
+        if (!document.body.contains(clockEl) || store.cur !== cur) return clearInterval(timer);
+        const now = Date.now();
+        if (!cur.paused) { cur.elapsed += Math.min(now - last, 120000); persist(); showClock(); }
+        last = now;
+      };
+      timer = setInterval(tick, 1000);
+
+      // ---- pause
+      const work = document.getElementById('exwork'), pp = document.getElementById('pausePanel'), pb = document.getElementById('pauseBtn');
+      const showPause = () => { work.hidden = !!cur.paused; pp.hidden = !cur.paused; pb.textContent = cur.paused ? 'Resume' : 'Pause'; clockEl.parentElement.classList.toggle('stopped', !!cur.paused); };
+      const setPause = (on) => { tick(); cur.paused = on; last = Date.now(); persist(); showPause(); };
+      pb.onclick = () => setPause(!cur.paused);
+      document.getElementById('resumeBtn').onclick = () => setPause(false);
+      showPause();
+
+      // ---- what is filled in
+      const fillOf = (pr, pi) => {
+        let open = 0, all = 0;
+        if (pr.mc) pr.questions.forEach((_, qi) => { all++; if (cur.mc[`${pi}-${qi}`] === undefined) open++; });
+        else pr.parts.forEach((part, qi) => { if (part.explain) { all++; if (!(cur.texts[`${pi}-${qi}`] || '').trim()) open++; } else part.answers.forEach((_, ai) => { all++; if (!(cur.inputs[`${pi}-${qi}-${ai}`] || '').trim()) open++; }); });
+        return { open, all };
+      };
+      const dots = [...app.querySelectorAll('.exdot')];
+      let armed = false;
+      const hb = document.getElementById('handIn');
       const countLeft = () => {
         let open = 0;
         exam.problems.forEach((pr, pi) => {
-          if (pr.mc) pr.questions.forEach((_, qi) => { if (cur.mc[`${pi}-${qi}`] === undefined) open++; });
-          else pr.parts.forEach((part, qi) => { if (part.explain) { if (!(cur.texts[`${pi}-${qi}`] || '').trim()) open++; } else part.answers.forEach((_, ai) => { if (!(cur.inputs[`${pi}-${qi}-${ai}`] || '').trim()) open++; }); });
+          const f = fillOf(pr, pi); open += f.open;
+          const d = dots[pi];
+          d.classList.toggle('full', f.open === 0); d.classList.toggle('part', f.open > 0 && f.open < f.all);
+          d.querySelector('.exfill').textContent = f.open === 0 ? 'all filled in' : `${f.all - f.open} of ${f.all} filled in`;
         });
-        document.getElementById('leftTxt').textContent = open ? `${open} answer${open === 1 ? ' is' : 's are'} still empty.` : 'Everything is filled in.';
+        document.getElementById('leftTxt').textContent = open ? `${open} answer${open === 1 ? ' is' : 's are'} still empty in the whole exam.` : 'Everything is filled in.';
         return open;
       };
+
+      // ---- slides
+      const slides = [...app.querySelectorAll('.exslide')];
+      const showSlide = (i, dir) => {
+        cur.slide = i; persist();
+        slides.forEach((s, k) => { s.classList.toggle('cur', k === i); s.classList.remove('fromL', 'fromR'); });
+        if (dir) slides[i].classList.add(dir > 0 ? 'fromR' : 'fromL');
+        dots.forEach((d, k) => { d.classList.toggle('on', k === i); d.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+        document.getElementById('prevBtn').disabled = i === 0;
+        document.getElementById('nextBtn').hidden = i === N - 1;
+        hb.hidden = i !== N - 1; document.getElementById('handNote').hidden = i !== N - 1;
+        document.getElementById('navTxt').textContent = `Problem ${i + 1} of ${N}`;
+        armed = false; hb.textContent = 'Hand in exam';
+        countLeft();
+      };
+      const go = (i) => {
+        if (i < 0 || i >= N || i === cur.slide) return;
+        const dir = i > cur.slide ? 1 : -1;
+        showSlide(i, dir);
+        const strip = document.getElementById('strip');
+        if (strip.getBoundingClientRect().top < 80) strip.scrollIntoView({ block: 'start' });
+      };
+      dots.forEach((d) => d.onclick = () => go(+d.dataset.go));
+      document.getElementById('prevBtn').onclick = () => go(cur.slide - 1);
+      document.getElementById('nextBtn').onclick = () => go(cur.slide + 1);
+      showSlide(cur.slide, 0);
+
+      // ---- hints: opened one at a time
+      app.querySelectorAll('.exhints').forEach((box) => box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.hint.closed'); if (!b) return;
+        const key = box.dataset.h;
+        cur.hintsOpen[key] = usedOf(key) + 1; persist();
+        box.innerHTML = hintsInner(key);
+      }));
+
+      // ---- answers
       app.querySelectorAll('input.num').forEach((inp) => inp.addEventListener('input', () => { cur.inputs[inp.dataset.id] = inp.value; persist(); countLeft(); }));
       app.querySelectorAll('textarea.expl').forEach((ta) => ta.addEventListener('input', () => { cur.texts[ta.dataset.id] = ta.value; persist(); countLeft(); }));
       app.querySelectorAll('.mcq input').forEach((rb) => rb.addEventListener('change', () => { cur.mc[rb.name.slice(2)] = +rb.value; persist(); countLeft(); }));
@@ -149,18 +257,16 @@ export function renderExam(app, { gradeOne, setTitle }) {
         b.addEventListener('mousedown', (ev) => ev.preventDefault());
         b.onclick = () => { const inp = document.getElementById('x' + b.dataset.id); inp.value = view.sel; cur.inputs[b.dataset.id] = view.sel; persist(); countLeft(); };
       });
-      countLeft();
-      let armed = false;
-      const hb = document.getElementById('handIn');
+
       hb.onclick = () => {
         const open = countLeft();
-        if (open && !armed) { armed = true; hb.textContent = 'Hand in anyway'; document.getElementById('leftTxt').textContent = `${open} answer${open === 1 ? ' is' : 's are'} still empty. Press again to hand in anyway.`; return; }
-        cur.done = true; cur.elapsed = Date.now() - cur.start; persist();
-        renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0);
+        if (open && !armed) { armed = true; hb.textContent = 'Hand in anyway'; document.getElementById('leftTxt').textContent = `${open} answer${open === 1 ? ' is' : 's are'} still empty in the whole exam. Press again to hand in anyway.`; return; }
+        tick(); cur.done = true; cur.paused = false; persist();
+        again();
       };
       let quitArmed = false;
       const qb = document.getElementById('quitExam');
-      qb.onclick = () => { if (!quitArmed) { quitArmed = true; qb.textContent = 'Press again to delete this exam'; return; } delete store.cur; persist(); renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0); };
+      qb.onclick = () => { if (!quitArmed) { quitArmed = true; qb.textContent = 'Press again to delete this exam'; return; } delete store.cur; persist(); again(); };
       return;
     }
 
@@ -190,6 +296,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
       return got;
     });
     const selfPts = (pi) => exam.problems[pi].mc ? 0 : exam.problems[pi].parts.reduce((acc, part, qi) => acc + (part.explain ? part.points * (+cur.marks[`${pi}-${qi}`] || 0) : 0), 0);
+    const used = hintsUsed();
     const showScore = () => {
       const per = exam.problems.map((pr, pi) => auto[pi] + selfPts(pi)), total = per.reduce((a, b) => a + b, 0);
       const explMax = exam.problems.reduce((a, pr) => a + (pr.mc ? 0 : pr.parts.reduce((x, part) => x + (part.explain ? part.points : 0), 0)), 0);
@@ -197,21 +304,23 @@ export function renderExam(app, { gradeOne, setTitle }) {
       document.getElementById('scorebox').innerHTML = `
         <div class="scorebig"><span class="big">${pts(total)}</span><span class="of">/ 100 points</span></div>
         <div class="scoreside">
-          <div class="bar"><span style="width:${total}%"></span></div>
+          <div class="bar"><span style="width:${Math.min(100, total)}%"></span></div>
           <div class="scorerows">${exam.problems.map((pr, pi) => `<a href="#prob${pi}" class="scorerow" data-pi="${pi}"><span>Problem ${pi + 1}: ${esc(pr.title)}</span><b>${pts(per[pi])} / ${pr.points}</b></a>`).join('')}</div>
-          <p class="muted small">Time used: ${clock(cur.elapsed)}. The calculations and multiple-choice answers are graded automatically. The ${explMax} points for the written explanations count only when you mark them yourself below, next to each model answer.</p>
+          <div class="exfacts"><span id="timeUsed">Time used: <b>${clock(cur.elapsed)}</b> (breaks not counted)</span>${hintsMax ? `<span id="hintsUsed">Hints used: <b>${used} of ${hintsMax}</b></span>` : ''}</div>
+          <p class="muted small">All problems are shown below on one page, with your answers, the correct values, the hints and the solutions. The calculations and multiple-choice answers are graded automatically. The ${explMax} points for the written explanations count only when you mark them yourself below, next to each model answer.</p>
         </div>`;
       document.querySelectorAll('.scorerow').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); document.getElementById('prob' + a.dataset.pi).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       // keep the history entry of this exam up to date
       store.history = store.history || [];
       const entry = store.history.find((x) => x.seed === cur.seed && x.start === cur.start);
-      if (entry) entry.score = total; else store.history.unshift({ seed: cur.seed, start: cur.start, date: Date.now(), score: total, elapsed: cur.elapsed, style: exam.style });
+      if (entry) { entry.score = total; entry.hints = used; entry.hintsMax = hintsMax; }
+      else store.history.unshift({ seed: cur.seed, start: cur.start, date: Date.now(), score: total, elapsed: cur.elapsed, style: exam.style, hints: used, hintsMax });
       store.history = store.history.slice(0, 20);
       persist();
     };
     app.querySelectorAll('.selfmark input').forEach((rb) => rb.addEventListener('change', () => { cur.marks[rb.closest('.selfmark').dataset.id] = +rb.value; showScore(); }));
     showScore();
-    const fresh = () => { delete store.cur; persist(); renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0); };
+    const fresh = () => { delete store.cur; persist(); again(); };
     document.getElementById('newExam').onclick = fresh; document.getElementById('newExam2').onclick = fresh;
   }
 }
