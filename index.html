@@ -12,8 +12,30 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="preload" href="fonts/dm-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Start downloading every script at once, instead of one after the other as each file names the next -->
+  <link rel="modulepreload" href="js/core.js">
+  <link rel="modulepreload" href="js/sheet.js">
+  <link rel="modulepreload" href="js/fin.js">
+  <link rel="modulepreload" href="js/lectures/l1.js">
+  <link rel="modulepreload" href="js/lectures/l2.js">
+  <link rel="modulepreload" href="js/lectures/l3.js">
+  <link rel="modulepreload" href="js/lectures/l4.js">
+  <link rel="modulepreload" href="js/lectures/l5.js">
+  <link rel="modulepreload" href="js/lectures/l6.js">
+  <link rel="modulepreload" href="js/lectures/l7.js">
+  <link rel="modulepreload" href="js/lectures/l8.js">
+  <link rel="modulepreload" href="js/lectures/l9.js">
+  <link rel="modulepreload" href="js/lectures/h.js">
+  <link rel="modulepreload" href="js/greenhouse.js">
+  <link rel="modulepreload" href="js/leaderboard.js">
+  <link rel="modulepreload" href="js/report.js">
+  <link rel="modulepreload" href="js/config.js">
+  <link rel="modulepreload" href="js/site.js">
+  <link rel="modulepreload" href="js/rivals.js">
+  <link rel="modulepreload" href="js/lbviz.js">
+  <link rel="modulepreload" href="js/privacy.js">
   <script>try{var t=localStorage.getItem('rfl-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-  <link rel="stylesheet" href="css/style.css?v=41">
+  <link rel="stylesheet" href="css/style.css?v=42">
 </head>
 <body>
   <div class="greenhouse" id="greenhouse" aria-hidden="true"></div>
@@ -35,6 +57,6 @@
   <main id="app"><p>Loading…</p></main>
   <footer class="foot">Unofficial study tool made by students. Built on the course's exercise lists; always check the official material on Moodle. <a href="#/privacy">Privacy</a> · no cookies, no tracking.</footer>
   <noscript>This site needs JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=37"></script>
+  <script type="module" src="js/app.js?v=38"></script>
 </body>
 </html>
