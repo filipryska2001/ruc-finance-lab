@@ -878,3 +878,46 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-far { opacity: .45; } .gh-mid { opacity: .85; }
 /* the old warm glow and line drawing are now part of the scene */
 .homehero::before { display: none; }
+
+/* ---------- leaderboard pictures: plant podium + race to the next player ---------- */
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 10px; max-width: 460px; margin: 14px auto 6px; }
+.podcol { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.podname { font-weight: 600; font-size: .95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podpts { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.podcol.r1 .podname { font-size: 1.05rem; }
+.podsvg { width: 100%; max-width: 132px; height: auto; display: block; overflow: visible; }
+.podcol.r1 .podsvg { animation: podgrow .9s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
+.podcol.r2 .podsvg { animation: podgrow .9s .1s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
+.podcol.r3 .podsvg { animation: podgrow .9s .2s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
+@keyframes podgrow { from { transform: scaleY(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+html.still .podsvg { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .podsvg { animation: none !important; } }
+.pl-stem { fill: none; stroke: var(--sage); stroke-width: 3.2; stroke-linecap: round; }
+.pl-leaf { fill: var(--sage); } .pl-leaf.b { fill: var(--sage3); }
+.pl-flower circle { fill: #e9b949; } .pl-flower .pl-mid { fill: var(--clay); }
+.pl-pot { fill: var(--clay); } .pl-rim { fill: color-mix(in srgb, var(--clay) 82%, #000); }
+.podcol.r2 .pl-pot { fill: color-mix(in srgb, var(--clay) 72%, var(--paper)); } .podcol.r2 .pl-rim { fill: color-mix(in srgb, var(--clay) 92%, #000); }
+.podcol.r3 .pl-pot { fill: color-mix(in srgb, var(--clay) 50%, var(--paper)); } .podcol.r3 .pl-rim { fill: color-mix(in srgb, var(--clay) 75%, var(--paper)); }
+.pl-num { fill: #fff; font: 700 24px "DM Sans", system-ui, sans-serif; opacity: .95; }
+.podcol.me .podname { color: var(--sage-ink); }
+
+.race { margin: 14px 0 18px; padding: 16px 18px 12px; border-radius: 14px; background: var(--sage2); }
+.race.off { background: var(--line2); padding: 12px 16px; }
+.race.off p { margin: 0; }
+.racehead { margin: 0 0 34px; }
+.racesub { margin: 26px 0 0; }
+.rtrack { position: relative; height: 10px; margin: 0 14px; border-radius: 99px; background: color-mix(in srgb, var(--sage3) 45%, transparent); }
+.rfill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--sage); transition: width .6s; }
+.rmark { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.rdot { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); border: 3px solid var(--sage3); }
+.rmark.me .rdot { width: 22px; height: 22px; background: var(--sage); border-color: var(--paper); box-shadow: 0 0 0 2px var(--sage); }
+.rmark.above .rdot { border-color: var(--clay); }
+.rlbl { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .78rem; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.rmark.me .rlbl { top: 26px; } .rmark.above .rlbl, .rmark.below .rlbl { bottom: 24px; }
+.rmark.below .rlbl { transform: translateX(-20%); } .rmark.above .rlbl { transform: translateX(-80%); }
+.pbar { display: block; height: 4px; margin-top: 5px; max-width: 220px; border-radius: 99px; background: var(--line2); overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: 99px; background: var(--sage3); }
+.lbtable tr.me .pbar i { background: var(--sage); }
+.lbtable tr.top1 .pbar i { background: #e9b949; }
+.lbprevviz .podium { margin-top: 4px; }
+@media (max-width: 520px) { .podium { gap: 4px; } .podname { font-size: .82rem; } .podcol.r1 .podname { font-size: .9rem; } .race { padding: 14px 12px 10px; } }
