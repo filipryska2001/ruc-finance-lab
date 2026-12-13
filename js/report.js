@@ -5,7 +5,7 @@
 import { LEADERBOARD } from './config.js';
 import { esc } from './core.js';
 
-const REPO = 'https://github.com/filipryska2001/ruc-finance-lab';
+const REPO = 'https://github.com/filipryska2001/study-greenhouse';
 const KINDS = [
   ['wrong_answer', 'The answer or solution looks wrong'],
   ['unclear', 'The question or a hint is hard to understand'],
