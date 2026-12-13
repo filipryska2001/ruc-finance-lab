@@ -208,3 +208,7 @@ table.grid td { position: relative; }
 table.grid td.refhl { box-shadow: inset 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--hl) 10%, #fff); }
 table.grid td.refhl input { cursor: cell; }
 .suggest.passive { pointer-events: none; opacity: .96; }
+
+/* download my work */
+.dlbox { display: flex; gap: 20px 28px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 22px 28px; margin-top: 28px; }
+.dlbox h2 { margin: 0 0 4px; } .dlbox p { margin: 0; max-width: 720px; } .dlbox > div { flex: 1; min-width: 260px; }

@@ -1,5 +1,6 @@
 import { rng, newSeed, parseAnswer, close, candidates, fmtAnswer, esc } from './core.js';
 import { SheetModel, SheetView } from './sheet.js';
+import { downloadLectureWorkbook } from './export.js';
 import L1 from './lectures/l1.js';
 import L2 from './lectures/l2.js';
 
@@ -267,8 +268,25 @@ function renderLecture(l) {
       }).join('')}
     </div>
     <p class="muted small">${st.done} of ${st.total} exercise types solved.</p>
+
+    <section class="panel dlbox">
+      <div>
+        <h2>Save your work</h2>
+        <p class="muted">Download an Excel file with a summary of this lecture: every exercise you worked on with your own spreadsheet and formulas, your answers, the correct answers and solutions, your test scores, and the formula recap.</p>
+      </div>
+      <button class="btn dlbtn">↓ Download Excel file</button>
+    </section>
   `));
   app.querySelectorAll('.testbtn').forEach((b) => b.onclick = () => startTest(l, +b.dataset.n));
+  wireDownload(l);
+}
+
+// ---------- Excel download of the student's work ----------
+function wireDownload(l) {
+  app.querySelectorAll('.dlbtn').forEach((b) => b.onclick = () => {
+    try { downloadLectureWorkbook(l, { progress, state, tests }); }
+    catch (err) { console.error(err); window.alert('Sorry, the Excel file could not be created.'); }
+  });
 }
 
 // ---------- tests ----------
@@ -381,6 +399,7 @@ function renderTestResult(l, t) {
       <div class="checkrow">
         ${TEST_SIZES.map((n) => `<button class="btn ${n === t.size ? '' : 'ghost'} again" data-n="${n}">New ${n}-question test</button>`).join('')}
         <a class="btn ghost" href="#/l/${l.n}">Back to lecture</a>
+        <button class="btn ghost dlbtn">↓ Download Excel file</button>
       </div>
     </section>
     <h2>Question by question</h2>
@@ -398,6 +417,7 @@ function renderTestResult(l, t) {
     </div>
   `));
   app.querySelectorAll('.again').forEach((b) => b.onclick = () => startTest(l, +b.dataset.n));
+  wireDownload(l);
 }
 
 // ---------- single exercise practice ----------
