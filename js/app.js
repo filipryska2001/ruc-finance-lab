@@ -1,4 +1,5 @@
-import { rng, newSeed, parseAnswer, close, candidates, fmtAnswer, esc } from './core.js';
+import { openReport, reportButton } from './report.js';
+import { rng, newSeed, parseAnswer, close as closeTo, candidates, fmtAnswer, esc } from './core.js';
 import { SheetModel, SheetView } from './sheet.js';
 import { downloadLectureWorkbook } from './export.js';
 import L1 from './lectures/l1.js';
@@ -161,10 +162,13 @@ const pad = (n) => String(n).padStart(2, '0');
 function gradeOne(a, parsed) {
   if (!parsed || parsed.error) return { ok: false, empty: true, msg: parsed?.error || 'Enter a number (or a cell reference like C5).' };
   const cands = candidates(parsed, a.kind);
+  const close = (u, c, k) => closeTo(u, c, k, a.dp);
   if (cands.some((c) => close(c, a.value, a.kind))) return { ok: true, msg: `Correct: ${fmtAnswer(a.value, a.kind)}` };
   const mistake = (a.mistakes || []).find((m) => isFinite(m.value) && !close(m.value, a.value, a.kind) && cands.some((c) => close(c, m.value, a.kind)));
   if (mistake) return { ok: false, msg: mistake.msg };
-  if (cands.some((c) => close(-c, a.value, a.kind))) return { ok: false, msg: 'Right size, wrong sign. Excel returns PV, FV and PMT as negative numbers when the other amount is positive (money in vs money out). Flip the sign.' };
+  if (cands.some((c) => close(-c, a.value, a.kind))) return { ok: false, msg: a.kind === 'money'
+    ? 'Right size, wrong sign. Excel returns PV, FV and PMT as negative numbers when the other amount is positive (money in vs money out). Flip the sign.'
+    : 'Right size, wrong sign. Check which amounts are money in and which are money out, and the order of any subtraction.' };
   if (cands.some((c) => Math.abs(c - a.value) <= 0.02 * Math.abs(a.value))) return { ok: false, near: true, msg: 'Very close, but not within rounding. Did you round an intermediate result (for example a rate)? Use the full value through cell references.' };
   return { ok: false, msg: 'Not correct. Check which formula applies, then compare your steps with the solution.' };
 }
@@ -607,6 +611,7 @@ function renderTest(l) {
     </div>
     ${dotsHTML(t)}
     ${questionHTML(ex, item.inputs)}
+    <p class="reportrow">${reportButton()}</p>
     ${feedbackBar(`<button class="btn primary big" id="checkBtn">Submit answer</button><button class="btn primary big hidden" id="nextBtn">${last ? 'See my score →' : 'Next question →'}</button>`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
@@ -614,6 +619,7 @@ function renderTest(l) {
   setFeedback('', 'One try per question', '<span class="kbd">Enter ↵</span> submits. Hints are allowed, and counted.');
 
   const q = wireQuestion(ex, item, persist);
+  document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} test · ${e.title} (${e.id})`, item.seed);
   const checkBtn = document.getElementById('checkBtn');
   const nextBtn = document.getElementById('nextBtn');
   const lock = (fresh) => {
@@ -622,8 +628,8 @@ function renderTest(l) {
     checkBtn.classList.add('hidden'); nextBtn.classList.remove('hidden');
     document.getElementById('solution').classList.remove('hidden');
     const s = item.result;
-    if (s.score === 1) setFeedback('ok', pick(PRAISE), 'Full marks on this one. The worked solution is on the left.');
-    else setFeedback('bad', `${s.right} of ${s.total} correct`, 'Read the worked solution on the left, then go on.');
+    if (s.score === 1) setFeedback('ok', pick(PRAISE), 'Full marks on this one. The worked solution is under your answers.');
+    else setFeedback('bad', `${s.right} of ${s.total} correct`, 'Read the worked solution under your answers, then go on.');
     if (fresh && s.score === 1) celebrate();
     app.querySelector('.steps').outerHTML = dotsHTML(t);
   };
@@ -745,6 +751,7 @@ function renderExercise(l, e) {
     </div>
     <nav class="lecpath" aria-label="Exercises in this lecture">${l.exercises.map((x, i) => `<a href="#/l/${l.n}/${x.id}" class="lv${lvs[i]} ${x === e ? 'cur' : ''}" title="${esc(x.title)}"></a>`).join('')}</nav>
     ${questionHTML(ex, st.inputs)}
+    <p class="reportrow">${reportButton()}</p>
     ${feedbackBar(`<button class="btn ghost big" id="solBtn" title="Show solution (S)">Show solution</button><button class="btn primary big" id="checkBtn">Check</button>${nextEx ? `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}">Back to lecture →</a>`}`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
   `));
@@ -791,6 +798,7 @@ function renderExercise(l, e) {
   };
   const newNumbers = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
   document.getElementById('newBtn').onclick = newNumbers;
+  document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} · ${e.title} (${e.id})`, st.seed);
   const toggleF = wireFormulas(l);
   const prevEx = l.exercises[idx - 1];
   pageKeys = {
@@ -1043,7 +1051,7 @@ function navigate() {
   document.documentElement.dataset.dir = dir;
   const run = () => { route(); window.scrollTo(0, 0); moveNavPill(true); };
   if (reduceMotion()) return run();
-  if (document.startViewTransition) { document.startViewTransition(run); return; }
+  if (document.startViewTransition) { const vt = document.startViewTransition(run); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((x) => x?.catch(() => {})); return; } // a fast second click skips the first transition: not an error
   run();
   app.classList.remove('enter-fwd', 'enter-back', 'enter-same'); void app.offsetWidth; app.classList.add('enter-' + dir);
 }

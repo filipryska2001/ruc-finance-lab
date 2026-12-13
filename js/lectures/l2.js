@@ -117,7 +117,7 @@ const missingCF = {
       answers: [{ label: `Cash flow in year ${k}`, value: ans, kind: 'money', mistakes: [
         { value: pv0 - known, msg: `That is the missing amount in today's money. The payment happens in year ${k}, so it is bigger. Move it forward ${k} years: multiply by (1 + r)^${k}.` }] }],
       steps: [
-        { t: `Move each known payment back to today and add them up. PV of the known payments = ${cfs.map((c, i) => (i === k - 1 ? null : `${n(c, 0)}/${s(1 + rr, 4)}^${i + 1}`)).filter(Boolean).join(' + ')}`, x: `=NPV(${rr}, CF1:CF4) with the missing cell left empty`, v: n(known) },
+        { t: `Move each known payment back to today and add them up. Put 0 for the missing year, so the other payments keep their years. PV of the known payments = ${cfs.map((c, i) => (i === k - 1 ? null : `${n(c, 0)}/${s(1 + rr, 4)}^${i + 1}`)).filter(Boolean).join(' + ')}`, x: `=NPV(${rr}, ${cfs.map((c, i) => (i === k - 1 ? 0 : c)).join(', ')})`, v: n(known) },
         { t: `The total should be ${n(pv0, 0)}. The part that is missing must come from the unknown payment. Missing value today = ${n(pv0, 0)} − ${n(known)}`, v: n(pv0 - known) },
         { t: `That amount is in today's money. The payment happens in year ${k}, so move it forward ${k} years: ${n(pv0 - known)} × (1 + ${rr})^${k}`, v: n(ans) },
       ],

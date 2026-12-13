@@ -1,0 +1,34 @@
+# Free Supabase projects are paused after about a week without requests.
+# This pings the leaderboard database twice a week so it stays awake.
+# It calls rfl_ping() (supabase/reports.sql) with the public key from js/config.js, which only says "ok".
+name: Keep the leaderboard awake
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'   # Monday and Thursday, 06:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -oP "url:\s*'\K[^']+" js/config.js)
+          KEY=$(grep -oP "key:\s*'\K[^']+" js/config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Leaderboard not configured, nothing to ping."; exit 0; fi
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST "$URL/rest/v1/rpc/rfl_ping" \
+              -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}')
+            cat /tmp/out; echo " (HTTP $code)"
+            [ "$code" = 200 ] && exit 0
+            # fall back to the public leaderboard read if rfl_ping is not installed yet
+            code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST "$URL/rest/v1/rpc/lb_board" \
+              -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{"p_board":"month"}')
+            echo "lb_board: HTTP $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 30
+          done
+          echo "Supabase did not answer. If the project is paused, restore it in the Supabase dashboard."; exit 1

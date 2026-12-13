@@ -37,7 +37,7 @@ const bondAnnual = {
   gen(r) {
     const c = r.step(0.03, 0.09, 0.005), T = r.int(5, 25);
     const y = +(c + r.pick([-0.02, -0.015, -0.01, -0.005, 0.005, 0.01, 0.015, 0.02])).toFixed(4);
-    const y2 = +(y + r.pick([-0.015, -0.01, 0.01, 0.015, 0.02, 0.03])).toFixed(4);
+    const y2 = +(y + r.pick(y > 0.025 ? [-0.015, -0.01, 0.01, 0.015, 0.02, 0.03] : [0.01, 0.015, 0.02, 0.03])).toFixed(4);
     const C = c * 1000, P = bond(c, y, T), P2 = bond(c, y2, T), ch = P2 / P - 1;
     return {
       text: `<p>A company has issued a ${T}-year bond with a face value of 1,000 and an annual coupon of ${ps(c)}. Investors require a yield to maturity of ${ps(y)} on similar bonds.</p>
@@ -155,7 +155,7 @@ const ytm = {
   id: 'ytm', title: 'Yield to maturity and current yield', ch: 'Ch 6',
   gen(r) {
     const c = r.step(0.03, 0.09, 0.005), T = r.int(5, 20), semi = r.chance(0.5), m = semi ? 2 : 1;
-    const P = Math.round(bond(c, c + r.step(-0.02, 0.025, 0.0025), T, 1000, m) * 100) / 100 + (r.chance(0.5) ? 1.5 : 0);
+    const P = +(Math.round(bond(c, c + r.step(-0.02, 0.025, 0.0025), T, 1000, m) * 100) / 100 + (r.chance(0.5) ? 1.5 : 0)).toFixed(2);
     const per = F.rate(T * m, c * 1000 / m, -P, 1000), y = per * m, cy = c * 1000 / P;
     return {
       text: `<p>A bond with a face value of 1,000 and a ${ps(c)} coupon paid ${semi ? 'semi-annually' : 'annually'} has ${T} years to maturity and sells for ${n(P)}.</p>
@@ -261,7 +261,7 @@ const gordon = {
         { label: `Price in ${k} years`, value: Pk, kind: 'money', mistakes: [{ value: P0 * Math.pow(1 + R, k), msg: 'The price grows at the growth rate g, not at the required return R. The rest of the return is paid out as dividends.' }] },
       ],
       steps: [
-        { t: `The dividend was just paid, so first find next year's dividend: D1 = ${n(D0)} × (1 + ${g})`, v: n(D1, 4) },
+        { t: `The dividend was just paid, so first find next year's dividend: D1 = ${n(D0)} × (1 + ${g < 0 ? `(${g})` : g})`, v: n(D1, 4) },
         { t: `Price today = next year's dividend / (required return − growth): P0 = ${n(D1, 4)} / (${R} − ${g < 0 ? `(${g})` : g})`, v: n(P0) },
         { t: `The return has two parts. Dividend yield (cash) = D1 / P0 = ${p(D1 / P0)}. Capital-gains yield (price change) = g = ${p(g)}. Together they give ${p(R)}, the required return.` },
         { t: `The price grows at the same rate as the dividend: P${k} = P0 × (1 + g)^${k}`, v: n(Pk) },
@@ -340,7 +340,7 @@ const twoStage = {
       steps: [
         { t: `Write down the dividend of each fast year (each one is the one before × (1 + ${g1})): ${divs.map((d, i) => `D${i + 1} = ${n(d, 4)}`).join(', ')}` },
         { t: `From year ${T + 1} growth is constant, so Gordon works at year ${T}. It needs the dividend one year later: D${T + 1} = ${n(divs[T - 1], 4)} × (1 + ${g2}) = ${n(DT1, 4)}. Price at year ${T}: P${T} = ${n(DT1, 4)} / (${R} − ${g2})`, v: n(PT) },
-        { t: `Discount the dividends of years 1 to ${T} to today at ${ps(R)}`, x: `=NPV(${R}, D1:D${T})`, v: n(pvd) },
+        { t: `Discount the dividends of years 1 to ${T} to today at ${ps(R)}`, x: `=NPV(${R}, ${divs.map((d) => +d.toFixed(4)).join(', ')})`, v: n(pvd) },
         { t: `Price today = present value of the dividends + the year-${T} price discounted ${T} years: ${n(pvd)} + ${n(PT)} / (1 + ${R})^${T}`, v: n(P0) },
       ],
     };
@@ -370,8 +370,8 @@ const changingR = {
       steps: [
         { t: `Write down the dividends D1 to D7 (each one is the one before × (1 + ${g})): ${[1, 2, 3, 4, 5, 6, 7].map((t) => n(D(t), 4)).join(', ')}` },
         { t: `After year 6 the rate no longer changes, so Gordon works there. Use the dividend of year 7: P6 = D7 / (R − g) = ${n(D(7), 4)} / (${R3} − ${g})`, v: n(P6) },
-        { t: `Go back to year 3. Discount D4, D5, D6 and the price P6 with the rate for years 4 to 6: P3 = D4/(1 + ${R2}) + D5/(1 + ${R2})² + (D6 + P6)/(1 + ${R2})³`, x: `=NPV(${R2}, D4, D5, D6 + P6)`, v: n(P3) },
-        { t: `Go back to today. Discount D1, D2, D3 and the price P3 with the rate for years 1 to 3: P0 = D1/(1 + ${R1}) + D2/(1 + ${R1})² + (D3 + P3)/(1 + ${R1})³`, x: `=NPV(${R1}, D1, D2, D3 + P3)`, v: n(P0) },
+        { t: `Go back to year 3. Discount D4, D5, D6 and the price P6 with the rate for years 4 to 6: P3 = D4/(1 + ${R2}) + D5/(1 + ${R2})² + (D6 + P6)/(1 + ${R2})³`, x: `=NPV(${R2}, ${+D(4).toFixed(4)}, ${+D(5).toFixed(4)}, ${+D(6).toFixed(4)} + ${+P6.toFixed(4)})`, v: n(P3) },
+        { t: `Go back to today. Discount D1, D2, D3 and the price P3 with the rate for years 1 to 3: P0 = D1/(1 + ${R1}) + D2/(1 + ${R1})² + (D3 + P3)/(1 + ${R1})³`, x: `=NPV(${R1}, ${+D(1).toFixed(4)}, ${+D(2).toFixed(4)}, ${+D(3).toFixed(4)} + ${+P3.toFixed(4)})`, v: n(P0) },
       ],
     };
   },

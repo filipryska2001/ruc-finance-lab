@@ -157,7 +157,7 @@ const debtPref = {
 const waccFull = {
   id: 'wacc-market', title: 'Full WACC from market data', ch: 'Ch 13 · List 6 style',
   gen(r) {
-    const nb = r.step(200, 2000, 100), c = r.step(0.04, 0.08, 0.005), T = r.pick([10, 15, 20, 25]), q = r.step(90, 108, 1);
+    const nb = r.step(2000, 20000, 1000), c = r.step(0.04, 0.08, 0.005), T = r.pick([10, 15, 20, 25]), q = r.step(90, 108, 1);
     const ns = r.step(100, 900, 50) * 1000, ps0 = r.step(20, 90, 1), beta = r.step(0.8, 1.5, 0.05);
     const np = r.step(5, 40, 5) * 1000, pp = r.step(70, 110, 1), dp = r.step(4, 7, 0.5);
     const rf = r.step(0.02, 0.05, 0.005), mrp = r.step(0.05, 0.08, 0.005), t = r.pick(TAX), f = firm(r);
@@ -200,7 +200,8 @@ const hurdle = {
   gen(r) {
     const rf = r.step(0.02, 0.05, 0.005), mrp = r.step(0.05, 0.07, 0.005), wacc = +(rf + mrp * r.step(0.95, 1.15, 0.05)).toFixed(3), f = firm(r);
     const betas = [r.step(0.5, 0.8, 0.05), r.step(0.85, 1.05, 0.05), r.step(1.3, 1.5, 0.05), r.step(1.55, 1.9, 0.05)];
-    const exp = betas.map((b) => +(rf + b * mrp + r.pick([-0.015, -0.01, 0.01, 0.015])).toFixed(3));
+    // an expected return exactly equal to the WACC would make part (c) a tie, so move it by 0.1%
+    const exp = betas.map((b) => +(rf + b * mrp + r.pick([-0.015, -0.01, 0.01, 0.015])).toFixed(3)).map((e) => (e === wacc ? +(e + 0.001).toFixed(3) : e));
     const req = betas.map((b) => rf + b * mrp), names = ['W', 'X', 'Y', 'Z'];
     const okC = exp.filter((e, i) => e > req[i]).length, okW = exp.filter((e) => e > wacc).length;
     return {
