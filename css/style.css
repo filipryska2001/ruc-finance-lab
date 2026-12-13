@@ -18,16 +18,21 @@ h3 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spaci
 .eyebrow { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--clay); margin: 0; }
 
 /* plants */
-.plant { position: fixed; pointer-events: none; z-index: 0; background-repeat: no-repeat; background-size: contain; opacity: .55; }
-.plant-branch { top: 40px; right: -30px; width: 260px; height: 585px; background-image: url(../img/branch.svg); }
-.plant-pot { bottom: -10px; left: -20px; width: 230px; height: 352px; background-image: url(../img/pot.svg); }
-@media (max-width: 1100px) { .plant { opacity: .28; } }
-@media (max-width: 700px) { .plant-branch { width: 150px; height: 340px; } .plant-pot { width: 140px; height: 215px; } }
+.plants { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.plant { position: absolute; background-repeat: no-repeat; background-size: contain; opacity: .6; }
+.p-vine { top: 0; left: 8px; width: 150px; height: 420px; background-image: url(../img/vine.svg); }
+.p-branch-l { top: 34%; left: -50px; width: 190px; height: 428px; background-image: url(../img/branch.svg); transform: scaleX(-1) rotate(8deg); opacity: .45; }
+.p-pot { bottom: -10px; left: -20px; width: 230px; height: 352px; background-image: url(../img/pot.svg); }
+.p-branch { top: 30px; right: -30px; width: 250px; height: 562px; background-image: url(../img/branch.svg); }
+.p-monstera { bottom: -20px; right: -40px; width: 290px; height: 444px; background-image: url(../img/monstera.svg); }
+.p-fern { top: 44%; right: -6px; width: 150px; height: 300px; background-image: url(../img/fern.svg); transform: scaleX(-1); opacity: .45; }
+@media (max-width: 1400px) { .plant { opacity: .34; } .p-branch-l, .p-fern { opacity: .26; } }
+@media (max-width: 700px) { .p-branch-l, .p-fern, .p-vine { display: none; } .p-branch { width: 140px; height: 315px; } .p-pot { width: 130px; height: 200px; } .p-monstera { width: 150px; height: 230px; } }
 .top, main, .foot { position: relative; z-index: 1; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 40px; max-width: 1320px; margin: 0 auto; }
 .logo { color: var(--ink); text-decoration: none; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
-.mark { display: inline-grid; place-items: center; width: 34px; height: 34px; background: var(--sage); color: var(--bg); border-radius: 50%; }
+.mark { display: inline-grid; place-items: center; width: 40px; height: 40px; background: var(--sage); color: var(--bg); border-radius: 50%; }
 .tag { color: var(--muted); font-size: .88rem; }
 main { max-width: 1320px; margin: 0 auto; padding: 8px 40px 56px; }
 @media (max-width: 700px) { .top { padding: 16px 18px; } main { padding: 4px 18px 40px; } .tag { display: none; } }
