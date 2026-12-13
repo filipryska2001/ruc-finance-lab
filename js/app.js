@@ -432,7 +432,7 @@ function renderHome() {
         <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
         <div class="herobtns">
           <a class="btn primary big" href="${cont.href}">${last ? 'Continue' : 'Start practising'} →</a>
-          <a class="btn ghost big" href="#/exam">Try a mock exam</a>
+          <a class="btn mockbtn big" href="#/exam"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12l2 2 4-4M8.5 17h7"/></svg>Try a mock exam</a>
         </div>
         <p class="muted small">Progress is saved in this browser only. No account needed.</p>
       </div>
