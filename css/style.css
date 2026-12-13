@@ -104,7 +104,16 @@ main { max-width: 1320px; margin: 0 auto; padding: 8px 40px 56px; }
 .exgrid > * { min-width: 0; }
 .exgrid { display: grid; grid-template-columns: minmax(300px, 4fr) 7fr; gap: 20px; margin-top: 14px; align-items: start; }
 @media (max-width: 980px) { .exgrid { grid-template-columns: 1fr; } }
-.problem, .answers, .solution, .right { padding: 20px 22px; }
+.problem, .answers, .solution, .right, .hints { padding: 20px 22px; }
+.hints { margin-top: 16px; background: #fbf7ef; }
+.hints p { margin: 0 0 10px; }
+.hint { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--ink); padding: 10px 12px; border-radius: 10px; margin-top: 8px; border: 1px solid var(--line); background: #fff; }
+.hint.closed { cursor: pointer; align-items: center; border-style: dashed; }
+.hint.closed:hover:not([disabled]) { border-color: var(--clay); background: var(--clay2); }
+.hint.closed[disabled] { opacity: .45; cursor: not-allowed; }
+.hint.open { background: var(--clay2); border-color: #ecd3c4; }
+.hn { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--clay); color: #fff; display: grid; place-items: center; font-size: .78rem; font-weight: 600; }
+.hk { margin-left: auto; font-size: .78rem; color: var(--muted); }
 .answers, .solution { margin-top: 16px; }
 .right { position: sticky; top: 14px; }
 @media (max-width: 980px) { .right { position: static; } }

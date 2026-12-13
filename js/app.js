@@ -47,12 +47,36 @@ function gradeOne(a, parsed) {
   return { ok: false, msg: 'Not correct. Check which formula applies, then compare your steps with the solution.' };
 }
 
+// ---------- hints ----------
+// Hint data format (written in the lecture files):
+//   answer.hints = [h1, h2, h3]   hints for that answer (HTML strings), from gentle to almost-the-solution:
+//                                 h1 where to start / which formula, h2 how to set it up with this exercise's
+//                                 numbers, h3 the last step (e.g. the Excel formula) without the final result.
+//   ex.hints = [h1, h2, h3]       optional fallback for the whole exercise, used for answers without their own.
+// The app shows the hints of the first answer that is not yet correct, so hints follow the student's progress.
+// If neither is given, hints are derived from the solution steps (answer.step = index of its step, optional).
+function hintsFor(ex, ai) {
+  const a = ex.answers[ai];
+  if (Array.isArray(a.hints) && a.hints.length) return a.hints.slice(0, 3);
+  if (Array.isArray(ex.hints) && ex.hints.length) return ex.hints.slice(0, 3);
+  const n = ex.steps.length;
+  const si = Number.isInteger(a.step) ? a.step : Math.min(n - 1, ex.answers.length === 1 ? n - 1 : Math.round((ai * (n - 1)) / Math.max(1, ex.answers.length - 1)));
+  const step = ex.steps[si];
+  const parts = step.t.split(' = ');
+  const earlier = ex.steps.slice(0, si).map((x) => x.t.split(' = ')[0]).filter((x) => x.length < 60);
+  const h1 = `Work towards <b>${esc(a.label)}</b>.${earlier.length ? ` You will first need: ${earlier.join('; ')}.` : ''} Press <b>Formulas</b> to find the one that fits.`;
+  const h2 = parts.length > 1 ? `Use this relationship: ${parts.slice(0, 2).join(' = ')}` : step.t;
+  const h3 = step.x ? `In the spreadsheet you can type something like <code>${esc(step.x)}</code>` : `Put in the numbers: ${step.t}`;
+  return [h1, h2, h3];
+}
+
 // ---------- shared question block (problem + answers + sheet + solution) ----------
 function questionHTML(ex, inputs, { checkLabel = 'Check', extraButtons = '' } = {}) {
   return `
     <div class="exgrid">
       <div class="left">
         <div class="panel problem">${ex.text}</div>
+        <div class="panel hints" id="hints"></div>
         <div class="panel answers">
           <h3>Your answers</h3>
           ${ex.answers.map((a, i) => `
@@ -133,7 +157,35 @@ function wireQuestion(ex, st, persist) {
     fb.innerHTML = r.msg;
     return r;
   });
-  return { grade, inputs, view };
+  // ---- hints: three per answer, opened one at a time, aimed at the first answer that is not yet correct ----
+  const hintsEl = document.getElementById('hints');
+  st.hintsOpen = st.hintsOpen || {};
+  const firstOpen = () => {
+    const i = ex.answers.findIndex((a, j) => !gradeOne(a, resolve(inputs[j].value)).ok);
+    return i;
+  };
+  const renderHints = () => {
+    const ai = firstOpen();
+    if (ai < 0) { hintsEl.innerHTML = '<h3>Hints</h3><p class="muted small">All your answers are correct, so there is nothing left to hint at.</p>'; return; }
+    const list = hintsFor(ex, ai);
+    const open = Math.min(st.hintsOpen[ai] || 0, list.length);
+    const doneBefore = ai > 0 ? `You have ${ai === 1 ? 'the first part' : `the first ${ai} parts`} right. ` : '';
+    hintsEl.innerHTML = `<h3>Hints</h3>
+      <p class="muted small">${doneBefore}${ex.answers.length > 1 ? `These hints are for <b>${esc(ex.answers[ai].label)}</b>.` : 'Open a hint only when you are stuck.'}</p>
+      ${list.map((t, i) => i < open
+        ? `<div class="hint open"><span class="hn">${i + 1}</span><div>${t}</div></div>`
+        : `<button class="hint closed" data-i="${i}" ${i === open ? '' : 'disabled'}><span class="hn">${i + 1}</span><span>${i === open ? `Show hint ${i + 1}` : `Hint ${i + 1}`}</span><span class="hk">${['Where to start', 'How to set it up', 'The last step'][i] || ''}</span></button>`).join('')}`;
+    const b = hintsEl.querySelector('.hint.closed:not([disabled])');
+    if (b) b.onclick = () => { st.hintsOpen[ai] = open + 1; persist(); renderHints(); };
+  };
+  renderHints();
+  let hintTimer;
+  const hintsSoon = () => { clearTimeout(hintTimer); hintTimer = setTimeout(renderHints, 400); };
+  inputs.forEach((inp) => inp.addEventListener('input', hintsSoon));
+  const hintsUsed = () => Object.values(st.hintsOpen).reduce((a, b) => a + b, 0);
+  const grade0 = grade;
+  const gradeAndHints = () => { const r = grade0(); renderHints(); return r; };
+  return { grade: gradeAndHints, inputs, view, hintsUsed };
 }
 
 // ---------- home ----------
@@ -275,7 +327,7 @@ function renderTest(l) {
     const res = q.grade();
     if (res.every((r) => r.empty) && !window.confirm('You have not entered any answers. Submit anyway?')) return;
     const right = res.filter((r) => r.ok).length;
-    item.result = { right, total: res.length, score: right / res.length };
+    item.result = { right, total: res.length, score: right / res.length, hints: q.hintsUsed() };
     persist(); lock();
   };
   checkBtn.onclick = submit;
@@ -338,7 +390,7 @@ function renderTestResult(l, t) {
         return `<a class="exrow resrow ${cls}" href="#/l/${l.n}/${e.id}">
           <span class="exnum">${j + 1}</span>
           <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
-          <span class="exstat">${r ? `${r.right} / ${r.total}` : 'not answered'} · practise →</span>
+          <span class="exstat">${r ? `${r.right} / ${r.total}${r.hints ? ` · ${r.hints} hint${r.hints > 1 ? 's' : ''}` : ''}` : 'not answered'} · practise →</span>
         </a>`;
       }).join('')}
     </div>
