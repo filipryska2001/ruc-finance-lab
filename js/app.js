@@ -1057,9 +1057,24 @@ function navigate() {
   if (reduceMotion()) return run();
   // Only the page content animates. The background, top bar and bottom bar stay still.
   // (document.startViewTransition snapshots the whole window, which made the background and top bar blink on every click.)
+  // The old page stays on screen as a lifeless copy that slides out while the new page slides in.
+  document.querySelectorAll('.pgghost').forEach((g) => g.remove());
+  let ghost = null;
+  try {
+    const r = app.getBoundingClientRect();
+    if (app.childElementCount && r.bottom > 0) {
+      ghost = document.createElement('div'); ghost.className = 'pgghost out-' + dir; ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+      const inner = app.cloneNode(true); inner.removeAttribute('id'); inner.className = 'pgghost-in';
+      inner.querySelectorAll('.fbbar, dialog, .confetti').forEach((e) => e.remove());
+      inner.querySelectorAll('[id]').forEach((e) => { e.dataset.gid = e.id; }); // ids stay for styling; the copy sits after <main>, so getElementById still finds the live page
+      inner.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;margin:0;`;
+      ghost.appendChild(inner);
+    }
+  } catch (_) { ghost = null; }
   run();
+  if (ghost) { app.after(ghost); ghost.addEventListener('animationend', (ev) => { if (ev.target === ghost) ghost.remove(); }); setTimeout(() => ghost.remove(), 700); }
   app.classList.remove('enter-fwd', 'enter-back', 'enter-same'); void app.offsetWidth; app.classList.add('enter-' + dir);
-  clearTimeout(navigate.t); navigate.t = setTimeout(() => app.classList.remove('enter-fwd', 'enter-back', 'enter-same'), 600);
+  clearTimeout(navigate.t); navigate.t = setTimeout(() => app.classList.remove('enter-fwd', 'enter-back', 'enter-same'), 700);
 }
 window.addEventListener('hashchange', navigate);
 window.addEventListener('resize', () => moveNavPill(false));
