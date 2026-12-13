@@ -6,33 +6,35 @@
 // Buildings are inspired by real glasshouses: Kew's Victorian palm house (tiers), the Eden Project
 // biomes (geodesic), the Cloud Forest in Gardens by the Bay (cloud + mountain), the Barbican conservatory
 // (brutal), the Copenhagen palm house with its spiral stair (dome + spiral), plus modern boxes and gables.
+// Some layouts have animals (butterflies, a hummingbird, a parrot, koi, a frog, a gecko, bees, a dragonfly,
+// a lizard). They live in a second small SVG so their gentle movement never repaints the big scene.
 // Every layout has its own light and colours (mood), building (roof), extra effects (fx) and
 // how thick the leaves in front are (front). Two reloads in a row never share a mood or a building.
 const LAYOUTS = [
   // 13 jungle houses
-  { theme: 'jungle', seed: 11, roof: 'geodesic', vp: 0.5, hz: 0.5, feature: 'fountain', mood: 'noon', fx: 'beams', front: .9, name: 'Bubble biome at noon (after the Eden Project)' },
-  { theme: 'jungle', seed: 23, roof: 'tiers', vp: 0.42, hz: 0.48, feature: 'pond', mood: 'golden', fx: 'rays', front: 1, name: 'Victorian palm house, golden hour (after Kew)' },
+  { theme: 'jungle', seed: 11, roof: 'geodesic', vp: 0.5, hz: 0.5, feature: 'fountain', mood: 'noon', fx: 'beams', front: .9, animals: ['butterflies', 'hummingbird'], name: 'Bubble biome at noon (after the Eden Project)' },
+  { theme: 'jungle', seed: 23, roof: 'tiers', vp: 0.42, hz: 0.48, feature: 'pond', mood: 'golden', fx: 'rays', front: 1, animals: ['parrot', 'koi'], name: 'Victorian palm house, golden hour (after Kew)' },
   { theme: 'jungle', seed: 37, roof: 'cloud', vp: 0.56, hz: 0.5, feature: 'mountain', mood: 'mist', fx: 'mist', front: .9, name: 'Cloud forest mountain in the mist (after Gardens by the Bay)' },
-  { theme: 'jungle', seed: 41, roof: 'gable', vp: 0.5, hz: 0.48, feature: 'fountain', mood: 'dawn', fx: 'sun', front: .8, name: 'Banana grove at dawn' },
-  { theme: 'jungle', seed: 53, roof: 'brutal', vp: 0.44, hz: 0.47, feature: 'pond', mood: 'rain', fx: 'rain', front: .9, name: 'Concrete jungle in the rain (after the Barbican)' },
+  { theme: 'jungle', seed: 41, roof: 'gable', vp: 0.5, hz: 0.48, feature: 'fountain', mood: 'dawn', fx: 'sun', front: .8, animals: ['butterflies'], name: 'Banana grove at dawn' },
+  { theme: 'jungle', seed: 53, roof: 'brutal', vp: 0.44, hz: 0.47, feature: 'pond', mood: 'rain', fx: 'rain', front: .9, animals: ['frog'], name: 'Concrete jungle in the rain (after the Barbican)' },
   { theme: 'jungle', seed: 67, roof: 'dome', vp: 0.56, hz: 0.45, feature: 'spiral', mood: 'twilight', fx: 'lanterns', front: 1, name: 'Spiral stair dome at dusk (after the Copenhagen palm house)' },
-  { theme: 'jungle', seed: 71, roof: 'cube', vp: 0.44, hz: 0.44, feature: 'none', mood: 'emerald', fx: 'beams', front: .7, name: 'Emerald glass box' },
-  { theme: 'jungle', seed: 83, roof: 'arch', vp: 0.66, hz: 0.47, feature: 'fountain', mood: 'sunset', fx: 'sun', front: 1, name: 'Tropical hall at sunset' },
+  { theme: 'jungle', seed: 71, roof: 'cube', vp: 0.44, hz: 0.44, feature: 'none', mood: 'emerald', fx: 'beams', front: .7, animals: ['parrot', 'butterflies'], name: 'Emerald glass box' },
+  { theme: 'jungle', seed: 83, roof: 'arch', vp: 0.66, hz: 0.47, feature: 'fountain', mood: 'sunset', fx: 'sun', front: 1, animals: ['hummingbird'], name: 'Tropical hall at sunset' },
   { theme: 'jungle', seed: 97, roof: 'tiers', vp: 0.52, hz: 0.46, feature: 'pond', mood: 'night', fx: 'lanterns', front: 1.1, name: 'Night palm house with lanterns' },
-  { theme: 'jungle', seed: 101, roof: 'arch', vp: 0.5, hz: 0.42, feature: 'none', mood: 'calathea', fx: 'petals', front: 1.4, name: 'Red leaf tunnel' },
-  { theme: 'jungle', seed: 113, roof: 'geodesic', vp: 0.4, hz: 0.48, feature: 'pond', mood: 'lagoon', fx: 'rays', front: .8, name: 'Blue lagoon biome' },
-  { theme: 'jungle', seed: 127, roof: 'panes', vp: 0.58, hz: 0.44, feature: 'fountain', mood: 'noon', fx: 'petals', front: 1, name: 'Botanic court' },
-  { theme: 'jungle', seed: 131, roof: 'cloud', vp: 0.44, hz: 0.5, feature: 'mountain', mood: 'emerald', fx: 'beams', front: 1, name: 'Emerald waterfall mountain' },
+  { theme: 'jungle', seed: 101, roof: 'arch', vp: 0.5, hz: 0.42, feature: 'none', mood: 'calathea', fx: 'petals', front: 1.4, animals: ['butterflies'], name: 'Red leaf tunnel' },
+  { theme: 'jungle', seed: 113, roof: 'geodesic', vp: 0.4, hz: 0.48, feature: 'pond', mood: 'lagoon', fx: 'rays', front: .8, animals: ['koi', 'dragonfly'], name: 'Blue lagoon biome' },
+  { theme: 'jungle', seed: 127, roof: 'panes', vp: 0.58, hz: 0.44, feature: 'fountain', mood: 'noon', fx: 'petals', front: 1, animals: ['gecko', 'bees'], name: 'Botanic court' },
+  { theme: 'jungle', seed: 131, roof: 'cloud', vp: 0.44, hz: 0.5, feature: 'mountain', mood: 'emerald', fx: 'beams', front: 1, animals: ['hummingbird', 'parrot'], name: 'Emerald waterfall mountain' },
   // 3 desert houses
-  { theme: 'desert', seed: 211, roof: 'cube', vp: 0.5, hz: 0.5, feature: 'none', mood: 'desertnoon', fx: 'sun', front: 1, name: 'Cactus house at noon' },
+  { theme: 'desert', seed: 211, roof: 'cube', vp: 0.5, hz: 0.5, feature: 'none', mood: 'desertnoon', fx: 'sun', front: 1, animals: ['lizard', 'bees'], name: 'Cactus house at noon' },
   { theme: 'desert', seed: 223, roof: 'dome', vp: 0.4, hz: 0.48, feature: 'rocks', mood: 'desertdusk', fx: 'rays', front: 1, name: 'Desert dome at sunset' },
-  { theme: 'desert', seed: 239, roof: 'panes', vp: 0.62, hz: 0.5, feature: 'rocks', mood: 'dawn', fx: 'petals', front: .9, name: 'Succulent garden at dawn' },
+  { theme: 'desert', seed: 239, roof: 'panes', vp: 0.62, hz: 0.5, feature: 'rocks', mood: 'dawn', fx: 'petals', front: .9, animals: ['bees'], name: 'Succulent garden at dawn' },
   // 2 carnivorous houses
-  { theme: 'carnivore', seed: 307, roof: 'gable', vp: 0.46, hz: 0.45, feature: 'pond', mood: 'bog', fx: 'mist', front: 1.1, name: 'Foggy bog garden' },
+  { theme: 'carnivore', seed: 307, roof: 'gable', vp: 0.46, hz: 0.45, feature: 'pond', mood: 'bog', fx: 'mist', front: 1.1, animals: ['dragonfly', 'frog'], name: 'Foggy bog garden' },
   { theme: 'carnivore', seed: 311, roof: 'brutal', vp: 0.54, hz: 0.47, feature: 'none', mood: 'twilight', fx: 'lanterns', front: 1, name: 'Pitcher plants on concrete terraces' },
   // fern grotto, Mediterranean
-  { theme: 'grotto', seed: 401, roof: 'tiers', vp: 0.4, hz: 0.45, feature: 'fountain', mood: 'rain', fx: 'beams', front: 1.1, name: 'Fern house' },
-  { theme: 'med', seed: 503, roof: 'gable', vp: 0.6, hz: 0.49, feature: 'fountain', mood: 'golden', fx: 'sun', front: .8, name: 'Olive court' },
+  { theme: 'grotto', seed: 401, roof: 'tiers', vp: 0.4, hz: 0.45, feature: 'fountain', mood: 'rain', fx: 'beams', front: 1.1, animals: ['gecko'], name: 'Fern house' },
+  { theme: 'med', seed: 503, roof: 'gable', vp: 0.6, hz: 0.49, feature: 'fountain', mood: 'golden', fx: 'sun', front: .8, animals: ['bees', 'butterflies'], name: 'Olive court' },
 ];
 // (20 in total: 13 jungle, 3 desert, 2 carnivorous, 1 grotto, 1 Mediterranean)
 
@@ -410,8 +412,74 @@ export function makeScene(L) {
   if (L.fx === 'petals') for (let k = 0; k < 46; k++) { const x = R(0, W), y = R(0, H); fxs += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(R(5, 9))}" ry="${f(R(2.5, 4))}" transform="rotate(${f(R(0, 180))} ${f(x)} ${f(y)})" class="gh-petal"/>`; }
   if (fxs) g(`<g class="gh-fx">${fxs}</g>`);
 
+
+  // ---------- animals (only in some layouts) ----------
+  const an = L.animals || [];
+  const cr = [];
+  const BF = ['#f29b38', '#4aa3e0', '#f5d040', '#f7f3ea', '#e86f8a'];
+  const hasPond = L.feature === 'pond' || T === 'carnivore';
+  const pondY = fy + 30;
+  // butterflies drawn after real ones: blue morpho (blue, black edge, white dots), monarch (orange, black veins), lemon yellow
+  const wingPair = (sp, w, h) => {
+    const C = { morpho: ['#2f8fe0', '#1b1f2a', '#7fd0ff'], monarch: ['#f08a24', '#1d1a18', '#ffc36a'], lemon: ['#f6d84a', '#6a5a2a', '#fff2a6'], pink: ['#ef8fb0', '#5a3040', '#ffd0e0'] }[sp];
+    const up = (sx) => `<path d="M0 0 C${f(sx * w * .3)} ${f(-h * 1.1)} ${f(sx * w * 1.25)} ${f(-h * 1.05)} ${f(sx * w * 1.1)} ${f(-h * .2)} C${f(sx * w * .9)} ${f(h * .1)} ${f(sx * w * .4)} ${f(h * .05)} 0 0Z"`;
+    const lo = (sx) => `<path d="M0 0 C${f(sx * w * .7)} ${f(h * .05)} ${f(sx * w * .95)} ${f(h * .55)} ${f(sx * w * .55)} ${f(h * .85)} C${f(sx * w * .3)} ${f(h * .95)} ${f(sx * w * .05)} ${f(h * .5)} 0 0Z"`;
+    let g = '<g class="gh-flap">';
+    for (const sx of [-1, 1]) {
+      g += `${up(sx)} fill="${C[1]}"/><g transform="scale(.8) translate(${f(sx * w * .05)} ${f(-h * .05)})">${up(sx)} fill="${C[0]}"/></g>`;
+      g += `${lo(sx)} fill="${C[1]}"/><g transform="scale(.78) translate(0 ${f(h * .04)})">${lo(sx)} fill="${C[0]}"/></g>`;
+      g += `<path d="M${f(sx * w * .2)} ${f(-h * .6)} Q${f(sx * w * .6)} ${f(-h * .7)} ${f(sx * w * .95)} ${f(-h * .35)}" stroke="${C[2]}" stroke-width="${f(w * .08)}" fill="none" opacity=".7"/>`;
+      if (sp === 'monarch') g += `<path d="M0 0 L${f(sx * w * .9)} ${f(-h * .5)} M0 0 L${f(sx * w * .6)} ${f(-h * .85)} M0 0 L${f(sx * w * .6)} ${f(h * .6)}" stroke="${C[1]}" stroke-width="${f(w * .06)}"/>`;
+      for (let q = 0; q < 4; q++) g += `<circle cx="${f(sx * w * (1.0 - q * .12))}" cy="${f(-h * (.2 + q * .2))}" r="${f(w * .05)}" fill="#fff"/>`;
+    }
+    return g + '</g>';
+  };
+  const mover = (x, y, inner, dur, dx, dy, cls = 'gh-drift') => `<g transform="translate(${f(x)} ${f(y)})"><g class="${cls}" style="--dx:${f(dx)}px;--dy:${f(dy)}px;animation-duration:${f(dur)}s;animation-delay:${f(-R(0, dur))}s">${inner}</g></g>`;
+  if (an.includes('butterflies')) for (let k = 0; k < 4 + Math.floor(r() * 3); k++) {
+    const side = k % 2 ? 1 : -1, x = W / 2 + side * R(520, 760), y = R(vy * .5, H * .85), c = pick(['morpho', 'morpho', 'monarch', 'lemon', 'pink']), s = R(12, 18);
+    const body = `<path d="M0 ${f(-s * .7)} V${f(s * .7)}" stroke="#4a3b30" stroke-width="${f(s * .18)}" stroke-linecap="round"/><path d="M0 ${f(-s * .7)} l-4 -6 M0 ${f(-s * .7)} l4 -6" stroke="#4a3b30" stroke-width="1" fill="none"/>`;
+    cr.push(mover(x, y, `<g transform="rotate(${f(R(-25, 25))})">${wingPair(c, s, s)}${body}</g>`, R(14, 24), R(-160, 160), R(-90, 90)));
+  }
+  if (an.includes('hummingbird')) {
+    const x = W / 2 + (r() < .5 ? -1 : 1) * R(560, 720), y = R(vy + 80, vy + 260);
+    const bird = `<g transform="scale(${L.vp < .5 ? 1 : -1} 1)"><path d="M-14 6 L-26 12 L-24 4Z" fill="#2f7d6a"/><ellipse cx="0" cy="0" rx="15" ry="8" transform="rotate(-20)" fill="#2fa38a"/><ellipse cx="2" cy="4" rx="9" ry="4" transform="rotate(-20)" fill="#e9f2df"/><circle cx="12" cy="-7" r="6" fill="#2f8f7a"/><path d="M12 -5 Q14 -2 10 0" fill="#d9465a"/><circle cx="14" cy="-8" r="1.3" fill="#1d2a26"/><path d="M17 -8 L36 -11" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round"/><ellipse class="gh-buzz" cx="-2" cy="-12" rx="6" ry="16" fill="#bfe6dc" opacity=".6"/></g>`;
+    cr.push(mover(x, y, bird, 3.2, 8, -10, 'gh-hover'));
+  }
+  if (an.includes('parrot')) {
+    const side = r() < .5 ? -1 : 1, x = W / 2 + side * R(640, 760), y = R(90, Math.max(120, vy - 160));
+    const pr = `<g transform="scale(${-side} 1)"><path d="M-30 -4 H34" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/><path d="M4 0 L-2 70 L8 70Z" fill="#d93a2f"/><path d="M6 0 L4 64 L10 60Z" fill="#3a6fd0"/><ellipse cx="4" cy="-22" rx="12" ry="22" fill="#e0412f"/><path d="M-6 -24 C-12 -10 -8 6 4 10 C0 -4 0 -14 -6 -24Z" fill="#f2c335"/><path d="M-8 -14 C-11 -6 -8 2 0 6 C-2 0 -4 -6 -8 -14Z" fill="#5aa04a"/><path d="M-6 -12 C-10 0 -4 10 6 12 C2 4 -2 -4 -6 -12Z" fill="#3a6fd0"/><circle cx="8" cy="-42" r="10" fill="#e0412f"/><ellipse cx="11" cy="-42" rx="5" ry="6" fill="#f7f0ea"/><circle cx="11" cy="-44" r="1.7" fill="#1d1d1d"/><path d="M15 -46 C26 -46 26 -34 19 -31 C19 -36 17 -39 15 -39Z" fill="#efe6d6"/><path d="M15 -39 C18 -38 19 -35 18 -33 L15 -35Z" fill="#2a2a2a"/></g>`;
+    cr.push(`<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`);
+  }
+  if (an.includes('koi') && hasPond) {
+    // koi drifting slowly from side to side inside the pond
+    for (let k = 0; k < 5; k++) { const dir = r() < .5 ? 1 : -1; const [c, c2] = pick([['#f7f3ea', '#e2452a'], ['#f08a2a', '#f7f3ea'], ['#f7f3ea', '#1d1d1d'], ['#f6b04a', '#e2452a']]);
+      cr.push(mover(fx + R(-pw * .5, pw * .5), pondY + R(-pw * .1, pw * .1), `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide')); }
+  }
+  if (an.includes('frog')) {
+    const x = hasPond ? fx + R(-pw * .5, pw * .5) : W / 2 + R(-300, 300), y = hasPond ? pondY + R(-6, 6) : vy + 200;
+    cr.push(`<g transform="translate(${f(x)} ${f(y)})"><ellipse cx="0" cy="4" rx="26" ry="8" fill="#7fb06a"/><g class="gh-frog"><path d="M-12 2 C-20 4 -22 -2 -16 -4 M12 2 C20 4 22 -2 16 -4" stroke="#f08a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-4" rx="14" ry="9" fill="#6cc04a"/><path d="M-12 -2 C-8 2 8 2 12 -2 C8 5 -8 5 -12 -2Z" fill="#3a7fd0"/><path d="M-11 0 l2 2 M-6 1.5 l1 2 M6 1.5 l-1 2 M11 0 l-2 2" stroke="#f2d23a" stroke-width="1"/><circle cx="-7" cy="-12" r="5" fill="#6cc04a"/><circle cx="7" cy="-12" r="5" fill="#6cc04a"/><circle cx="-7" cy="-12.5" r="3.4" fill="#e2302a"/><circle cx="7" cy="-12.5" r="3.4" fill="#e2302a"/><ellipse cx="-7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><ellipse cx="7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><path d="M-6 -3 Q0 0 6 -3" stroke="#2f6a26" stroke-width="1" fill="none"/><path d="M-9 4 l-4 4 M9 4 l4 4" stroke="#f08a2a" stroke-width="2.4" stroke-linecap="round"/></g></g>`);
+  }
+  if (an.includes('gecko')) {
+    const x = W / 2 + (r() < .5 ? -1 : 1) * R(300, 600), y = R(vy * .25, vy * .7), a = R(0, 360);
+    cr.push(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M0 0 C6 10 2 22 -6 34 C-10 40 -4 44 0 38" stroke="#8fc246" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-8" rx="6" ry="13" fill="#8fc246"/><ellipse cx="0" cy="-24" rx="5.5" ry="6.5" fill="#8fc246"/><path d="M-5 -14 l-9 -6 M5 -14 l9 -6 M-5 0 l-9 6 M5 0 l9 6" stroke="#8fc246" stroke-width="3" stroke-linecap="round"/><circle cx="-3" cy="-27" r="1.4" fill="#2a2a2a"/><circle cx="3" cy="-27" r="1.4" fill="#2a2a2a"/></g>`);
+  }
+  if (an.includes('bees')) for (let k = 0; k < 5; k++) {
+    const x = W / 2 + (k % 2 ? 1 : -1) * R(520, 760), y = R(vy + 60, H * .85);
+    const bee = `<ellipse class="gh-buzz" cx="-2" cy="-6" rx="3" ry="5" fill="#ffffff" opacity=".7"/><ellipse class="gh-buzz" cx="3" cy="-6" rx="3" ry="5" fill="#ffffff" opacity=".7"/><ellipse cx="0" cy="0" rx="7" ry="5" fill="#f2c335"/><path d="M-2 -4.6 V4.6 M2.5 -4 V4" stroke="#2a2420" stroke-width="2"/>`;
+    cr.push(mover(x, y, bee, R(6, 10), R(-60, 60), R(-30, 30), 'gh-zip'));
+  }
+  if (an.includes('dragonfly')) for (let k = 0; k < 2; k++) {
+    const x = hasPond ? fx + R(-pw, pw) : W / 2 + R(-500, 500), y = (hasPond ? pondY : vy + 150) - R(40, 120);
+    const df = `<g transform="rotate(${f(R(-30, 30))})"><path d="M-22 0 H18" stroke="#3a7fc4" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="0" r="3.5" fill="#2f6aa6"/><g class="gh-buzz"><ellipse cx="6" cy="-8" rx="4" ry="12" transform="rotate(-20 6 -8)" fill="#dff1ff" opacity=".7"/><ellipse cx="6" cy="8" rx="4" ry="12" transform="rotate(20 6 8)" fill="#dff1ff" opacity=".7"/><ellipse cx="-2" cy="-7" rx="3.5" ry="10" transform="rotate(-35 -2 -7)" fill="#dff1ff" opacity=".7"/><ellipse cx="-2" cy="7" rx="3.5" ry="10" transform="rotate(35 -2 7)" fill="#dff1ff" opacity=".7"/></g></g>`;
+    cr.push(mover(x, y, df, R(10, 16), R(-200, 200), R(-40, 40)));
+  }
+  if (an.includes('lizard')) {
+    const x = W / 2 + R(-120, 120), y = vy + R(220, 320);
+    cr.push(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><path d="M-4 4 l-6 8 M10 4 l6 8 M-4 -4 l-6 -8 M10 -4 l6 -8" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g>`);
+  }
+  const critters = cr.length ? `<svg class="gh-critters" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
-  return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>`;
+  return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>${critters}`;
 }
 
 // Pick a layout that differs from the last one, draw it behind the page.
