@@ -625,3 +625,84 @@ dialog.smalldlg { max-width: 560px; }
 .exfacts { display: flex; gap: 6px 28px; flex-wrap: wrap; margin-top: 10px; }
 .histrow.hist4 { grid-template-columns: 1fr auto auto auto; }
 @media (max-width: 560px) { .exdt b { font-size: .82rem; } .exhints, .exhints .hint { margin-left: 0; } .exhints .hint.open { flex-wrap: wrap; } }
+
+/* ===== Apple-style polish: smooth sliding, springy presses, frosted glass ===== */
+:root { --spring: cubic-bezier(.32, .72, 0, 1); --bounce: cubic-bezier(.34, 1.4, .64, 1); }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+
+/* frosted top bar that gains a hairline when content scrolls under it */
+.top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: saturate(1.8) blur(20px); -webkit-backdrop-filter: saturate(1.8) blur(20px); transition: border-color .3s, box-shadow .3s, background .3s; view-transition-name: topbar; }
+.top.scrolled { border-bottom-color: color-mix(in srgb, var(--line) 80%, transparent); box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 8px 24px -12px rgba(31,42,42,.18); }
+
+/* sliding pill under the active tab */
+.nav { position: relative; isolation: isolate; }
+.nav a { position: relative; z-index: 1; transition: color .35s var(--spring); }
+.nav a.on { background: transparent; color: var(--bg); }
+.navpill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 99px; background: var(--sage); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px -4px color-mix(in srgb, var(--sage) 60%, transparent); transition: transform .5s var(--spring), width .5s var(--spring), opacity .2s; }
+
+/* pages slide in the direction you move (View Transitions where supported, a CSS fallback elsewhere) */
+main#app { view-transition-name: page; }
+.fbbar { view-transition-name: fbbar; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page), ::view-transition-new(page) { animation-duration: .45s; animation-timing-function: var(--spring); mix-blend-mode: normal; }
+:root[data-dir="fwd"]::view-transition-old(page) { animation-name: pgOutL; }
+:root[data-dir="fwd"]::view-transition-new(page) { animation-name: pgInR; }
+:root[data-dir="back"]::view-transition-old(page) { animation-name: pgOutR; }
+:root[data-dir="back"]::view-transition-new(page) { animation-name: pgInL; }
+:root[data-dir="same"]::view-transition-old(page) { animation-name: pgFadeOut; animation-duration: .2s; }
+:root[data-dir="same"]::view-transition-new(page) { animation-name: pgFadeUp; }
+::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-old(fbbar), ::view-transition-new(fbbar) { animation: none; }
+@keyframes pgInR { from { transform: translateX(56px); opacity: 0; } }
+@keyframes pgInL { from { transform: translateX(-56px); opacity: 0; } }
+@keyframes pgOutL { to { transform: translateX(-40px); opacity: 0; } }
+@keyframes pgOutR { to { transform: translateX(40px); opacity: 0; } }
+@keyframes pgFadeOut { to { opacity: 0; } }
+@keyframes pgFadeUp { from { transform: translateY(10px); opacity: 0; } }
+main.enter-fwd { animation: pgInR .45s var(--spring); } main.enter-back { animation: pgInL .45s var(--spring); } main.enter-same { animation: pgFadeUp .4s var(--spring); }
+
+/* cards and rows: springy lift on hover, gentle press */
+.card, .exrow, .revitem, .examhero, .contcard, .how, .testbtn, .palitem, .seg button { transition: transform .45s var(--spring), box-shadow .45s var(--spring), border-color .3s, background .3s; }
+.card:active, .revitem:active, .examhero:active, .contcard:active { transform: scale(.985); transition-duration: .15s; }
+.exrow:active { transform: scale(.99); transition-duration: .15s; }
+.btn { transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .35s var(--bounce); }
+.btn:active, .iconbtn:active, .chip:active, .searchbtn:active { transform: scale(.96); transition-duration: .1s; }
+.iconbtn, .chip, .searchbtn { transition: transform .35s var(--bounce), border-color .2s; }
+
+/* first view: content rises in with a short stagger */
+.cards > *, .revlist > *, .exlist > *, .howgrid > * { animation: rise .6s var(--spring) backwards; }
+.cards > *:nth-child(2), .exlist > *:nth-child(2), .revlist > *:nth-child(2), .howgrid > *:nth-child(2) { animation-delay: .03s; }
+.cards > *:nth-child(3), .exlist > *:nth-child(3), .revlist > *:nth-child(3), .howgrid > *:nth-child(3) { animation-delay: .06s; }
+.cards > *:nth-child(4), .exlist > *:nth-child(4), .revlist > *:nth-child(4), .howgrid > *:nth-child(4) { animation-delay: .09s; }
+.cards > *:nth-child(5), .exlist > *:nth-child(5), .revlist > *:nth-child(5) { animation-delay: .12s; }
+.cards > *:nth-child(6), .exlist > *:nth-child(6), .revlist > *:nth-child(6) { animation-delay: .15s; }
+.cards > *:nth-child(7), .exlist > *:nth-child(7) { animation-delay: .18s; }
+.cards > *:nth-child(8), .exlist > *:nth-child(8) { animation-delay: .21s; }
+.cards > *:nth-child(n+9), .exlist > *:nth-child(n+9) { animation-delay: .24s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+
+/* dialogs: sheet-like spring in, blurred backdrop */
+dialog[open]:not(.drawer) { animation: sheetIn .5s var(--spring); }
+dialog::backdrop { background: rgba(20,26,25,.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+dialog { border-radius: 22px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.35); }
+dialog.drawer[open] { animation: slidein .5s var(--spring); }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+.palbox { animation: sheetIn .4s var(--spring); }
+
+/* feedback bar slides up and settles */
+.fbbar { animation: barUp .55s var(--spring); }
+.fbbar.ok .fbmsg, .fbbar.bad .fbmsg { animation: rise .45s var(--spring); }
+@keyframes barUp { from { transform: translateY(100%); } }
+
+/* exam slides: same spring as the pages */
+.exslide.fromR { animation: exInR .5s var(--spring); } .exslide.fromL { animation: exInL .5s var(--spring); }
+@keyframes exInR { from { opacity: 0; transform: translateX(60px); } }
+@keyframes exInL { from { opacity: 0; transform: translateX(-60px); } }
+
+/* progress rings and bars glide */
+.ring-fg { transition: stroke-dashoffset 1s var(--spring); }
+.lecpath a { transition: transform .4s var(--bounce), background .3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
