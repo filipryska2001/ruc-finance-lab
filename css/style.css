@@ -853,13 +853,13 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
   --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
   --gh-op: .9; --gh-veil: color-mix(in srgb, var(--bg) 55%, transparent); --gh-calm: color-mix(in srgb, var(--bg) 82%, transparent); --gh-sat: 1.25;
 } }
-.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--gh-op); filter: saturate(var(--gh-sat)); transition: opacity .6s ease, filter .6s ease; }
+.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--gh-op); filter: saturate(var(--gh-sat)) brightness(var(--gh-bri, 1)); transition: opacity .6s ease, filter .6s ease; }
 .gh-scene { width: 100%; height: 100%; display: block; }
 /* browsing (home, lecture pages, leaderboard): the greenhouse is bright and clear, with a light veil behind the text.
    Working (an exercise, a test or the exam): html.gh-calm fades it back and a full veil keeps the work easy to read. */
 .gh-veil { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0, var(--gh-veil) min(22vw, 360px), var(--gh-veil) calc(100% - min(22vw, 360px)), transparent 100%); }
 .gh-veil::after { content: ""; position: absolute; inset: 0; background: var(--gh-calm); opacity: 0; transition: opacity .6s ease; }
-.gh-calm .greenhouse { opacity: calc(var(--gh-op) * .6); filter: saturate(.85); }
+.gh-calm .greenhouse { opacity: calc(var(--gh-op) * .6); filter: saturate(.85) brightness(var(--gh-bri, 1)); }
 .gh-calm .gh-veil::after { opacity: 1; }
 @media (max-width: 900px) { .gh-veil { background: color-mix(in srgb, var(--bg) 70%, transparent); } }
 .gh-air { fill: var(--gh-air); } .gh-floor { fill: var(--gh-floor); } .gh-sand { fill: var(--gh-sand); } .gh-gravel { fill: var(--gh-gravel); }
@@ -876,6 +876,21 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-pitcher { fill: var(--gh-pitcher); } .gh-lid { stroke: var(--gh-pitcher); stroke-width: 3; } .gh-trap { fill: var(--gh-trap); } .gh-tooth { stroke: var(--gh-tooth); stroke-width: 1.4; }
 .gh-sundew { stroke: var(--gh-l1); stroke-width: 1.4; } .gh-dew { fill: var(--gh-dew); } .gh-orchid { fill: var(--gh-orchid); } .gh-lily { fill: var(--gh-lily); }
 .gh-far { opacity: .45; } .gh-mid { opacity: .85; }
+/* light and weather (each layout has its own mood, set as --gh-* on the svg by js/greenhouse.js) */
+.gh-sun { fill: var(--gh-sun, #fff6d8); opacity: .85; } .gh-m-golden .gh-sun, .gh-m-desertdusk .gh-sun, .gh-m-sunset .gh-sun { fill: #fff0b8; } .gh-m-dawn .gh-sun { fill: #fff1e4; }
+.gh-star { fill: #fff7d6; opacity: .8; }
+.gh-mist { fill: var(--gh-air); opacity: .55; }
+.gh-beam { fill: #fffbe6; opacity: .16; } .gh-m-golden .gh-beam, .gh-m-desertdusk .gh-beam { fill: #ffe7a8; opacity: .22; }
+.gh-raindrop { stroke: #f4fbff; stroke-width: 1.6; opacity: .5; stroke-linecap: round; } .gh-drip { fill: none; stroke: #eaf6ff; stroke-width: 2; opacity: .6; }
+.gh-glow { fill: #ffd27a; opacity: .22; } .gh-lantern { fill: #ffc55a; } .gh-firefly { fill: #fff3a0; opacity: .85; }
+.gh-petal { fill: var(--gh-flower); opacity: .7; }
+.gh-concrete { fill: color-mix(in srgb, var(--gh-floor) 55%, #9c978d); } .gh-concrete2 { fill: none; stroke: color-mix(in srgb, var(--gh-floor) 30%, #77736b); }
+.gh-fall { fill: none; stroke: #f2fbff; opacity: .75; stroke-linecap: round; }
+/* the night house is dark, so the veil behind the text is a little stronger in light mode */
+:root[data-mood="night"]:not([data-theme="dark"]) { --gh-veil: color-mix(in srgb, var(--bg) 80%, transparent); }
+/* dark mode: the same moods, dimmed like the house at night */
+:root[data-theme="dark"] .greenhouse { --gh-bri: .48; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .greenhouse { --gh-bri: .48; } }
 /* the old warm glow and line drawing are now part of the scene */
 .homehero::before { display: none; }
 

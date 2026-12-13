@@ -3,33 +3,57 @@
 // corner and a lily pond). Every page load picks a different one than last time.
 // Colours come from CSS variables (--gh-*), so light and dark mode both work.
 
+// Buildings are inspired by real glasshouses: Kew's Victorian palm house (tiers), the Eden Project
+// biomes (geodesic), the Cloud Forest in Gardens by the Bay (cloud + mountain), the Barbican conservatory
+// (brutal), the Copenhagen palm house with its spiral stair (dome + spiral), plus modern boxes and gables.
+// Every layout has its own light and colours (mood), building (roof), extra effects (fx) and
+// how thick the leaves in front are (front). Two reloads in a row never share a mood or a building.
 const LAYOUTS = [
   // 13 jungle houses
-  { theme: 'jungle', seed: 11, roof: 'gable', vp: 0.5, hz: 0.44, feature: 'fountain', name: 'Jungle walk' },
-  { theme: 'jungle', seed: 23, roof: 'arch', vp: 0.46, hz: 0.46, feature: 'pond', name: 'Palm house' },
-  { theme: 'jungle', seed: 37, roof: 'gable', vp: 0.56, hz: 0.42, feature: 'none', name: 'Monstera corner' },
-  { theme: 'jungle', seed: 41, roof: 'arch', vp: 0.52, hz: 0.48, feature: 'fountain', name: 'Banana grove' },
-  { theme: 'jungle', seed: 53, roof: 'gable', vp: 0.42, hz: 0.45, feature: 'pond', name: 'Rainforest pond' },
-  { theme: 'jungle', seed: 67, roof: 'panes', vp: 0.5, hz: 0.43, feature: 'none', name: 'Hanging gardens' },
-  { theme: 'jungle', seed: 71, roof: 'arch', vp: 0.58, hz: 0.44, feature: 'none', name: 'Bird of paradise' },
-  { theme: 'jungle', seed: 83, roof: 'gable', vp: 0.48, hz: 0.47, feature: 'fountain', name: 'Tropical hall' },
-  { theme: 'jungle', seed: 97, roof: 'panes', vp: 0.54, hz: 0.45, feature: 'pond', name: 'Jungle spring' },
-  { theme: 'jungle', seed: 101, roof: 'arch', vp: 0.44, hz: 0.42, feature: 'none', name: 'Green tunnel' },
-  { theme: 'jungle', seed: 113, roof: 'gable', vp: 0.5, hz: 0.46, feature: 'pond', name: 'Lagoon' },
-  { theme: 'jungle', seed: 127, roof: 'panes', vp: 0.47, hz: 0.44, feature: 'fountain', name: 'Botanic court' },
-  { theme: 'jungle', seed: 131, roof: 'arch', vp: 0.53, hz: 0.43, feature: 'none', name: 'Deep jungle' },
+  { theme: 'jungle', seed: 11, roof: 'geodesic', vp: 0.5, hz: 0.5, feature: 'fountain', mood: 'noon', fx: 'beams', front: .9, name: 'Bubble biome at noon (after the Eden Project)' },
+  { theme: 'jungle', seed: 23, roof: 'tiers', vp: 0.42, hz: 0.48, feature: 'pond', mood: 'golden', fx: 'rays', front: 1, name: 'Victorian palm house, golden hour (after Kew)' },
+  { theme: 'jungle', seed: 37, roof: 'cloud', vp: 0.56, hz: 0.5, feature: 'mountain', mood: 'mist', fx: 'mist', front: .9, name: 'Cloud forest mountain in the mist (after Gardens by the Bay)' },
+  { theme: 'jungle', seed: 41, roof: 'gable', vp: 0.5, hz: 0.48, feature: 'fountain', mood: 'dawn', fx: 'sun', front: .8, name: 'Banana grove at dawn' },
+  { theme: 'jungle', seed: 53, roof: 'brutal', vp: 0.44, hz: 0.47, feature: 'pond', mood: 'rain', fx: 'rain', front: .9, name: 'Concrete jungle in the rain (after the Barbican)' },
+  { theme: 'jungle', seed: 67, roof: 'dome', vp: 0.56, hz: 0.45, feature: 'spiral', mood: 'twilight', fx: 'lanterns', front: 1, name: 'Spiral stair dome at dusk (after the Copenhagen palm house)' },
+  { theme: 'jungle', seed: 71, roof: 'cube', vp: 0.44, hz: 0.44, feature: 'none', mood: 'emerald', fx: 'beams', front: .7, name: 'Emerald glass box' },
+  { theme: 'jungle', seed: 83, roof: 'arch', vp: 0.66, hz: 0.47, feature: 'fountain', mood: 'sunset', fx: 'sun', front: 1, name: 'Tropical hall at sunset' },
+  { theme: 'jungle', seed: 97, roof: 'tiers', vp: 0.52, hz: 0.46, feature: 'pond', mood: 'night', fx: 'lanterns', front: 1.1, name: 'Night palm house with lanterns' },
+  { theme: 'jungle', seed: 101, roof: 'arch', vp: 0.5, hz: 0.42, feature: 'none', mood: 'calathea', fx: 'petals', front: 1.4, name: 'Red leaf tunnel' },
+  { theme: 'jungle', seed: 113, roof: 'geodesic', vp: 0.4, hz: 0.48, feature: 'pond', mood: 'lagoon', fx: 'rays', front: .8, name: 'Blue lagoon biome' },
+  { theme: 'jungle', seed: 127, roof: 'panes', vp: 0.58, hz: 0.44, feature: 'fountain', mood: 'noon', fx: 'petals', front: 1, name: 'Botanic court' },
+  { theme: 'jungle', seed: 131, roof: 'cloud', vp: 0.44, hz: 0.5, feature: 'mountain', mood: 'emerald', fx: 'beams', front: 1, name: 'Emerald waterfall mountain' },
   // 3 desert houses
-  { theme: 'desert', seed: 211, roof: 'gable', vp: 0.5, hz: 0.5, feature: 'none', name: 'Cactus house' },
-  { theme: 'desert', seed: 223, roof: 'arch', vp: 0.45, hz: 0.48, feature: 'rocks', name: 'Desert dunes' },
-  { theme: 'desert', seed: 239, roof: 'panes', vp: 0.55, hz: 0.5, feature: 'rocks', name: 'Succulent garden' },
+  { theme: 'desert', seed: 211, roof: 'cube', vp: 0.5, hz: 0.5, feature: 'none', mood: 'desertnoon', fx: 'sun', front: 1, name: 'Cactus house at noon' },
+  { theme: 'desert', seed: 223, roof: 'dome', vp: 0.4, hz: 0.48, feature: 'rocks', mood: 'desertdusk', fx: 'rays', front: 1, name: 'Desert dome at sunset' },
+  { theme: 'desert', seed: 239, roof: 'panes', vp: 0.62, hz: 0.5, feature: 'rocks', mood: 'dawn', fx: 'petals', front: .9, name: 'Succulent garden at dawn' },
   // 2 carnivorous houses
-  { theme: 'carnivore', seed: 307, roof: 'gable', vp: 0.5, hz: 0.45, feature: 'pond', name: 'Bog garden' },
-  { theme: 'carnivore', seed: 311, roof: 'arch', vp: 0.46, hz: 0.47, feature: 'none', name: 'Pitcher plant house' },
-  // fern grotto, Mediterranean, lily pond
-  { theme: 'grotto', seed: 401, roof: 'arch', vp: 0.5, hz: 0.44, feature: 'fountain', name: 'Fern grotto' },
-  { theme: 'med', seed: 503, roof: 'gable', vp: 0.52, hz: 0.49, feature: 'fountain', name: 'Olive court' },
+  { theme: 'carnivore', seed: 307, roof: 'gable', vp: 0.46, hz: 0.45, feature: 'pond', mood: 'bog', fx: 'mist', front: 1.1, name: 'Foggy bog garden' },
+  { theme: 'carnivore', seed: 311, roof: 'brutal', vp: 0.54, hz: 0.47, feature: 'none', mood: 'twilight', fx: 'lanterns', front: 1, name: 'Pitcher plants on concrete terraces' },
+  // fern grotto, Mediterranean
+  { theme: 'grotto', seed: 401, roof: 'tiers', vp: 0.4, hz: 0.45, feature: 'fountain', mood: 'rain', fx: 'beams', front: 1.1, name: 'Fern house' },
+  { theme: 'med', seed: 503, roof: 'gable', vp: 0.6, hz: 0.49, feature: 'fountain', mood: 'golden', fx: 'sun', front: .8, name: 'Olive court' },
 ];
 // (20 in total: 13 jungle, 3 desert, 2 carnivorous, 1 grotto, 1 Mediterranean)
+
+// Light and colour for each mood. Missing colours fall back to the --gh-* defaults in style.css.
+const MOODS = {
+  noon: { sky1: '#bfe3f5', sky2: '#eaf6ee', air: '#ecf5ef', frame: '#6f8f9c', floor: '#d6dfc6', path: '#d6cdb2', stone: '#ece7d6', stoneb: '#cfc9b6', water: '#7fc3d6', l1: '#8fd47a', l2: '#59b457', l3: '#3a9446', l4: '#25793a', stem: '#4f9a55', flower: '#ff8a3d', beak: '#ff6a2a' },
+  golden: { sky1: '#ffc879', sky2: '#fde7c2', air: '#f9ead2', frame: '#a8875a', floor: '#e6d1a6', path: '#dcc092', stone: '#f1dcb0', stoneb: '#d9c094', water: '#d4c48a', l1: '#c9d27a', l2: '#9cb052', l3: '#779244', l4: '#5b7636', stem: '#87954a', flower: '#ec5b32', beak: '#d8431f', trunk: '#8a6a44' },
+  mist: { sky1: '#d9e3e3', sky2: '#e8eeec', air: '#e6ecea', frame: '#93a8a8', floor: '#d2dad6', path: '#c8d0cc', stone: '#dde3e0', stoneb: '#c5ceca', water: '#adc6c4', l1: '#a3c1b3', l2: '#7ea797', l3: '#62897b', l4: '#4c7264', stem: '#6f9486', flower: '#d8907e' },
+  dawn: { sky1: '#f9c6c0', sky2: '#f8e6da', air: '#f8ebe3', frame: '#b294a0', floor: '#ead9cc', path: '#e2cbbb', stone: '#f2e1d4', stoneb: '#dcc6b8', water: '#b6cbe2', l1: '#a3c8a8', l2: '#77aa8c', l3: '#578c74', l4: '#3f735f', stem: '#6c9a82', flower: '#f07d8a', beak: '#e85d6e', cactus: '#8fb59a', sand: '#f1dccb', sandpath: '#f7e8dc' },
+  rain: { sky1: '#b9c9d2', sky2: '#d7e1e2', air: '#dbe3e3', frame: '#627f88', floor: '#c6d1cd', path: '#bcc6c2', stone: '#d1d9d5', stoneb: '#b6c1bd', water: '#86aab6', l1: '#77b48c', l2: '#46946c', l3: '#2f7756', l4: '#1f5f45', stem: '#3f8462', flower: '#ec7446' },
+  twilight: { sky1: '#a9a1dc', sky2: '#e0d2e9', air: '#e4dceb', frame: '#7f7aab', floor: '#d1cadb', path: '#c7bfd3', stone: '#dbd3e3', stoneb: '#c1b8cc', water: '#9cadde', l1: '#88b6a6', l2: '#5f978b', l3: '#447b73', l4: '#31625d', stem: '#56877d', flower: '#f39f52', pitcher: '#b0506a', dew: '#ff7fa0' },
+  emerald: { sky1: '#e1f3cf', sky2: '#cfe8c6', air: '#dfeed6', frame: '#3f6e50', floor: '#c4d8b8', path: '#c2cca8', stone: '#dce5cc', stoneb: '#bfcbad', water: '#6fbfac', l1: '#66c472', l2: '#36a352', l3: '#1c8444', l4: '#0f6835', stem: '#2d8a4a', flower: '#ffb02e', beak: '#ff8a1e' },
+  sunset: { sky1: '#f4917a', sky2: '#f9d2b0', air: '#f8e0cf', frame: '#9e767a', floor: '#e9cdb8', path: '#dfbaa1', stone: '#efd4bf', stoneb: '#d6b8a2', water: '#c8a2b6', l1: '#a7bf82', l2: '#7c9f60', l3: '#5d834e', l4: '#45683e', stem: '#6e8e58', flower: '#dc3f6a', beak: '#c42d55', trunk: '#7a5a4a' },
+  night: { sky1: '#2f3f62', sky2: '#6d7d9a', air: '#56677f', frame: '#a3b2cc', floor: '#4c5b6d', path: '#5f6d7c', stone: '#728090', stoneb: '#65727f', water: '#5f80a6', l1: '#4f8f7a', l2: '#3a7565', l3: '#2b5e52', l4: '#1f4a42', stem: '#3f7565', vein: '#7fb0a0', flower: '#ffc25a', beak: '#ff9a3a', pot: '#8e6a5a', trunk: '#5e5446', lily: '#f2d6e4' },
+  calathea: { sky1: '#fde0d2', sky2: '#f4e9dc', air: '#f5e9df', frame: '#a07f78', floor: '#e5d5c6', path: '#dccab8', stone: '#efe0d0', stoneb: '#d7c4b2', water: '#a9c6c0', l1: '#b5ca88', l2: '#cf6f63', l3: '#5d895c', l4: '#8a3c4f', stem: '#8a6a5a', flower: '#ffc94a', beak: '#ffa82a', vein: '#ffd9d0' },
+  lagoon: { sky1: '#a9e0ea', sky2: '#dff3ef', air: '#e0f1ee', frame: '#4f8f9a', floor: '#cfe2d8', path: '#e7dcc0', stone: '#f2ead4', stoneb: '#d7cdb2', water: '#4fb6c8', l1: '#7fd0a0', l2: '#3fb07e', l3: '#1f9068', l4: '#137254', stem: '#2f9070', flower: '#ff7a8a', lily: '#ffd1dc' },
+  desertnoon: { sky1: '#b9dff2', sky2: '#fbefd6', air: '#f8efdc', frame: '#8f9fa6', sand: '#f1d6a0', sandpath: '#f8e7bf', rock: '#d0a77a', cactus: '#6faa5e', agave: '#86b3a4', l1: '#b7cc8a', l2: '#93b46e', l3: '#76985a', flower: '#ff5f8f' },
+  desertdusk: { sky1: '#f39a62', sky2: '#fbd6a2', air: '#f8e2c4', frame: '#a07a5a', sand: '#ebbf86', sandpath: '#f4d9a8', rock: '#c48a62', cactus: '#5f9050', agave: '#7c9f8c', l1: '#b2bf78', l2: '#8ea25c', l3: '#6e844a', flower: '#ffd13a' },
+  bog: { sky1: '#e2dcc0', sky2: '#ebe9d6', air: '#e8e5d2', frame: '#8f8f6e', floor: '#c6c19e', path: '#bdb894', stone: '#d8d3b6', stoneb: '#c2bc9c', water: '#95a88f', l1: '#a9ba66', l2: '#7e954c', l3: '#5d783e', l4: '#465f30', stem: '#6e8648', pitcher: '#b8405a', trap: '#a9c656', tooth: '#d2485a', dew: '#ff5f86', flower: '#c93f6a' },
+};
+const VARS = (m) => Object.entries(MOODS[m] || {}).map(([k, v]) => `--gh-${k}:${v}`).join(';');
 
 const W = 1600, H = 1000;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -175,8 +199,58 @@ export function makeScene(L) {
   // ---------- sky, glass and frame ----------
   g(`<rect width="${W}" height="${H}" class="gh-air"/>`);
   g(`<rect width="${W}" height="${f(vy + 40)}" fill="url(#ghsky)"/>`);
+  if (L.fx === 'sun' || L.fx === 'rays') g(`<circle cx="${f(vx + (L.vp < .5 ? 260 : -260))}" cy="${f(vy * .45)}" r="${L.fx === 'sun' ? 120 : 80}" class="gh-sun"/>`);
+  if (L.fx === 'lanterns' && (L.mood === 'night' || L.mood === 'twilight')) { let st = ''; for (let k = 0; k < 40; k++) st += `<circle cx="${f(R(0, W))}" cy="${f(R(0, vy * .8))}" r="${f(R(1, 2.4))}" class="gh-star"/>`; g(st); }
   const frame = [];
-  if (L.roof === 'arch') {
+  if (L.roof === 'tiers') {
+    // Victorian palm house: a tall middle nave with lower curved aisles on both sides and a gallery
+    const gal = [];
+    for (let k = 0; k < 7; k++) {
+      const t = k / 7, rx = (W * .78) * (1 - t * .85), ry = (vy + 70) * (1 - t * .8), base = vy + 50 - t * 4;
+      const nw = rx * .52, aw = rx * .48, ah = ry * .42, nh = ry * .62;
+      frame.push(`<path d="M${f(vx - nw - aw)} ${f(base)} Q${f(vx - nw - aw)} ${f(base - ah)} ${f(vx - nw)} ${f(base - ah)} A${f(nw)} ${f(nh)} 0 0 1 ${f(vx + nw)} ${f(base - ah)} Q${f(vx + nw + aw)} ${f(base - ah)} ${f(vx + nw + aw)} ${f(base)}" class="gh-frame" stroke-width="${f(5.5 - t * 4)}"/>`);
+      frame.push(`<path d="M${f(vx - nw)} ${f(base - ah)} V${f(base)} M${f(vx + nw)} ${f(base - ah)} V${f(base)}" class="gh-frame" stroke-width="${f(3 - t * 2)}"/>`);
+      gal.push([nw, base - ah]);
+    }
+    for (const side of [-1, 1]) { frame.push(`<path d="${P(gal.map(([nw, y]) => [vx + side * nw, y]))}" class="gh-frame" stroke-width="5"/><path d="${P(gal.map(([nw, y]) => [vx + side * nw, y + 22]))}" class="gh-frame" stroke-width="2"/>`); for (const [nw, y] of gal) frame.push(`<path d="M${f(vx + side * nw)} ${f(y)} v22" class="gh-frame" stroke-width="1.4"/>`); }
+    for (let k = 1; k < 16; k++) { const a = Math.PI * k / 16; frame.push(`<path d="M${f(vx + Math.cos(a) * W * .1)} ${f(vy + 30 - Math.sin(a) * vy * .25)} L${f(vx + Math.cos(a) * W * .4)} ${f(vy - Math.sin(a) * (vy + 40))}" class="gh-frame" stroke-width="1.3"/>`); }
+  } else if (L.roof === 'geodesic') {
+    // Eden Project style biomes: bubbles made of hexagons
+    const bubbles = [[vx, vy + 90, W * .62, vy + 160], [vx + (L.vp < .5 ? 1 : -1) * W * .52, vy + 120, W * .36, vy * .8]];
+    let defs = '', hex = '';
+    bubbles.forEach(([cx, cy, rx, ry], b) => {
+      defs += `<clipPath id="ghb${b}"><ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}"/></clipPath>`;
+      const hs = b ? 54 : 74, hw = hs * Math.sqrt(3); let d = '';
+      for (let row = -1; row * hs * 1.5 < ry * 2 + hs; row++) for (let col = -1; col * hw < rx * 2 + hw; col++) {
+        const x = cx - rx + col * hw + (row % 2 ? hw / 2 : 0), y = cy - ry + row * hs * 1.5;
+        d += 'M' + [0, 1, 2, 3, 4, 5, 0].map((q) => { const a = Math.PI / 3 * q + Math.PI / 6; return `${f(x + Math.cos(a) * hs)} ${f(y + Math.sin(a) * hs)}`; }).join(' L');
+      }
+      hex += `<g clip-path="url(#ghb${b})"><path d="${d}" class="gh-frame" stroke-width="${b ? 2 : 2.6}"/></g><ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" class="gh-frame" stroke-width="7"/>`;
+    });
+    frame.push(`<defs>${defs}</defs>${hex}`);
+  } else if (L.roof === 'cloud') {
+    // a huge curved glass shell like the Cloud Forest: long ribs sweeping over, a lens-shaped outline
+    for (let k = 0; k < 13; k++) { const t = k / 12, x0 = -200 + t * (W + 400), top = 20 + Math.pow(Math.abs(t - .45), 2) * 500; frame.push(`<path d="M${f(x0)} ${f(H)} Q${f(x0 + (vx - x0) * .35)} ${f(top - 120)} ${f(vx + (x0 - vx) * .25)} ${f(vy - 40)}" class="gh-frame" stroke-width="${f(2 + (1 - Math.abs(t - .5)) * 3)}"/>`); }
+    for (let j = 0; j < 6; j++) { const y = 30 + j * (vy - 40) / 6; frame.push(`<path d="M-50 ${f(y + 160)} Q${f(vx)} ${f(y - 80)} ${W + 50} ${f(y + 160)}" class="gh-frame" stroke-width="1.6"/>`); }
+  } else if (L.roof === 'brutal') {
+    // a concrete conservatory: stepped concrete balconies on both sides, a flat glass grid above
+    for (let k = 0; k < 14; k++) { const x = vx + (k - 6.5) * 140; frame.push(`<path d="M${f(vx + (k - 6.5) * 26)} ${f(vy - 200)} L${f(x)} -20" class="gh-frame" stroke-width="2"/>`); }
+    for (let j = 0; j < 5; j++) { const y = vy - 200 - j * j * 30; frame.push(`<path d="M-20 ${f(y - j * 30)} L${f(vx - 200)} ${f(vy - 200)} L${f(vx + 200)} ${f(vy - 200)} L${W + 20} ${f(y - j * 30)}" class="gh-frame" stroke-width="1.6"/>`); }
+  } else if (L.roof === 'dome') {
+    // a big round Victorian dome: meridians and rings of a half sphere, with a small lantern on top
+    const base = vy + 70, Rx = W * .64, Ry = base + 30;
+    const pt = (th, ph) => [vx + Rx * Math.cos(th) * Math.sin(ph), base - Ry * Math.sin(th) + Ry * .1 * Math.cos(th) * Math.cos(ph)];
+    for (let i = -9; i <= 9; i++) { const ph = i * Math.PI / 20, pts = []; for (let k = 0; k <= 16; k++) pts.push(pt(k / 16 * Math.PI / 2, ph)); frame.push(`<path d="${P(pts)}" class="gh-frame" stroke-width="${i ? 2 : 3.4}"/>`); }
+    for (let j = 0; j < 7; j++) { const th = j / 7 * Math.PI / 2, pts = []; for (let k = 0; k <= 24; k++) pts.push(pt(th, -Math.PI / 2 + k / 24 * Math.PI)); frame.push(`<path d="${P(pts)}" class="gh-frame" stroke-width="${f(4 - j * .4)}"/>`); }
+  } else if (L.roof === 'cube') {
+    // a modern glass box: a straight back wall, a flat ceiling grid and side walls in perspective
+    const bw = 300, top = vy - 170, bot = vy + 14, bl = vx - bw, br = vx + bw;
+    frame.push(`<path d="M${f(bl)} ${f(top)} H${f(br)} V${f(bot)} H${f(bl)}Z" class="gh-frame" stroke-width="3"/>`);
+    for (const [x0, y0, x1, y1] of [[bl, top, -60, -60], [br, top, W + 60, -60], [bl, bot, -60, H * 1.4], [br, bot, W + 60, H * 1.4]]) frame.push(`<path d="M${f(x0)} ${f(y0)} L${f(x1)} ${f(y1)}" class="gh-frame" stroke-width="5"/>`);
+    for (let k = 1; k < 12; k++) { const x = bl + 2 * bw * k / 12; frame.push(`<path d="M${f(x)} ${f(top)} L${f(vx + (x - vx) * 6)} ${f(top - (top + 60) * 1.02)}" class="gh-frame" stroke-width="1.6"/><path d="M${f(x)} ${f(top)} V${f(bot)}" class="gh-frame" stroke-width="1.2"/>`); }
+    for (let k = 1; k < 8; k++) { const t = Math.pow(k / 8, 1.5), y = top - (top + 60) * t, half = bw + (W * .5 + 60 - bw + Math.abs(vx - W / 2)) * t; frame.push(`<path d="M${f(vx - half)} ${f(y)} H${f(vx + half)}" class="gh-frame" stroke-width="${f(1.2 + t * 3)}"/>`); }
+    for (const side of [-1, 1]) for (let k = 1; k < 6; k++) { const t = Math.pow(k / 6, 1.4), x = (side < 0 ? bl : br) + side * (W * .55) * t; frame.push(`<path d="M${f(x)} ${f(top - (top + 60) * t)} V${f(bot + (H * 1.4 - bot) * t * .55)}" class="gh-frame" stroke-width="${f(1.4 + t * 4)}"/>`); }
+  } else if (L.roof === 'arch') {
     for (let k = 0; k < 7; k++) {
       const t = k / 7, rx = (W * .75) * (1 - t * .85), ry = (vy + 60) * (1 - t * .8), cy = vy - 10 + t * 10;
       frame.push(`<path d="M${f(vx - rx)} ${f(cy + 60)} A${f(rx)} ${f(ry)} 0 0 1 ${f(vx + rx)} ${f(cy + 60)}" class="gh-frame" stroke-width="${f(5 - t * 3.5)}"/>`);
@@ -189,11 +263,23 @@ export function makeScene(L) {
     for (let k = 1; k < 7; k++) { const t = Math.pow(k / 7, 1.6), y = vy - 30 - (vy + 10) * t, half = 40 + t * W * .9; frame.push(`<path d="M${f(vx - half)} ${f(y + (L.roof === 'gable' ? t * 120 : 0))} L${f(vx)} ${f(y)} L${f(vx + half)} ${f(y + (L.roof === 'gable' ? t * 120 : 0))}" class="gh-frame" stroke-width="${f(1 + t * 2)}"/>`); }
   }
   // far glass wall
-  for (let k = -8; k <= 8; k++) frame.push(`<path d="M${f(vx + k * 28)} ${f(vy - 34)} V${f(vy + 14)}" class="gh-frame" stroke-width="1"/>`);
-  frame.push(`<path d="M${f(vx - 240)} ${f(vy - 34)} H${f(vx + 240)} M${f(vx - 240)} ${f(vy - 10)} H${f(vx + 240)}" class="gh-frame" stroke-width="1"/>`);
+  if (!['cube', 'geodesic', 'cloud', 'brutal'].includes(L.roof)) for (let k = -8; k <= 8; k++) frame.push(`<path d="M${f(vx + k * 28)} ${f(vy - 34)} V${f(vy + 14)}" class="gh-frame" stroke-width="1"/>`);
+  if (!['cube', 'geodesic', 'cloud', 'brutal'].includes(L.roof)) frame.push(`<path d="M${f(vx - 240)} ${f(vy - 34)} H${f(vx + 240)} M${f(vx - 240)} ${f(vy - 10)} H${f(vx + 240)}" class="gh-frame" stroke-width="1"/>`);
   // side walls
-  for (const side of [-1, 1]) for (let k = 0; k < 5; k++) { const x = vx + side * (260 + k * k * 46); frame.push(`<path d="M${f(x)} ${f(vy - 34 - k * k * 14)} V${f(vy + 20 + k * k * 30)}" class="gh-frame" stroke-width="${f(1 + k * .6)}"/>`); }
+  if (['gable', 'panes', 'arch'].includes(L.roof)) for (const side of [-1, 1]) for (let k = 0; k < 5; k++) { const x = vx + side * (260 + k * k * 46); frame.push(`<path d="M${f(x)} ${f(vy - 34 - k * k * 14)} V${f(vy + 20 + k * k * 30)}" class="gh-frame" stroke-width="${f(1 + k * .6)}"/>`); }
   g(`<g class="gh-glass">${frame.join('')}</g>`);
+
+  // concrete terraces with plants pouring over the edges (brutal)
+  const vine = (x, y, len, c) => { const pts = []; for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([x + Math.sin(t * 6 + x) * 6, y + len * t]); } let v = `<path d="${P(pts)}" class="gh-stem" stroke-width="1.4"/>`; for (let k = 1; k <= 14; k++) { const [px, py] = pts[k]; v += `<ellipse cx="${f(px + (k % 2 ? 5 : -5))}" cy="${f(py)}" rx="7" ry="4.5" class="gh-${c}"/>`; } return v; };
+  if (L.roof === 'brutal') {
+    let cb = '', vn = '';
+    for (const side of [-1, 1]) for (let j = 0; j < 4; j++) {
+      const ey = vy - 150 + j * 70, sy = ey - 260 + j * 230, ex = vx + side * (230 + j * 10), sx = side < 0 ? -30 : W + 30, th0 = 14, th1 = 70;
+      cb += `<path d="M${f(sx)} ${f(sy)} L${f(ex)} ${f(ey)} L${f(ex)} ${f(ey + th0)} L${f(sx)} ${f(sy + th1)}Z" class="gh-concrete"/><path d="M${f(sx)} ${f(sy + th1)} L${f(ex)} ${f(ey + th0)}" class="gh-concrete2" stroke-width="3"/>`;
+      for (let q = 0; q < 16; q++) { const t = Math.pow(r(), .7), x = ex + (sx - ex) * t, y = ey + th0 + (sy + th1 - ey - th0) * t; vn += vine(x, y - 4, (40 + 260 * t) * R(.5, 1.2), pick(['l1', 'l2', 'l3'])); }
+    }
+    g(cb); g(`<g class="gh-mid">${vn}</g>`);
+  }
 
   // ---------- floor and path ----------
   const ground = { desert: 'gh-sand', med: 'gh-gravel' }[T] || 'gh-floor';
@@ -231,10 +317,28 @@ export function makeScene(L) {
     far += pick(mid)(x, y, s, R(-140, -40));
   }
   g(`<g class="gh-far">${far}</g>`);
+  if (L.fx === 'mist') for (let k = 0; k < 4; k++) g(`<ellipse cx="${f(vx + R(-300, 300))}" cy="${f(vy + 20 + k * 70)}" rx="${f(W * R(.5, .8))}" ry="${f(R(40, 80))}" class="gh-mist"/>`);
 
   // ---------- feature in the middle of the path ----------
   const fx = vx + bend * .45, fy = vy + (H - vy) * .42;
-  if (L.feature === 'pond' || T === 'carnivore') {
+  if (L.feature === 'mountain') {
+    // a green mountain covered in ferns and orchids, with a waterfall and a walkway around it
+    const mx = vx + bend * .2, top = Math.max(40, vy - 330), base = vy + 150, mw = 330;
+    g(`<path d="M${f(mx - mw)} ${f(base)} C${f(mx - mw * .8)} ${f(top + 140)} ${f(mx - mw * .35)} ${f(top)} ${f(mx)} ${f(top)} C${f(mx + mw * .4)} ${f(top)} ${f(mx + mw * .85)} ${f(top + 160)} ${f(mx + mw)} ${f(base)}Z" class="gh-l4"/>`);
+    let mt = ''; for (let k = 0; k < 70; k++) { const u = r(), hgt = Math.pow(r(), .8), y = base - (base - top) * hgt * .95, half = mw * (1 - hgt * .8) * .95, x = mx + (u * 2 - 1) * half; mt += pick([fern, bromeliad, orchid, fern])(x, y, R(40, 80), R(-150, -30)); }
+    g(`<g class="gh-mid">${mt}</g>`);
+    let wf = `<path d="M${f(mx + 20)} ${f(top + 30)} C${f(mx + 30)} ${f(top + 160)} ${f(mx + 4)} ${f(base - 120)} ${f(mx + 24)} ${f(base)}" class="gh-fall" stroke-width="34"/>`;
+    for (let k = 0; k < 6; k++) wf += `<path d="M${f(mx + 10 + k * 4)} ${f(top + 40 + k * 20)} C${f(mx + 22 + k * 3)} ${f(top + 170)} ${f(mx + k * 4)} ${f(base - 120)} ${f(mx + 16 + k * 4)} ${f(base)}" class="gh-spray"/>`;
+    g(wf + `<ellipse cx="${f(mx + 24)}" cy="${f(base + 10)}" rx="120" ry="22" class="gh-water"/>`);
+    g(`<path d="M${f(mx - mw * .85)} ${f(top + 200)} Q${f(mx)} ${f(top + 290)} ${f(mx + mw * .9)} ${f(top + 190)}" class="gh-frame" stroke-width="8"/><path d="M${f(mx - mw * .85)} ${f(top + 186)} Q${f(mx)} ${f(top + 276)} ${f(mx + mw * .9)} ${f(top + 176)}" class="gh-frame" stroke-width="2"/>`);
+  } else if (L.feature === 'spiral') {
+    // a white iron spiral staircase climbing into the dome
+    const sx = vx + bend * .3, sb = vy + 120, st = Math.max(10, vy - 330); let sp = `<path d="M${f(sx)} ${f(sb)} V${f(st)}" class="gh-frame" stroke-width="5"/>`;
+    const pts = [], pts2 = []; for (let k = 0; k <= 120; k++) { const t = k / 120, a = t * Math.PI * 9, y = sb - (sb - st) * t; pts.push([sx + Math.cos(a) * 46, y + Math.sin(a) * 9]); pts2.push([sx + Math.cos(a) * 46, y + Math.sin(a) * 9 - 26]); }
+    sp += `<path d="${P(pts)}" class="gh-frame" stroke-width="3"/><path d="${P(pts2)}" class="gh-frame" stroke-width="1.6"/>`;
+    for (let k = 0; k <= 120; k += 4) sp += `<path d="M${f(pts[k][0])} ${f(pts[k][1])} V${f(pts2[k][1])}" class="gh-frame" stroke-width="1"/>`;
+    g(sp + `<path d="M${f(sx - 140)} ${f(st + 20)} H${f(sx + 140)}" class="gh-frame" stroke-width="6"/>`);
+  } else if (L.feature === 'pond' || T === 'carnivore') {
     g(`<ellipse cx="${f(fx)}" cy="${f(fy + 30)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" class="gh-water"/>`);
     let pads = ''; for (let k = 0; k < 9; k++) pads += lily(fx + R(-pw * .8, pw * .8), fy + 30 + R(-pw * .15, pw * .15), R(14, 26));
     g(pads);
@@ -279,7 +383,7 @@ export function makeScene(L) {
   let fg = '';
   for (const side of [-1, 1]) {
     const bx = side < 0 ? R(-40, 60) : W - R(-40, 60);
-    for (let k = 0; k < (T === 'jungle' ? 9 : 6); k++) {
+    for (let k = 0; k < Math.round((T === 'jungle' ? 9 : 6) * (L.front || 1)); k++) {
       const fn = pick(big), s = R(260, 440);
       const y = H - R(0, 380), x = bx + side * -R(0, 160);
       const a = side < 0 ? R(-80, -20) : R(-160, -100);
@@ -292,19 +396,38 @@ export function makeScene(L) {
   }
   g(`<g class="gh-front">${fg}</g>`);
 
+  // ---------- light and weather on top ----------
+  let fxs = '';
+  if (L.fx === 'beams' || L.fx === 'rays') {
+    const sx = L.fx === 'rays' ? vx + (L.vp < .5 ? 260 : -260) : R(W * .3, W * .7), sy = L.fx === 'rays' ? vy * .45 : -60;
+    for (let k = 0; k < 7; k++) { const a = (L.fx === 'rays' ? R(30, 150) : R(60, 120)) * Math.PI / 180, len = 1400, wdt = R(.03, .07); fxs += `<path d="M${f(sx)} ${f(sy)} L${f(sx + Math.cos(a - wdt) * len)} ${f(sy + Math.sin(a - wdt) * len)} L${f(sx + Math.cos(a + wdt) * len)} ${f(sy + Math.sin(a + wdt) * len)}Z" class="gh-beam"/>`; }
+  }
+  if (L.fx === 'rain') { for (let k = 0; k < 160; k++) { const x = R(-100, W), y = R(-50, H), l = R(30, 70); fxs += `<path d="M${f(x)} ${f(y)} l${f(l * .25)} ${f(l)}" class="gh-raindrop"/>`; } for (let k = 0; k < 10; k++) { const x = vx + R(-600, 600), y = vy + R(-120, -10); fxs += `<path d="M${f(x)} ${f(y)} q8 30 0 50" class="gh-drip"/>`; } }
+  if (L.fx === 'lanterns') {
+    for (let k = 0; k < 10; k++) { const x = k % 2 ? R(60, W * .27) : R(W * .73, W - 60), len = R(20, 120), s0 = R(14, 26); fxs += `<path d="M${f(x)} -10 V${f(len)}" class="gh-rope"/><circle cx="${f(x)}" cy="${f(len + s0)}" r="${f(s0 * 3)}" class="gh-glow"/><rect x="${f(x - s0 * .6)}" y="${f(len)}" width="${f(s0 * 1.2)}" height="${f(s0 * 1.7)}" rx="${f(s0 * .4)}" class="gh-lantern"/>`; }
+    for (let k = 0; k < 30; k++) fxs += `<circle cx="${f(R(0, W))}" cy="${f(R(vy, H))}" r="${f(R(2, 4))}" class="gh-firefly"/>`;
+  }
+  if (L.fx === 'petals') for (let k = 0; k < 46; k++) { const x = R(0, W), y = R(0, H); fxs += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(R(5, 9))}" ry="${f(R(2.5, 4))}" transform="rotate(${f(R(0, 180))} ${f(x)} ${f(y)})" class="gh-petal"/>`; }
+  if (fxs) g(`<g class="gh-fx">${fxs}</g>`);
+
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
-  return `<svg class="gh-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>`;
+  return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>`;
 }
 
 // Pick a layout that differs from the last one, draw it behind the page.
 export function mountGreenhouse(host, forced) {
   if (!host) return null;
-  let last = -1; try { last = +localStorage.getItem('rfl-scene-v1'); } catch (_) {}
-  let i = Number.isInteger(forced) ? forced : Math.floor(Math.random() * LAYOUTS.length);
-  if (!Number.isInteger(forced) && i === last) i = (i + 1 + Math.floor(Math.random() * (LAYOUTS.length - 1))) % LAYOUTS.length;
+  let last = -1; try { last = +(localStorage.getItem('rfl-scene-v1') ?? -1); } catch (_) {}
+  let i = Number.isInteger(forced) ? forced : -1;
+  if (i < 0 || i >= LAYOUTS.length) {
+    const prev = LAYOUTS[last];
+    const fresh = LAYOUTS.map((_, k) => k).filter((k) => k !== last && (!prev || (LAYOUTS[k].mood !== prev.mood && LAYOUTS[k].roof !== prev.roof && LAYOUTS[k].fx !== prev.fx)));
+    i = fresh[Math.floor(Math.random() * fresh.length)];
+  }
   try { localStorage.setItem('rfl-scene-v1', String(i)); } catch (_) {}
   const L = LAYOUTS[i];
   document.documentElement.dataset.scene = L.theme;
+  document.documentElement.dataset.mood = L.mood;
   host.innerHTML = makeScene(L);
   host.dataset.layout = String(i);
   host.title = '';
@@ -312,3 +435,4 @@ export function mountGreenhouse(host, forced) {
 }
 export const LAYOUT_COUNT = LAYOUTS.length;
 export const layoutName = (i) => LAYOUTS[i]?.name;
+export const LAYOUT_LIST = LAYOUTS;
