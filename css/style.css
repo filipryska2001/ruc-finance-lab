@@ -1029,3 +1029,13 @@ html.still .podsvg { animation: none !important; }
 .btn.mockbtn:hover { background: var(--sage2); color: var(--sage-ink); }
 .btn.mockbtn:active { box-shadow: none; transform: translateY(2px); }
 .herobtns .btn.mockbtn::after { background-image: url(../img/sprouts/cactus.svg); width: 24px; height: 30px; top: -24px; right: 14px; }
+
+/* pause button in the top bar: html.nomotion stops every animation and transition on the site */
+#motionBtn .playi { display: none; }
+html.nomotion #motionBtn .pausei { display: none; }
+html.nomotion #motionBtn .playi { display: block; }
+html.nomotion #motionBtn { background: var(--sage2); border-color: var(--sage); color: var(--sage-ink); }
+html.nomotion *, html.nomotion *::before, html.nomotion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
+@media (max-width: 520px) { .topright .iconbtn { width: 32px; height: 32px; } .searchbtn { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 400px) { .nav a { padding: 6px 7px; } }

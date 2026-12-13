@@ -122,7 +122,7 @@ const LEAF = '<svg class="leaf" viewBox="0 0 24 24" width="16" height="16" aria-
 
 // small celebration: leaves falling from the feedback bar
 function celebrate() {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (reduceMotion()) return;
   const box = document.createElement('div');
   box.className = 'confetti';
   const cols = ['#2f5d50', '#9db3a2', '#c47b5c', '#e2b866', '#6f9a80'];
@@ -1027,6 +1027,23 @@ function route() {
 document.getElementById('searchBtn')?.addEventListener('click', openSearch);
 document.getElementById('setBtn')?.addEventListener('click', openSettings);
 document.getElementById('topstats')?.addEventListener('click', (ev) => { if (ev.target.closest('.goalchip')) openSettings(); });
+// pause / play all movement (falling leaves, animals, page slides, scroll effects); the choice is remembered
+function syncMotionBtn() {
+  const b = document.getElementById('motionBtn'); if (!b) return;
+  const off = document.documentElement.classList.contains('nomotion');
+  b.setAttribute('aria-pressed', off ? 'true' : 'false');
+  b.title = off ? 'Animations are off. Click to turn them on' : 'Stop all animations';
+  b.setAttribute('aria-label', b.title);
+}
+document.getElementById('motionBtn')?.addEventListener('click', () => {
+  const off = !document.documentElement.classList.contains('nomotion');
+  document.documentElement.classList.toggle('nomotion', off);
+  try { localStorage.setItem('rfl-motion', off ? 'off' : 'on'); } catch (_) {}
+  syncMotionBtn();
+  toast(off ? 'Animations are off' : 'Animations are on');
+  route();
+});
+syncMotionBtn();
 document.getElementById('themeBtn')?.addEventListener('click', () => {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -1034,7 +1051,8 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
   try { localStorage.setItem('rfl-theme', root.dataset.theme); } catch (_) {}
 });
 // ---------- Apple-style motion: pages slide in the direction you move, a pill slides under the active tab ----------
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// motion is off when the system asks for it, or when the student pressed the pause button in the top bar
+const reduceMotion = () => document.documentElement.classList.contains('nomotion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TAB_ORDER = { learn: 0, exam: 1, leaderboard: 2, privacy: 3 };
 function place(hash) {
   const p = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
