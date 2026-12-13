@@ -1,4 +1,4 @@
-# RUC Finance Greenhouse
+# Study Greenhouse
 
 Practice site for the RUC Finance course (Subject module 4/5, Hillier et al. *Corporate Finance*).
 
