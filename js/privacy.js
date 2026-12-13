@@ -1,4 +1,5 @@
 // Short, plain-language privacy note (GDPR art. 13 information in simple words).
+import { SITE } from './site.js';
 import { lbEnabled } from './leaderboard.js';
 
 const REPO = 'https://github.com/filipryska2001/ruc-finance-lab';
@@ -13,7 +14,7 @@ export function renderPrivacy(app, { setTitle }) {
       <p><b>Short version:</b> no account, no cookies, no tracking, no ads. Your progress stays in your own browser. The leaderboard is optional, and if you join, only a nickname, your points and the date you last practised are saved.</p>
 
       <h2>Who runs this site</h2>
-      <p>RUC Finance Lab is a free, unofficial study tool made by a student. It is not run by Roskilde University. Questions or requests: open an issue on <a href="${REPO}/issues" rel="noopener">GitHub</a>.</p>
+      <p>${SITE.name} is a free, unofficial study tool made by a student. It is not run by Roskilde University. Questions or requests: open an issue on <a href="${REPO}/issues" rel="noopener">GitHub</a>.</p>
 
       <h2>What stays in your browser</h2>
       <p>Your progress, answers, tests, mock exams, streak, daily goal and theme are saved in your browser's local storage. They never leave your device unless you save a backup file yourself. This storage is needed for the site to work, so there is no cookie banner. To delete it, use <b>Settings → Reset everything</b> or clear your browser's site data.</p>
