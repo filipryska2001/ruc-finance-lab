@@ -999,6 +999,8 @@ function route() {
   document.getElementById('palette')?.remove();
   updateTopbar();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  // the greenhouse is bright while browsing and calms down while you work on an exercise, a test or the exam
+  document.documentElement.classList.toggle('gh-calm', (parts[0] === 'l' && !!parts[2]) || parts[0] === 'exam');
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ exam: 'exam', leaderboard: 'leaderboard' }[parts[0]] || 'learn')));
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);

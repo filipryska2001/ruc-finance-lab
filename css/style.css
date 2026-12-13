@@ -831,7 +831,7 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
   --gh-l1: #a8c69a; --gh-l2: #7faa73; --gh-l3: #5f8f5e; --gh-l4: #4c7a50; --gh-stem: #6f9465; --gh-vein: #d9e8cf;
   --gh-flower: #e98a57; --gh-beak: #d9653f; --gh-cactus: #8fb07f; --gh-agave: #9fb7a3; --gh-pot: #d9a58a; --gh-trunk: #8a7a62; --gh-olive: #9fb09a; --gh-lav: #a993c8;
   --gh-pitcher: #a96a6a; --gh-trap: #8fb06a; --gh-tooth: #c46a5a; --gh-dew: #e86f8a; --gh-orchid: #e7b8d0; --gh-lily: #f2c6d4;
-  --gh-op: .62; --gh-veil: color-mix(in srgb, var(--bg) 80%, transparent);
+  --gh-op: .95; --gh-veil: color-mix(in srgb, var(--bg) 58%, transparent); --gh-calm: color-mix(in srgb, var(--bg) 84%, transparent); --gh-sat: 1.35;
 }
 :root[data-scene="desert"] { --gh-sky1: #fdf0d6; --gh-sky2: #f6ead2; --gh-air: #f5ecda; --gh-floor: #ead9b8; --gh-l1: #b5c99a; --gh-l2: #9cb486; --gh-l3: #8aa478; }
 :root[data-scene="carnivore"] { --gh-floor: #cfd2bb; --gh-l1: #9fbf7f; --gh-l2: #77a060; --gh-sky2: #e7eddc; }
@@ -843,7 +843,7 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
   --gh-l1: #3e6a50; --gh-l2: #335c45; --gh-l3: #2a4f3b; --gh-l4: #224432; --gh-stem: #3f6a52; --gh-vein: #5f8a72;
   --gh-flower: #b8683f; --gh-beak: #a34f30; --gh-cactus: #47704f; --gh-agave: #4c6b5a; --gh-pot: #6e4a3a; --gh-trunk: #5a4c3c; --gh-olive: #4d6355; --gh-lav: #6b5a88;
   --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
-  --gh-op: .55; --gh-veil: color-mix(in srgb, var(--bg) 78%, transparent);
+  --gh-op: .9; --gh-veil: color-mix(in srgb, var(--bg) 55%, transparent); --gh-calm: color-mix(in srgb, var(--bg) 82%, transparent); --gh-sat: 1.25;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --gh-sky1: #1b2724; --gh-sky2: #16201e; --gh-air: #141c1a; --gh-frame: #5d7a6c; --gh-floor: #1a2421; --gh-path: #232d2a; --gh-stone: #2a3531; --gh-stoneb: #2f3a36;
@@ -851,13 +851,17 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
   --gh-l1: #3e6a50; --gh-l2: #335c45; --gh-l3: #2a4f3b; --gh-l4: #224432; --gh-stem: #3f6a52; --gh-vein: #5f8a72;
   --gh-flower: #b8683f; --gh-beak: #a34f30; --gh-cactus: #47704f; --gh-agave: #4c6b5a; --gh-pot: #6e4a3a; --gh-trunk: #5a4c3c; --gh-olive: #4d6355; --gh-lav: #6b5a88;
   --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
-  --gh-op: .55; --gh-veil: color-mix(in srgb, var(--bg) 78%, transparent);
+  --gh-op: .9; --gh-veil: color-mix(in srgb, var(--bg) 55%, transparent); --gh-calm: color-mix(in srgb, var(--bg) 82%, transparent); --gh-sat: 1.25;
 } }
-.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--gh-op); }
+.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--gh-op); filter: saturate(var(--gh-sat)); transition: opacity .6s ease, filter .6s ease; }
 .gh-scene { width: 100%; height: 100%; display: block; }
-/* a soft veil over the middle keeps all text easy to read; the plants stay clear at the sides */
+/* browsing (home, lecture pages, leaderboard): the greenhouse is bright and clear, with a light veil behind the text.
+   Working (an exercise, a test or the exam): html.gh-calm fades it back and a full veil keeps the work easy to read. */
 .gh-veil { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0, var(--gh-veil) min(22vw, 360px), var(--gh-veil) calc(100% - min(22vw, 360px)), transparent 100%); }
-@media (max-width: 900px) { .gh-veil { background: var(--gh-veil); } }
+.gh-veil::after { content: ""; position: absolute; inset: 0; background: var(--gh-calm); opacity: 0; transition: opacity .6s ease; }
+.gh-calm .greenhouse { opacity: calc(var(--gh-op) * .6); filter: saturate(.85); }
+.gh-calm .gh-veil::after { opacity: 1; }
+@media (max-width: 900px) { .gh-veil { background: color-mix(in srgb, var(--bg) 70%, transparent); } }
 .gh-air { fill: var(--gh-air); } .gh-floor { fill: var(--gh-floor); } .gh-sand { fill: var(--gh-sand); } .gh-gravel { fill: var(--gh-gravel); }
 .gh-path { fill: var(--gh-path); } .gh-sandpath { fill: var(--gh-sandpath); } .gh-stone { fill: var(--gh-stone); } .gh-stoneb { fill: var(--gh-stoneb); } .gh-rock { fill: var(--gh-rock); }
 .gh-water { fill: var(--gh-water); } .gh-spray { fill: none; stroke: var(--gh-water); stroke-width: 2.4; stroke-linecap: round; }
