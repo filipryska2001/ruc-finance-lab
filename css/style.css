@@ -631,7 +631,7 @@ dialog.smalldlg { max-width: 560px; }
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 
 /* frosted top bar that gains a hairline when content scrolls under it */
-.top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: saturate(1.8) blur(20px); -webkit-backdrop-filter: saturate(1.8) blur(20px); transition: border-color .3s, box-shadow .3s, background .3s; view-transition-name: topbar; }
+.top { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: saturate(1.8) blur(20px); -webkit-backdrop-filter: saturate(1.8) blur(20px); transition: border-color .3s, box-shadow .3s, background .3s; }
 .top.scrolled { border-bottom-color: color-mix(in srgb, var(--line) 80%, transparent); box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 8px 24px -12px rgba(31,42,42,.18); }
 
 /* sliding pill under the active tab */
@@ -641,24 +641,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .navpill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 99px; background: var(--sage); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px -4px color-mix(in srgb, var(--sage) 60%, transparent); transition: transform .5s var(--spring), width .5s var(--spring), opacity .2s; }
 
 /* pages slide in the direction you move (View Transitions where supported, a CSS fallback elsewhere) */
-main#app { view-transition-name: page; }
-.fbbar { view-transition-name: fbbar; }
-::view-transition-group(page) { animation: none; }
-::view-transition-old(page), ::view-transition-new(page) { animation-duration: .45s; animation-timing-function: var(--spring); mix-blend-mode: normal; }
-:root[data-dir="fwd"]::view-transition-old(page) { animation-name: pgOutL; }
-:root[data-dir="fwd"]::view-transition-new(page) { animation-name: pgInR; }
-:root[data-dir="back"]::view-transition-old(page) { animation-name: pgOutR; }
-:root[data-dir="back"]::view-transition-new(page) { animation-name: pgInL; }
-:root[data-dir="same"]::view-transition-old(page) { animation-name: pgFadeOut; animation-duration: .2s; }
-:root[data-dir="same"]::view-transition-new(page) { animation-name: pgFadeUp; }
-::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-old(fbbar), ::view-transition-new(fbbar) { animation: none; }
 @keyframes pgInR { from { transform: translateX(56px); opacity: 0; } }
 @keyframes pgInL { from { transform: translateX(-56px); opacity: 0; } }
 @keyframes pgOutL { to { transform: translateX(-40px); opacity: 0; } }
 @keyframes pgOutR { to { transform: translateX(40px); opacity: 0; } }
 @keyframes pgFadeOut { to { opacity: 0; } }
 @keyframes pgFadeUp { from { transform: translateY(10px); opacity: 0; } }
-main.enter-fwd { animation: pgInR .45s var(--spring); } main.enter-back { animation: pgInL .45s var(--spring); } main.enter-same { animation: pgFadeUp .4s var(--spring); }
+main.enter-fwd > :not(.fbbar) { animation: pgInR .4s var(--spring); } main.enter-back > :not(.fbbar) { animation: pgInL .4s var(--spring); } main.enter-same > :not(.fbbar) { animation: pgFadeUp .3s var(--spring); }
+@media (prefers-reduced-motion: reduce) { main[class*="enter-"] > * { animation: none !important; } }
 
 /* cards and rows: springy lift on hover, gentle press */
 .card, .exrow, .revitem, .examhero, .contcard, .how, .testbtn, .palitem, .seg button { transition: transform .45s var(--spring), box-shadow .45s var(--spring), border-color .3s, background .3s; }
