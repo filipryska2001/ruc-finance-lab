@@ -12,6 +12,7 @@ import L8 from './lectures/l8.js';
 import L9 from './lectures/l9.js';
 import { renderExam } from './exam.js';
 import { explain } from './explain.js';
+import { SITE } from './site.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 
@@ -154,7 +155,7 @@ function setFeedback(kind, title, text) {
 
 const app = document.getElementById('app');
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
-const setTitle = (t) => { document.title = t ? `${t} · RUC Finance Lab` : 'RUC Finance Lab'; };
+const setTitle = (t) => { document.title = t ? `${t} · ${SITE.name}` : SITE.name; };
 const pad = (n) => String(n).padStart(2, '0');
 
 // ---------- grading ----------
@@ -487,7 +488,7 @@ function renderHome() {
       ${[[LECTURES.length, 'lectures', 'Everything in the course except the review week'], [LECTURES.reduce((a, l) => a + l.exercises.length, 0), 'exercise types', 'Each one with new numbers every time'], [3, 'hints each', 'Opened one at a time, only if you need them'], [100, 'points', 'In a full mock exam, built like the real one']].map(([n, u, d]) => `<div class="bignum reveal"><b data-to="${n}">${n}</b><span>${u}</span><p>${d}</p></div>`).join('')}
     </section>
 
-    <section class="howto reveal"><i class="deco deco-hang" aria-hidden="true"></i><i class="deco deco-sprig4" aria-hidden="true"></i>
+    <section class="howto reveal"><i class="deco deco-sprig4" aria-hidden="true"></i>
       <h2>How it works</h2>
       <div class="howgrid">
         <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
@@ -974,7 +975,7 @@ function openSettings() {
       if (!window.confirm(`Load the backup from ${new Date(j.saved).toLocaleString('en-GB')}? It replaces the progress in this browser.`)) return;
       Object.entries(j.data).forEach(([k, v]) => { if (STORE_KEYS.includes(k)) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } });
       location.reload();
-    } catch (_) { window.alert('That file is not a Finance Lab backup.'); }
+    } catch (_) { window.alert('That file is not a backup from this site.'); }
   };
   wireLbSettings(d, { rerender: openSettings, toast, after: () => { if (/^#\/leaderboard/.test(location.hash)) route(); } });
   if (!d.open) d.showModal();

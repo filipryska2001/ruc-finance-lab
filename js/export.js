@@ -1,6 +1,7 @@
 // "Download my work": builds a real .xlsx file in the browser (no libraries).
 // One Summary sheet, one Formulas sheet, and one sheet per exercise the student worked on,
 // with their own spreadsheet cells (formulas kept live), their answers, the correct answers and the solution.
+import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
 import { SheetModel, parseLiteral } from './sheet.js';
 
@@ -193,7 +194,7 @@ export function downloadLectureWorkbook(l, { progress, state, tests }) {
   sheets.push(summary);
   const today = new Date();
   let r = 0;
-  summary.set(0, r++, `RUC Finance Lab · Lecture ${l.n}`, S.title);
+  summary.set(0, r++, `${SITE.name} · Lecture ${l.n}`, S.title);
   summary.set(0, r++, l.title, S.bold);
   summary.set(0, r++, `${l.chapters} · downloaded ${today.toISOString().slice(0, 10)}`, S.muted);
   r++;

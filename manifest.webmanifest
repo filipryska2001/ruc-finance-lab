@@ -1,6 +1,6 @@
 {
-  "name": "RUC Finance Lab",
-  "short_name": "Finance Lab",
+  "name": "RUC Finance Greenhouse",
+  "short_name": "Finance Greenhouse",
   "description": "Practise the calculations from the RUC Finance course with randomised exercises, a built-in spreadsheet and step-by-step solutions.",
   "start_url": "./",
   "scope": "./",
