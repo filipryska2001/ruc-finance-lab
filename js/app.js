@@ -1,7 +1,6 @@
 import { openReport, reportButton } from './report.js';
 import { rng, newSeed, parseAnswer, close as closeTo, candidates, fmtAnswer, esc } from './core.js';
 import { SheetModel, SheetView } from './sheet.js';
-import { downloadLectureWorkbook } from './export.js';
 import L1 from './lectures/l1.js';
 import L2 from './lectures/l2.js';
 import L3 from './lectures/l3.js';
@@ -11,8 +10,11 @@ import L6 from './lectures/l6.js';
 import L7 from './lectures/l7.js';
 import L8 from './lectures/l8.js';
 import L9 from './lectures/l9.js';
-import { renderExam } from './exam.js';
-import { explain } from './explain.js';
+// Big parts that most visits never need (mock exam, "Explain my mistake", Excel download) load only when used,
+// so the first page has less to download. lazy() keeps one copy of each, and warmUp() fetches them in the background later.
+const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain.js'), export: () => import('./export.js') };
+const lazyDone = {};
+const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
 import { mountGreenhouse } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
@@ -284,12 +286,12 @@ function wireQuestion(ex, st, persist) {
     if (!r.ok && !r.empty) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'btn small ghost xpbtn'; btn.textContent = 'Explain my mistake';
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const old = row.querySelector('.xpbox');
         if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
         const box = document.createElement('div');
         box.className = 'xpbox';
-        try { box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw()); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        try { const { explain } = await lazy('explain'); box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw()); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
         row.appendChild(box); btn.textContent = 'Hide explanation';
       };
       row.appendChild(btn);
@@ -572,8 +574,8 @@ function renderLecture(l) {
 
 // ---------- Excel download of the student's work ----------
 function wireDownload(l) {
-  app.querySelectorAll('.dlbtn').forEach((b) => b.onclick = () => {
-    try { downloadLectureWorkbook(l, { progress, state, tests }); }
+  app.querySelectorAll('.dlbtn').forEach((b) => b.onclick = async () => {
+    try { const { downloadLectureWorkbook } = await lazy('export'); downloadLectureWorkbook(l, { progress, state, tests }); }
     catch (err) { console.error(err); window.alert('Sorry, the Excel file could not be created.'); }
   });
 }
@@ -1011,7 +1013,12 @@ function route() {
       return renderLecture(l);
     }
   }
-  if (parts[0] === 'exam') return renderExam(app, { gradeOne, setTitle });
+  if (parts[0] === 'exam') {
+    const want = location.hash;
+    if (!lazyDone.exam) app.innerHTML = '<p>Loading the mock exam…</p>';
+    return lazy('exam').then(({ renderExam }) => { if (location.hash === want) renderExam(app, { gradeOne, setTitle }); })
+      .catch(() => { app.innerHTML = '<p>Sorry, the mock exam could not load. Check your internet and reload the page.</p>'; });
+  }
   if (parts[0] === 'leaderboard') return renderLeaderboard(app, { setTitle, toast, openSettings });
   if (parts[0] === 'privacy') return renderPrivacy(app, { setTitle });
   renderHome();
@@ -1087,7 +1094,11 @@ window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // a different greenhouse behind the page on every load (?scene=N shows layout N)
 const sceneQ = new URLSearchParams(location.search).get('scene');
-try { mountGreenhouse(document.getElementById('greenhouse'), sceneQ === null ? undefined : +sceneQ); } catch (e) { console.warn(e); }
+// The page itself is drawn first; the greenhouse follows one frame later, so the text shows a bit sooner.
 route();
 moveNavPill(false);
+requestAnimationFrame(() => { try { mountGreenhouse(document.getElementById('greenhouse'), sceneQ === null ? undefined : +sceneQ); } catch (e) { console.warn(e); } });
+// When the browser is idle, fetch the parts that load on demand, so they open at once later and also work offline.
+const warmUp = () => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {}));
+if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 6000 }); else setTimeout(warmUp, 3000);
 lbFlush(); // send points that were saved while offline
