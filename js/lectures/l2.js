@@ -1,6 +1,7 @@
 // Lecture 2: discounted cash flow valuation (Ch 5).
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
+import { firm, person, withHints } from './h.js';
 
 const recap = `
 <h3>Annuities and perpetuities</h3>
@@ -39,10 +40,12 @@ const loanPmt = {
     const nm = yrs * 12, rm = q / 12;
     const c = -F.pmt(rm, nm, L);
     const total = c * nm - L;
-    const what = L > 60000 ? 'mortgage' : 'car loan';
+    const what = L > 60000 ? 'a flat' : 'a used car', who = person(r);
     return {
-      text: `<p>You take a ${what} of ${n(L, 0)} at ${ps(q)} per year, compounded monthly, repaid with equal monthly payments over ${yrs} years (first payment one month from now). What is the monthly payment, and how much interest do you pay in total?</p>`,
-      data: [['Loan', L], ['Annual rate (APR)', ps(q)], ['Years', yrs], ['Payments per year', 12]],
+      text: `<p>${who} borrows ${n(L, 0)} from the bank to buy ${what}. The bank quotes ${ps(q)} per year, compounded monthly, and the loan is repaid in equal monthly instalments over ${yrs} years, starting one month from now.</p><p>How much is each instalment, and how much interest does ${who} pay in total over the life of the loan?</p>`,
+      how: `Equal payments at regular intervals are an <b>annuity</b>. The money is received <b>today</b>, so the loan amount is the present value, and the unknown is the payment (PMT). Payments are monthly, so both the rate and the number of periods must be monthly.`,
+      vars: `PV = ${n(L, 0)} (borrowed today) · r per period = ${ps(q)} / 12 ("compounded monthly" = quoted rate ÷ 12) · number of periods = ${yrs} × 12 = ${nm} · payments at the end of each month · unknown: the payment C`,
+      data: [['Amount borrowed', L], ['Quoted yearly rate', ps(q)], ['Years', yrs], ['Instalments per year', 12]],
       answers: [
         { label: 'Monthly payment', value: c, kind: 'money', mistakes: [
           { value: -F.pmt(q, yrs, L) / 12, msg: 'You computed an annual payment and divided by 12. Use the monthly rate (APR/12) and the number of months.' },
@@ -65,12 +68,14 @@ const savings = {
   id: 'savings', title: 'Saving with an annuity (ordinary or due)', ch: 'Ch 5',
   gen(r) {
     const C = r.step(500, 10000, 100), rr = r.step(0.02, 0.10, 0.0025), t = r.int(5, 40);
-    const due = r.chance(0.5);
+    const due = r.chance(0.5), who = person(r);
     const fo = -F.fv(rr, t, C), fd = fo * (1 + rr);
     const ans = due ? fd : fo;
     return {
-      text: `<p>You deposit ${n(C, 0)} ${due ? 'at the <b>beginning</b>' : 'at the <b>end</b>'} of each year for ${t} years into an account paying ${ps(rr)} per year. How much is in the account right after ${due ? 'the end of year ' + t : 'the last deposit'}? What is the present value today of the same deposits?</p>`,
-      data: [['Deposit C', C], ['Rate r', ps(rr)], ['Years t', t]],
+      text: `<p>${who} decides to put ${n(C, 0)} into an investment account every year for ${t} years. Each amount goes in ${due ? 'at the <b>start</b> of the year, the first one today' : 'at the <b>end</b> of the year, the first one a year from now'}. The account earns ${ps(rr)} per year.</p><p>How much is in the account ${due ? 'at the end of year ' + t : 'right after the last deposit'}? And what are all the deposits together worth in today's money?</p>`,
+      how: `The same amount every year is an <b>annuity</b>. "How much is in the account at the end" asks for its future value; "worth in today's money" asks for its present value. Then check the timing: deposits at the ${due ? 'start of each year make it an <b>annuity due</b>, which is the ordinary annuity × (1 + r)' : 'end of each year make it an <b>ordinary</b> annuity (the standard formulas)'}.`,
+      vars: `C (payment) = ${n(C, 0)} · r = ${ps(rr)} per year · t = ${t} payments · timing: ${due ? 'start of year (type 1 in Excel)' : 'end of year (type 0)'} · unknowns: FV and PV`,
+      data: [['Yearly deposit', C], ['Return on the account', ps(rr)], ['Number of years', t]],
       answers: [
         { label: 'Future value', value: ans, kind: 'money', mistakes: [
           due ? { value: fo, msg: 'Deposits come at the beginning of each year, so this is an annuity due: multiply the ordinary annuity by (1 + r), or use type = 1 in Excel.' }
@@ -98,12 +103,14 @@ const missingCF = {
     cfs[k - 1] = miss;
     const pv0 = Math.round(cfs.reduce((a, c, i) => a + c / Math.pow(1 + rr, i + 1), 0) / 100) * 100;
     const known = cfs.reduce((a, c, i) => (i === k - 1 ? a : a + c / Math.pow(1 + rr, i + 1)), 0);
-    const ans = (pv0 - known) * Math.pow(1 + rr, k);
+    const ans = (pv0 - known) * Math.pow(1 + rr, k), f = firm(r);
     return {
-      text: `<p>An investment has a present value of ${n(pv0, 0)} at a discount rate of ${ps(rr)}. It pays these cash flows at the end of each year:</p>
+      text: `<p>${f} is offered a four-year licence deal. The seller says the payments are worth ${n(pv0, 0)} today when discounted at ${ps(rr)}, but one amount is missing from the contract draft:</p>
 <table class="data"><tr><th>Year</th>${cfs.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr><tr><td>Cash flow</td>${cfs.map((c, i) => `<td>${i === k - 1 ? '?' : n(c, 0)}</td>`).join('')}</tr></table>
-<p>What is the missing cash flow in year ${k}?</p>`,
-      data: [['PV', pv0], ['Rate', ps(rr)], ...cfs.map((c, i) => [`CF year ${i + 1}`, i === k - 1 ? '' : c])],
+<p>How large must the payment in year ${k} be for the seller's claim to be true?</p>`,
+      how: `Different amounts each year are <b>not</b> an annuity: each one is a separate lump sum, PV = CF / (1 + r)<sup>t</sup>, and the total PV is their sum. The total is known here, so the PV of the missing payment is what is left over. That leftover is in today's money and must be moved forward to its own year.`,
+      vars: `Total PV = ${n(pv0, 0)} · r = ${ps(rr)} · known cash flows in years ${[1, 2, 3, 4].filter((y) => y !== k).join(', ')} · unknown: the cash flow in year ${k}, so its exponent is ${k}`,
+      data: [['Value today', pv0], ['Discount rate', ps(rr)], ...cfs.map((c, i) => [`Payment year ${i + 1}`, i === k - 1 ? '' : c])],
       answers: [{ label: `Cash flow in year ${k}`, value: ans, kind: 'money', mistakes: [
         { value: pv0 - known, msg: `That is the missing amount in today's money. Move it forward to year ${k}: × (1 + r)^${k}.` }] }],
       steps: [
@@ -123,18 +130,20 @@ const ear = {
     const qa = r.step(0.03, 0.15, 0.001), qb = +(qa + r.step(-0.004, 0.004, 0.0005)).toFixed(4);
     const e = (q, m) => (m === Infinity ? Math.exp(q) - 1 : Math.pow(1 + q / m, m) - 1);
     const ea = e(qa, a[1]), eb = e(qb, b[1]);
-    const how = (q, m) => (m === Infinity ? `e^${q} − 1` : `(1 + ${q}/${m})^${m} − 1`);
+    const howF = (q, m) => (m === Infinity ? `e^${q} − 1` : `(1 + ${q}/${m})^${m} − 1`);
     const xl = (q, m) => (m === Infinity ? `=EXP(${q})-1` : `=EFFECT(${q}, ${m})`);
     return {
-      text: `<p>Bank A offers ${ps(qa)} compounded ${a[0]}. Bank B offers ${ps(qb)} compounded ${b[0]}. Compute the effective annual rate of each. Which is better for a saver?</p>`,
-      data: [['Bank A rate', ps(qa)], ['Bank A periods/year', a[1] === Infinity ? 'continuous' : a[1]], ['Bank B rate', ps(qb)], ['Bank B periods/year', b[1] === Infinity ? 'continuous' : b[1]]],
+      text: `<p>${person(r)} has savings to place and compares two accounts. Bank A advertises ${ps(qa)} per year, compounded ${a[0]}. Bank B advertises ${ps(qb)} per year, compounded ${b[0]}.</p><p>What does each account really pay over a full year (the effective annual rate)? Which one is the better place for the savings?</p>`,
+      how: `Two quoted rates with different compounding cannot be compared directly. Convert each to an <b>effective annual rate</b>: EAR = (1 + q/m)<sup>m</sup> − 1, where m is how many times a year interest is added. "Continuously" is the limit case: EAR = e<sup>q</sup> − 1.`,
+      vars: `Bank A: q = ${ps(qa)}, m = ${a[1] === Infinity ? 'continuous (use e^q)' : a[1] + ' (' + a[0] + ')'} · Bank B: q = ${ps(qb)}, m = ${b[1] === Infinity ? 'continuous (use e^q)' : b[1] + ' (' + b[0] + ')'}`,
+      data: [['Bank A quoted rate', ps(qa)], ['Bank A compounding per year', a[1] === Infinity ? 'continuous' : a[1]], ['Bank B quoted rate', ps(qb)], ['Bank B compounding per year', b[1] === Infinity ? 'continuous' : b[1]]],
       answers: [
         { label: 'EAR Bank A (%)', value: ea, kind: 'pct', mistakes: [{ value: qa, msg: 'That is the quoted rate (APR). The EAR includes the effect of compounding within the year.' }] },
         { label: 'EAR Bank B (%)', value: eb, kind: 'pct', mistakes: [{ value: qb, msg: 'That is the quoted rate (APR). The EAR includes the effect of compounding within the year.' }] },
       ],
       steps: [
-        { t: `EAR A = ${how(qa, a[1])}`, x: xl(qa, a[1]), v: p(ea, 4) },
-        { t: `EAR B = ${how(qb, b[1])}`, x: xl(qb, b[1]), v: p(eb, 4) },
+        { t: `EAR A = ${howF(qa, a[1])}`, x: xl(qa, a[1]), v: p(ea, 4) },
+        { t: `EAR B = ${howF(qb, b[1])}`, x: xl(qb, b[1]), v: p(eb, 4) },
         { t: `A saver prefers the higher EAR: Bank ${ea > eb ? 'A' : 'B'}. (A borrower would prefer the lower one.)` },
       ],
     };
@@ -150,8 +159,10 @@ const growing = {
       const v = C / (rr - g) * (1 - Math.pow((1 + g) / (1 + rr), t));
       const plain = -F.pv(rr, t, C);
       return {
-        text: `<p>A job pays ${n(C, 0)} at the end of the first year. The payment grows by ${ps(g)} a year for a total of ${t} payments. With a discount rate of ${ps(rr)}, what is the present value?</p>`,
-        data: [['First payment C1', C], ['Growth g', ps(g)], ['Discount rate r', ps(rr)], ['Payments t', t]],
+        text: `<p>${firm(r)} signs a ${t}-year service contract with a customer. The customer pays ${n(C, 0)} at the end of the first year, and the contract says the yearly amount rises by ${ps(g)} each year after that. The firm discounts such contracts at ${ps(rr)}.</p><p>What is the contract worth today?</p>`,
+        how: `Yearly payments that grow at a constant rate and then <b>stop</b> are a <b>growing annuity</b>: PV = C<sub>1</sub>/(r − g) × [1 − ((1 + g)/(1 + r))<sup>t</sup>]. Excel has no function for it, so type the formula (or list the payments and use NPV).`,
+        vars: `C<sub>1</sub> = ${n(C, 0)} (the <b>first</b> payment, one year from now, so it is not grown again) · g = ${ps(g)} · r = ${ps(rr)} · t = ${t} payments`,
+        data: [['First-year payment', C], ['Yearly increase', ps(g)], ['Discount rate', ps(rr)], ['Contract years', t]],
         answers: [{ label: 'PV of the growing annuity', value: v, kind: 'money', mistakes: [
           { value: plain, msg: 'You ignored the growth. Use the growing annuity formula: C₁/(r − g) × [1 − ((1+g)/(1+r))^t].' },
           { value: C / (rr - g), msg: 'That is a growing perpetuity. The payments stop after ' + t + ' years, so multiply by [1 − ((1+g)/(1+r))^t].' },
@@ -165,8 +176,10 @@ const growing = {
     const D0 = C;
     const v = D0 * (1 + g) / (rr - g);
     return {
-      text: `<p>A cash flow of ${n(D0, 0)} was <b>just paid</b>. It will grow by ${ps(g)} a year forever. With a discount rate of ${ps(rr)}, what is the present value of all future cash flows?</p>`,
-      data: [['Cash flow just paid C0', D0], ['Growth g', ps(g)], ['Discount rate r', ps(rr)]],
+      text: `<p>A foundation owns a piece of land that is rented out. The tenant has <b>just paid</b> this year's rent of ${n(D0, 0)}. The rent is adjusted upwards by ${ps(g)} every year, and the lease is expected to run for ever. The foundation discounts at ${ps(rr)}.</p><p>What are all the future rent payments worth today?</p>`,
+      how: `Payments that grow at a constant rate and <b>never stop</b> are a <b>growing perpetuity</b>: PV = C<sub>1</sub>/(r − g). The formula wants the <b>next</b> payment on top. A payment that was "just paid" is already gone, so grow it one year first.`,
+      vars: `C<sub>0</sub> = ${n(D0, 0)} (just paid, not part of the value) · C<sub>1</sub> = C<sub>0</sub> × (1 + g) · g = ${ps(g)} · r = ${ps(rr)}`,
+      data: [['Rent just paid', D0], ['Yearly rent increase', ps(g)], ['Discount rate', ps(rr)]],
       answers: [{ label: 'PV of the growing perpetuity', value: v, kind: 'money', mistakes: [
         { value: D0 / (rr - g), msg: 'The formula needs next year\'s cash flow: C₁ = C₀ × (1 + g). The one just paid is not part of the value.' },
         { value: D0 / rr, msg: 'That ignores growth. Growing perpetuity: C₁ / (r − g).' }] }],
@@ -184,8 +197,10 @@ const perpetuity = {
     const C = r.step(500, 20000, 100), rr = r.step(0.03, 0.12, 0.0025), k = r.int(2, 12);
     const atKm1 = C / rr, v = atKm1 / Math.pow(1 + rr, k - 1);
     return {
-      text: `<p>A preference share pays ${n(C, 0)} a year forever. The first payment is in ${k} years. The required return is ${ps(rr)}. What is the value today?</p>`,
-      data: [['Payment C', C], ['Rate r', ps(rr)], ['First payment in year', k]],
+      text: `<p>${person(r)} wants to set up a scholarship that pays out ${n(C, 0)} every year, for ever. The first scholarship is to be paid ${k} years from now. The fund's money earns ${ps(rr)} per year.</p><p>How much must be put into the fund today?</p>`,
+      how: `The same payment for ever is a <b>perpetuity</b>: PV = C / r. But that formula gives the value <b>one period before the first payment</b>. Here the first payment is not next year, so the result sits in the future and must be discounted back to today as a lump sum.`,
+      vars: `C = ${n(C, 0)} · r = ${ps(rr)} · first payment at year ${k}, so C / r is a value at year ${k - 1} · discount that ${k - 1} years`,
+      data: [['Yearly payout', C], ['Return on the fund', ps(rr)], ['First payout in year', k]],
       answers: [{ label: 'Value today', value: v, kind: 'money', mistakes: [
         { value: atKm1 / Math.pow(1 + rr, k), msg: `You discounted ${k} years. C/r gives the value one year <i>before</i> the first payment (at year ${k - 1}), so discount ${k - 1} years.` },
         { value: atKm1, msg: `C/r is the value at year ${k - 1}. Discount it back to today.` }] }],
@@ -204,10 +219,12 @@ const retirement = {
     const age = r.int(25, 40), ret = r.pick([65, 66, 67]);
     const D = ret - age;
     const pvRet = -F.pv(rr, N, W);
-    const dep = -F.pmt(rr, D, 0, pvRet);
+    const dep = -F.pmt(rr, D, 0, pvRet), who = person(r);
     return {
-      text: `<p>You are ${age} today and retire at ${ret}. You want to withdraw ${n(W, 0)} a year for ${N} years, the first withdrawal one year after retiring (at ${ret + 1}). You save with equal deposits at the end of each year, the first at age ${age + 1} and the last at ${ret}. The account earns ${ps(rr)} per year.</p><p>How much do you need at ${ret}, and how much must you deposit each year?</p>`,
-      data: [['Withdrawal per year', W], ['Withdrawal years', N], ['Rate', ps(rr)], ['Age today', age], ['Retirement age', ret], ['Saving years', D]],
+      text: `<p>${who} is ${age} and plans to stop working at ${ret}. From then on ${who} wants ${n(W, 0)} a year to live on for ${N} years, taking out the first amount at age ${ret + 1}. To get there, ${who} will pay the same amount into a pension account at the end of every year, from age ${age + 1} up to and including age ${ret}. The account is expected to earn ${ps(rr)} per year the whole time.</p><p>How much must be in the account at age ${ret}, and how much must ${who} pay in each year?</p>`,
+      how: `Two annuities joined at the retirement date, solved <b>backwards</b>. First the withdrawals: their <b>present value</b> at retirement is the amount needed. That amount is then the <b>future value</b> target of the savings annuity, and the unknown is the payment.`,
+      vars: `Withdrawal annuity: C = ${n(W, 0)}, t = ${N}, r = ${ps(rr)} → PV at age ${ret} · Savings annuity: FV = that amount, t = ${ret} − ${age} = ${D} deposits, r = ${ps(rr)}, PV = 0 (nothing saved yet) → payment unknown`,
+      data: [['Yearly amount in retirement', W], ['Years in retirement', N], ['Return on the account', ps(rr)], ['Age today', age], ['Retirement age', ret]],
       answers: [
         { label: `Amount needed at ${ret}`, value: pvRet, kind: 'money', mistakes: [
           { value: W * N, msg: 'That is the sum of the withdrawals without discounting. Use the PV of an annuity.' },
@@ -217,8 +234,8 @@ const retirement = {
           { value: pvRet / D, msg: 'Dividing by the number of years ignores the interest the deposits earn.' }] },
       ],
       steps: [
-        { t: `PV at ${ret} of ${N} withdrawals = ${n(W, 0)} × [1 − 1/(1 + ${rr})^${N}] / ${rr}`, x: `=PV(${rr}, ${N}, -${W})`, v: n(pvRet) },
-        { t: `That is the savings target (an FV) after ${D} deposits: deposit = target × r / [(1 + r)^${D} − 1]`, x: `=PMT(${rr}, ${D}, 0, -${s(pvRet, 2)})`, v: n(dep) },
+        { t: `Value at age ${ret} of ${N} withdrawals = ${n(W, 0)} × [1 − 1/(1 + ${rr})^${N}] / ${rr}`, x: `=PV(${rr}, ${N}, -${W})`, v: n(pvRet) },
+        { t: `That is the savings target (an FV) after ${ret} − ${age} = ${D} deposits: deposit = target × r / [(1 + r)^${D} − 1]`, x: `=PMT(${rr}, ${D}, 0, -${s(pvRet, 2)})`, v: n(dep) },
       ],
     };
   },
@@ -232,10 +249,12 @@ const changingRate = {
     const pvA = -F.pv(m1, n1, C);
     const pvB_at = -F.pv(m2, n2, C);
     const pvB = pvB_at / Math.pow(1 + m1, n1);
-    const total = pvA + pvB;
+    const total = pvA + pvB, f = firm(r);
     return {
-      text: `<p>An annuity pays ${n(C, 0)} at the end of every month for ${y1 + y2} years. The discount rate is ${ps(r1)} compounded monthly for the first ${y1} years and ${ps(r2)} compounded monthly after that. What is the present value?</p>`,
-      data: [['Monthly payment', C], ['Rate first period', ps(r1)], ['Years first period', y1], ['Rate second period', ps(r2)], ['Years second period', y2]],
+      text: `<p>${f} rents out a workshop for ${y1 + y2} years. The tenant pays ${n(C, 0)} at the end of every month. Because the tenant is new and unproven, the firm discounts the first ${y1} years at ${ps(r1)} per year, compounded monthly; after that it uses ${ps(r2)} per year, compounded monthly.</p><p>What is the lease worth today?</p>`,
+      how: `Equal monthly payments are an annuity, but one annuity formula only works with <b>one</b> rate. Split it in two: the payments of the first period, and the payments of the second period. Value the second block at the moment it starts, then bring that single amount back to today through the first period at the <b>first</b> rate.`,
+      vars: `C = ${n(C, 0)} per month · block 1: ${n1} payments at ${ps(r1)}/12 · block 2: ${n2} payments at ${ps(r2)}/12, valued at month ${n1} · then discounted ${n1} months at ${ps(r1)}/12`,
+      data: [['Monthly rent', C], ['Yearly rate, first period', ps(r1)], ['Years, first period', y1], ['Yearly rate, second period', ps(r2)], ['Years, second period', y2]],
       answers: [{ label: 'Present value', value: total, kind: 'money', mistakes: [
         { value: pvA + pvB_at / Math.pow(1 + m2, n1), msg: `The later payments must be brought back through the first ${y1} years at the <i>first</i> rate (${ps(r1)}/12), not the second.` },
         { value: pvA + pvB_at, msg: `You forgot to discount the second part from year ${y1} back to today.` },
@@ -258,10 +277,12 @@ const feeLoan = {
     const c = -F.pmt(q / 12, nm, L + fee);
     const rm = F.rate(nm, -c, L);
     const eff = Math.pow(1 + rm, 12) - 1;
-    const plain = Math.pow(1 + q / 12, 12) - 1;
+    const plain = Math.pow(1 + q / 12, 12) - 1, who = person(r);
     return {
-      text: `<p>You borrow ${n(L, 0)} for ${yrs} years at ${ps(q)} compounded monthly. The bank charges a fee of ${n(fee, 0)}, which is added to the loan, so you owe ${n(L + fee, 0)} but only receive ${n(L, 0)}. Find the monthly payment and the effective annual rate you really pay.</p>`,
-      data: [['Amount received', L], ['Fee', fee], ['APR', ps(q)], ['Years', yrs]],
+      text: `<p>${who} needs ${n(L, 0)} for a house and gets a ${yrs}-year loan at ${ps(q)} per year, compounded monthly, repaid in equal monthly instalments. The bank also charges a set-up fee of ${n(fee, 0)}. The fee is not paid in cash but added to the debt, so ${who} owes ${n(L + fee, 0)} from day one while only ${n(L, 0)} arrives in the account.</p><p>What is the monthly instalment, and what effective annual interest rate does ${who} really pay?</p>`,
+      how: `Two separate annuity questions. (1) The instalment: an ordinary loan annuity on what is <b>owed</b>. (2) The true cost: the rate is now the unknown. Find the monthly rate that makes the present value of those instalments equal to what was actually <b>received</b> (RATE), then turn it into an effective annual rate with (1 + r)<sup>12</sup> − 1.`,
+      vars: `For the instalment: PV = ${n(L + fee, 0)} (debt incl. fee), r = ${ps(q)}/12, periods = ${nm} · For the true rate: PV = ${n(L, 0)} (cash received), payment = the instalment, periods = ${nm}, unknown r per month`,
+      data: [['Cash received', L], ['Set-up fee', fee], ['Quoted yearly rate', ps(q)], ['Years', yrs]],
       answers: [
         { label: 'Monthly payment', value: c, kind: 'money', mistakes: [{ value: -F.pmt(q / 12, nm, L), msg: 'The fee is added to the loan, so the payment is based on ' + n(L + fee, 0) + '.' }] },
         { label: 'Effective annual rate (%)', value: eff, kind: 'pct', mistakes: [
@@ -283,10 +304,12 @@ const balloon = {
     const L = r.step(50000, 500000, 5000), rm = r.step(0.003, 0.01, 0.0005), am = r.pick([180, 240, 300, 360]), by = r.pick([5, 7, 8, 10]);
     const bm = by * 12;
     const c = -F.pmt(rm, am, L);
-    const bal = -F.pv(rm, am - bm, c);
+    const bal = -F.pv(rm, am - bm, c), f = firm(r);
     return {
-      text: `<p>A ${n(L, 0)} loan carries ${ps(rm)} interest per month. Payments are calculated as if the loan were repaid over ${am} months, but the whole remaining balance (a balloon payment) is due after ${by} years. Find the monthly payment and the balloon payment.</p>`,
-      data: [['Loan', L], ['Monthly rate', ps(rm)], ['Amortisation months', am], ['Balloon after years', by]],
+      text: `<p>${f} finances a new storage hall with a ${n(L, 0)} bank loan at ${ps(rm)} interest <b>per month</b>. The monthly instalments are set as if the loan ran for ${am} months, but the agreement ends after ${by} years: at that point the firm must pay off everything it still owes in one go.</p><p>What is the monthly instalment, and how large is the final pay-off (the balloon payment)?</p>`,
+      how: `The instalment is an ordinary loan annuity over the <b>long</b> schedule. What is still owed at any time equals the <b>present value of the instalments not yet paid</b>, so the balloon is the PV of the remaining payments, valued at the date the agreement ends.`,
+      vars: `PV = ${n(L, 0)} · r = ${ps(rm)} per month (already monthly, do not divide by 12) · schedule = ${am} months · paid before the balloon = ${by} × 12 = ${bm} · payments remaining = ${am} − ${bm} = ${am - bm}`,
+      data: [['Loan', L], ['Interest per month', ps(rm)], ['Months in the payment schedule', am], ['Agreement ends after (years)', by]],
       answers: [
         { label: 'Monthly payment', value: c, kind: 'money' },
         { label: 'Balloon payment', value: bal, kind: 'money', mistakes: [
@@ -304,5 +327,5 @@ const balloon = {
 export default {
   id: 'l2', n: 2, title: 'Time value of money: DCF, annuities and perpetuities', chapters: 'Ch 5 · List 2',
   recap,
-  exercises: [loanPmt, savings, missingCF, ear, growing, perpetuity, retirement, changingRate, feeLoan, balloon],
+  exercises: [loanPmt, savings, missingCF, ear, growing, perpetuity, retirement, changingRate, feeLoan, balloon].map(withHints),
 };

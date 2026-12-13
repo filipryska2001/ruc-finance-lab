@@ -1,5 +1,6 @@
 // Lecture 1: financial statements (Ch 3) and the time value of a single sum (Ch 4).
 import { n, s, p, ps } from '../core.js';
+import { firm, person, withHints } from './h.js';
 
 const recap = `
 <h3>Chapter 3: Financial statements and cash flow</h3>
@@ -48,8 +49,11 @@ const income = {
     const ocf = ebit + dep - tax;
     const niWrongTax = ebt * (1 - t);
     return {
-      text: `<p>A firm reports the following for the year. Tax rate is ${ps(t)} and there is no tax refund when the firm makes a loss.</p>`,
-      data: [['Sales', S], ['COGS', cogs], ['SG&A expenses', sga], ['Depreciation', dep], ['Interest expense', int], ['Tax rate', ps(t)]],
+      text: `<p>${firm(r)} sold goods for ${n(S, 0)} last year. The goods cost ${n(cogs, 0)} to produce, and selling and administration cost another ${n(sga, 0)}. Depreciation on buildings and machines was ${n(dep, 0)}, and the firm paid ${n(int, 0)} in interest to its bank. The tax rate is ${ps(t)}, and there is no tax refund in a year with a loss.</p>
+<p>What is EBIT, net income and operating cash flow (OCF)?</p>`,
+      how: `Build the income statement from the top, one line at a time: sales minus operating costs and depreciation gives EBIT, minus interest gives the profit before tax, minus tax gives net income. Operating cash flow then starts from EBIT, adds back depreciation (no cash left the firm) and subtracts the tax actually paid.`,
+      vars: `Sales = ${n(S, 0)} · COGS (cost of the goods) = ${n(cogs, 0)} · SG&amp;A (selling and administration) = ${n(sga, 0)} · depreciation = ${n(dep, 0)} · interest = ${n(int, 0)} (comes <b>after</b> EBIT) · t = ${ps(t)}${ebt < 0 ? ' · check the sign of the profit before tax before you compute tax' : ''}`,
+      data: [['Sales', S], ['Cost of goods sold', cogs], ['Selling and administration', sga], ['Depreciation', dep], ['Interest paid', int], ['Tax rate', ps(t)]],
       answers: [
         { label: 'EBIT', value: ebit, kind: 'money', mistakes: [
           { value: ebit - int, msg: 'You subtracted interest. EBIT is earnings <i>before</i> interest and taxes, so interest comes after EBIT.' },
@@ -89,8 +93,11 @@ const cfIdentity = {
     // CFA = (int - B) + cfs  -> B = int + cfs - cfa
     const B = int + cfs - cfa;
     return {
-      text: `<p>A firm had operating cash flow of ${n(ocf, 0)}. Net capital spending was ${n(capex, 0)} and the change in net working capital was ${n(dnwc, 0)}. It paid interest of ${n(int, 0)} and dividends of ${n(div, 0)}${neq ? `, and raised ${n(neq, 0)} in new equity` : ' and issued no new shares'}.</p><p>Find the cash flow from assets and the net new long-term borrowing the firm must have done (negative means it repaid debt).</p>`,
-      data: [['OCF', ocf], ['Net capital spending', capex], ['Change in NWC', dnwc], ['Interest paid', int], ['Dividends paid', div], ['New equity raised', neq]],
+      text: `<p>Last year the operations of ${firm(r)} generated a cash flow of ${n(ocf, 0)}. The firm ${capex ? `spent ${n(capex, 0)} net on new fixed assets` : 'bought no new fixed assets'}, and its net working capital ${dnwc > 0 ? `rose by ${n(dnwc, 0)}` : dnwc < 0 ? `fell by ${n(-dnwc, 0)}` : 'did not change'}. It paid ${n(int, 0)} in interest to lenders and ${n(div, 0)} in dividends to shareholders${neq ? `, and it sold new shares for ${n(neq, 0)}` : ', and it issued no new shares'}.</p>
+<p>What was the cash flow from assets? How much net new long-term borrowing must the firm have done (negative means it repaid debt)?</p>`,
+      how: `Use the cash flow identity: the cash the assets produce must equal the cash that goes to the two groups of investors. Cash flow from assets = OCF − net capital spending − ΔNWC, and it equals cash flow to creditors + cash flow to shareholders. Everything is known except new borrowing, which sits inside the cash flow to creditors.`,
+      vars: `OCF = ${n(ocf, 0)} · net capital spending = ${n(capex, 0)} · ΔNWC = ${n(dnwc, 0)}${dnwc < 0 ? ' (a fall is negative)' : ''} · CF to shareholders = dividends ${n(div, 0)} − new equity ${n(neq, 0)} · CF to creditors = interest ${n(int, 0)} − net new borrowing (unknown)`,
+      data: [['Cash flow from operations', ocf], ['Net spending on fixed assets', capex], ['Change in net working capital', dnwc], ['Interest paid', int], ['Dividends paid', div], ['New shares sold', neq]],
       answers: [
         { label: 'Cash flow from assets', value: cfa, kind: 'money', mistakes: [
           { value: ocf - capex + dnwc, msg: 'An increase in NWC uses cash, so it is subtracted: CF from assets = OCF − net capital spending − ΔNWC.' },
@@ -126,14 +133,17 @@ const twoYear = {
     const retired = newDebt - nnb;
     const cfc = int - nnb;
     return {
-      text: `<p>Balance sheet items for two years, plus some income statement data for year 2:</p>
+      text: `<p>These are the year-end balance sheets of ${firm(r)} for the last two years (in thousands):</p>
 <table class="data"><tr><th></th><th>Year 1</th><th>Year 2</th></tr>
 <tr><td>Current assets</td><td>${n(ca1, 0)}</td><td>${n(ca2, 0)}</td></tr>
 <tr><td>Net fixed assets</td><td>${n(nfa1, 0)}</td><td>${n(nfa2, 0)}</td></tr>
 <tr><td>Current liabilities</td><td>${n(cl1, 0)}</td><td>${n(cl2, 0)}</td></tr>
 <tr><td>Long-term debt</td><td>${n(ltd1, 0)}</td><td>${n(ltd2, 0)}</td></tr></table>
-<p>Year 2: depreciation ${n(dep, 0)}, interest paid ${n(int, 0)}. The firm raised ${n(newDebt, 0)} in new long-term debt during year 2.</p>`,
-      data: [['CA year 1', ca1], ['CA year 2', ca2], ['NFA year 1', nfa1], ['NFA year 2', nfa2], ['CL year 1', cl1], ['CL year 2', cl2], ['LTD year 1', ltd1], ['LTD year 2', ltd2], ['Depreciation', dep], ['Interest', int], ['New debt raised', newDebt]],
+<p>During year 2 the firm recorded depreciation of ${n(dep, 0)}, paid ${n(int, 0)} in interest, and took out new long-term loans of ${n(newDebt, 0)}.</p>
+<p>Find the owners' equity at the end of year 2, the change in net working capital, net capital spending, how much long-term debt was repaid, and the cash flow to creditors.</p>`,
+      how: `Five small questions that each use one balance-sheet relationship. Equity is what is left after all liabilities. The other four compare the two years: a change is always year 2 minus year 1, and fixed assets need depreciation added back because depreciation lowered them without any sale.`,
+      vars: `NWC = current assets − current liabilities (per year) · net capital spending = change in net fixed assets + depreciation (${n(dep, 0)}) · net new borrowing = change in long-term debt · new loans taken = ${n(newDebt, 0)} (gross, before repayments) · interest = ${n(int, 0)}`,
+      data: [['Item', 'Year 1', 'Year 2'], ['Current assets', ca1, ca2], ['Net fixed assets', nfa1, nfa2], ['Current liabilities', cl1, cl2], ['Long-term debt', ltd1, ltd2], ['Depreciation, year 2', dep], ['Interest paid, year 2', int], ['New long-term loans, year 2', newDebt]],
       answers: [
         { label: "Owners' equity, year 2", value: e2, kind: 'money', mistakes: [{ value: ca2 + nfa2 - cl2, msg: 'Long-term debt is also a liability; subtract it too.' }] },
         { label: 'Change in NWC', value: dnwc, kind: 'money', mistakes: [{ value: -dnwc, msg: 'ΔNWC = NWC year 2 − NWC year 1 (you did it the other way round).' }] },
@@ -187,14 +197,17 @@ const ratios = {
     const d = { sales, cogs, ebit, int, ni, ta, ca, inv, rec, cash, cl, te };
     const chosen = r.shuffle(RATIOS).slice(0, 4);
     return {
-      text: `<p>Use the year-end figures below.</p>
+      text: `<p>A bank is looking at a loan application from ${firm(r)} and asks you for some key figures. The firm's year-end numbers (in thousands) are:</p>
 <table class="data"><tr><td>Sales</td><td>${n(sales, 0)}</td><td>Total assets</td><td>${n(ta, 0)}</td></tr>
 <tr><td>COGS</td><td>${n(cogs, 0)}</td><td>Current assets</td><td>${n(ca, 0)}</td></tr>
 <tr><td>EBIT (operating profit)</td><td>${n(ebit, 0)}</td><td>&nbsp;&nbsp;of which inventory</td><td>${n(inv, 0)}</td></tr>
 <tr><td>Interest</td><td>${n(int, 0)}</td><td>&nbsp;&nbsp;of which receivables</td><td>${n(rec, 0)}</td></tr>
 <tr><td>Net income</td><td>${n(ni, 0)}</td><td>&nbsp;&nbsp;of which cash</td><td>${n(cash, 0)}</td></tr>
 <tr><td></td><td></td><td>Current liabilities</td><td>${n(cl, 0)}</td></tr>
-<tr><td></td><td></td><td>Total equity</td><td>${n(te, 0)}</td></tr></table>`,
+<tr><td></td><td></td><td>Total equity</td><td>${n(te, 0)}</td></tr></table>
+<p>Calculate: ${chosen.map((x) => x.label.toLowerCase().replace('roa', 'ROA').replace('roe', 'ROE')).join(', ')}.</p>`,
+      how: `Each ratio answers one question about the firm, and the name tells you which two numbers to divide. Liquidity ratios compare current assets with current liabilities. Turnover ratios divide a flow (sales or COGS) by the asset it runs through. Leverage ratios compare debt, equity and total assets. Profitability ratios put net income on top. Total debt is not given directly: it is total assets − total equity.`,
+      vars: chosen.map((x) => `${x.label}: ${x.how(d).split(' = ')[0]}`).join(' · '),
       data: [['Sales', sales], ['COGS', cogs], ['EBIT', ebit], ['Interest', int], ['Net income', ni], ['Total assets', ta], ['Current assets', ca], ['Inventory', inv], ['Receivables', rec], ['Cash', cash], ['Current liabilities', cl], ['Total equity', te]],
       answers: chosen.map((x) => ({ label: x.label + (x.kind === 'pct' ? ' (%)' : ' (times)'), value: x.f(d), kind: x.kind || 'num', mistakes: x.wrong ? x.wrong(d) : [] })),
       steps: chosen.map((x) => ({ t: `${x.label} = ${x.how(d)}`, v: x.kind === 'pct' ? p(x.f(d)) : s(x.f(d), 4) })),
@@ -209,8 +222,10 @@ const dupont = {
       const sales = r.step(2000, 9000, 1), ta = Math.round(sales * r.step(0.5, 1.5, 0.01)), de = r.step(0.4, 2, 0.05), roe = r.step(0.08, 0.22, 0.005);
       const em = 1 + de, te = ta / em, ni = roe * te;
       return {
-        text: `<p>A firm has sales of ${n(sales, 0)}, total assets of ${n(ta, 0)}, a debt-equity ratio of ${s(de, 2)} and a return on equity of ${ps(roe)}. What is the equity multiplier, and what is net income?</p>`,
-        data: [['Sales', sales], ['Total assets', ta], ['D/E', de], ['ROE', ps(roe)]],
+        text: `<p>${firm(r)} has sales of ${n(sales, 0)} and total assets of ${n(ta, 0)}. For every krone of equity the firm has ${s(de, 2)} kroner of debt, and the owners earn a return of ${ps(roe)} on their equity.</p><p>What is the equity multiplier, and what was the net income?</p>`,
+        how: `The Du Pont identity used backwards. ROE = net income / equity, so net income = ROE × equity, but equity is not given. Get it from the leverage: equity multiplier = total assets / equity = 1 + D/E, so equity = total assets / multiplier.`,
+        vars: `D/E = ${s(de, 2)} ("${s(de, 2)} kroner of debt per krone of equity") · total assets = ${n(ta, 0)} · ROE = ${ps(roe)} · sales = ${n(sales, 0)} (only needed for the check) · unknown: net income`,
+        data: [['Sales', sales], ['Total assets', ta], ['Debt per krone of equity', de], ['Return on equity', ps(roe)]],
         answers: [
           { label: 'Equity multiplier', value: em, kind: 'num', mistakes: [{ value: de, msg: 'Equity multiplier = TA/TE = 1 + D/E. You forgot the 1.' }] },
           { label: 'Net income', value: ni, kind: 'money', mistakes: [{ value: roe * ta, msg: 'ROE is NI / total <i>equity</i>, not total assets. Find TE = TA / EM first.' }, { value: roe * ta / de, msg: 'Equity = TA / (1 + D/E), not TA / (D/E).' }] },
@@ -226,7 +241,9 @@ const dupont = {
     const sales = r.step(5000, 20000, 1), ni = Math.round(sales * r.step(0.04, 0.14, 0.005)), ta = Math.round(sales * r.step(1.2, 2.5, 0.05)), te = Math.round(ta * r.step(0.3, 0.6, 0.01));
     const pm = ni / sales, tat = sales / ta, em = ta / te, roe = pm * tat * em;
     return {
-      text: `<p>Net income ${n(ni, 0)}, sales ${n(sales, 0)}, total assets ${n(ta, 0)}, total equity ${n(te, 0)}. Break ROE into its three Du Pont parts.</p>`,
+      text: `<p>The owners of ${firm(r)} want to understand where their return comes from. Last year the firm earned a net income of ${n(ni, 0)} on sales of ${n(sales, 0)}. It has total assets of ${n(ta, 0)}, of which ${n(te, 0)} is financed with equity.</p><p>Split the return on equity into its three Du Pont parts, and give the ROE.</p>`,
+      how: `The Du Pont identity splits ROE into three drivers: how much profit each krone of sales leaves (profit margin), how many sales each krone of assets creates (asset turnover), and how many assets each krone of equity carries (equity multiplier). ROE is the product of the three.`,
+      vars: `Net income = ${n(ni, 0)} · sales = ${n(sales, 0)} · total assets = ${n(ta, 0)} · total equity = ${n(te, 0)}`,
       data: [['Net income', ni], ['Sales', sales], ['Total assets', ta], ['Total equity', te]],
       answers: [
         { label: 'Profit margin (%)', value: pm, kind: 'pct' },
@@ -251,8 +268,10 @@ const tobin = {
     const mve = shares * price, q = (mve + debt) / ta;
     const be = ta - debt;
     return {
-      text: `<p>A company has ${s(shares, 2)} million shares outstanding at a price of ${s(price, 2)} per share. The book value of its debt is ${n(debt, 0)} million and the book value of total assets is ${n(ta, 0)} million. Compute the market value of equity and Tobin's Q (use book value of assets as a proxy for replacement cost).</p>`,
-      data: [['Shares (m)', shares], ['Share price', price], ['Book debt (m)', debt], ['Total assets (m)', ta]],
+      text: `<p>${firm(r)} is listed on the stock exchange. There are ${s(shares, 2)} million shares, and each trades at ${s(price, 2)}. The balance sheet shows total assets of ${n(ta, 0)} million and debt of ${n(debt, 0)} million.</p><p>What is the market value of the equity (in millions), and what is Tobin's Q? Use the book value of the assets as an estimate of what it would cost to replace them, and the book value of debt as its market value.</p>`,
+      how: `Tobin's Q compares what the market pays for the whole firm with what its assets would cost to replace. The market value of the firm is the market value of the shares (number × price) plus the debt. The balance-sheet equity is <b>not</b> used.`,
+      vars: `Shares = ${s(shares, 2)} million · price = ${s(price, 2)} · debt (book) = ${n(debt, 0)} million · total assets (book, the replacement-cost estimate) = ${n(ta, 0)} million`,
+      data: [['Number of shares (m)', shares], ['Share price', price], ['Debt on the balance sheet (m)', debt], ['Total assets on the balance sheet (m)', ta]],
       answers: [
         { label: 'Market value of equity (m)', value: mve, kind: 'money' },
         { label: "Tobin's Q", value: q, kind: 'num', mistakes: [{ value: (be + debt) / ta, msg: "Tobin's Q uses the <i>market</i> value of equity (shares × price), not book equity." }, { value: mve / ta, msg: 'Add the book value of debt to the market value of equity in the numerator.' }] },
@@ -273,8 +292,10 @@ const lump = {
     if (r.chance(0.5)) {
       const pv0 = r.step(1000, 50000, 100), fv0 = pv0 * Math.pow(1 + rr, t);
       return {
-        text: `<p>You invest ${n(pv0, 0)} today at ${ps(rr)} per year, compounded annually. How much will you have after ${t} years?</p>`,
-        data: [['PV', pv0], ['Rate r', ps(rr)], ['Years t', t]],
+        text: `<p>${person(r)} receives ${n(pv0, 0)} as a gift and puts it in an index fund that is expected to return ${ps(rr)} per year. The money is left untouched for ${t} years. How much is the investment expected to be worth then?</p>`,
+        how: `One amount today, no further deposits, and the question is about its value <b>later</b>: the future value of a single sum. Interest is earned on interest, so FV = PV × (1 + r)<sup>t</sup>.`,
+        vars: `PV (amount today) = ${n(pv0, 0)} · r = ${ps(rr)} per year · t = ${t} years · unknown: FV`,
+        data: [['Amount today', pv0], ['Return per year', ps(rr)], ['Years', t]],
         answers: [{ label: 'Future value', value: fv0, kind: 'money', mistakes: [
           { value: pv0 * (1 + rr * t), msg: 'That is simple interest. With compounding: FV = PV × (1 + r)^t.' },
           { value: -fv0, msg: "Excel's FV returns a negative number when PV is positive. Use =FV(r, t, 0, -PV)." }] }],
@@ -283,8 +304,10 @@ const lump = {
     }
     const fv0 = r.step(5000, 500000, 500), pv0 = fv0 / Math.pow(1 + rr, t);
     return {
-      text: `<p>You need ${n(fv0, 0)} in ${t} years. If you can earn ${ps(rr)} per year, how much must you invest today?</p>`,
-      data: [['FV', fv0], ['Rate r', ps(rr)], ['Years t', t]],
+      text: `<p>${person(r)} wants to have ${n(fv0, 0)} in ${t} years for a down payment on a flat. A savings account pays ${ps(rr)} per year. How much must be put into the account today, as one deposit, to reach the goal?</p>`,
+      how: `The target amount lies in the <b>future</b> and the question is what it is worth <b>today</b>: the present value of a single sum. Discount the future amount: PV = FV / (1 + r)<sup>t</sup>.`,
+      vars: `FV (amount wanted later) = ${n(fv0, 0)} · r = ${ps(rr)} per year · t = ${t} years · unknown: PV`,
+      data: [['Amount needed later', fv0], ['Interest per year', ps(rr)], ['Years', t]],
       answers: [{ label: 'Present value', value: pv0, kind: 'money', mistakes: [
         { value: fv0 / (1 + rr * t), msg: 'You discounted with simple interest. PV = FV / (1 + r)^t.' },
         { value: fv0 * Math.pow(1 - rr, t), msg: 'Discounting is dividing by (1 + r)^t, not multiplying by (1 − r)^t.' },
@@ -302,8 +325,10 @@ const solveR = {
     const ans = Math.pow(fv0 / pv0, 1 / t) - 1;
     const item = r.pick(['a painting', 'a rare coin', 'a share of stock', 'a bottle of wine', 'a plot of land']);
     return {
-      text: `<p>You bought ${item} for ${n(pv0, 0)} and sold it ${t} years later for ${n(fv0, 0)}. What annual return (compounded annually) did you earn?</p>`,
-      data: [['Price paid (PV)', pv0], ['Price received (FV)', fv0], ['Years t', t]],
+      text: `<p>${person(r)} bought ${item} for ${n(pv0, 0)} and sold it ${t} years later for ${n(fv0, 0)}. Nothing was paid or received in between. What yearly return did the investment give?</p>`,
+      how: `A starting amount, an ending amount and the time between them are known; the growth rate is missing. It is the single-sum formula FV = PV × (1 + r)<sup>t</sup> solved for r: r = (FV/PV)<sup>1/t</sup> − 1.`,
+      vars: `PV = the price paid, ${n(pv0, 0)} · FV = the price received, ${n(fv0, 0)} · t = ${t} years · unknown: r`,
+      data: [['Price paid', pv0], ['Price received', fv0], ['Years held', t]],
       answers: [{ label: 'Annual return r (%)', value: ans, kind: 'pct', mistakes: [
         { value: (fv0 / pv0 - 1) / t, msg: 'You divided the total return by the number of years. That ignores compounding: r = (FV/PV)^(1/t) − 1.' },
         { value: fv0 / pv0 - 1, msg: 'That is the total return over all the years, not the annual rate.' }] }],
@@ -321,8 +346,10 @@ const solveT = {
     const fv0 = dbl ? pv0 * 2 : Math.round(pv0 * r.step(1.3, 6, 0.1) / 100) * 100;
     const t = Math.log(fv0 / pv0) / Math.log(1 + rr);
     return {
-      text: dbl ? `<p>How many years does it take for ${n(pv0, 0)} to double at ${ps(rr)} per year? Compare your answer with the Rule of 72.</p>` : `<p>You have ${n(pv0, 0)} today and want ${n(fv0, 0)}. If you earn ${ps(rr)} per year, how many years will it take?</p>`,
-      data: [['PV', pv0], ['FV', fv0], ['Rate r', ps(rr)]],
+      text: dbl ? `<p>${person(r)} has ${n(pv0, 0)} in a fund that grows by ${ps(rr)} per year. How many years does it take before the money has doubled? Compare your answer with the Rule of 72.</p>` : `<p>${person(r)} has saved ${n(pv0, 0)} and dreams of a sailing boat that costs ${n(fv0, 0)}. The savings earn ${ps(rr)} per year and nothing more is added. How many years will it take before the money is enough?</p>`,
+      how: `The amount today, the amount wanted and the rate are known; the <b>time</b> is missing. It is the single-sum formula FV = PV × (1 + r)<sup>t</sup> solved for t, which needs logarithms: t = ln(FV/PV) / ln(1 + r).`,
+      vars: `PV = ${n(pv0, 0)} (today) · FV = ${n(fv0, 0)}${dbl ? ' (double the start)' : ' (the target)'} · r = ${ps(rr)} per year · unknown: t`,
+      data: [['Amount today', pv0], ['Amount wanted', fv0], ['Return per year', ps(rr)]],
       answers: [{ label: 'Years t', value: t, kind: 'years', mistakes: [
         { value: (fv0 / pv0 - 1) / rr, msg: 'That assumes simple interest. With compounding: t = ln(FV/PV) / ln(1 + r).' },
         { value: Math.log(fv0 / pv0) / rr, msg: 'Divide by ln(1 + r), not by r.' }] }],
@@ -340,8 +367,10 @@ const simpleCompound = {
     const pv0 = r.step(1000, 20000, 500), rr = r.step(0.03, 0.12, 0.005), t = r.int(5, 40);
     const fc = pv0 * Math.pow(1 + rr, t), fs = pv0 * (1 + rr * t);
     return {
-      text: `<p>You deposit ${n(pv0, 0)} for ${t} years at ${ps(rr)} per year. Find the balance with compound interest and with simple interest, and how much of the compound balance is interest on interest.</p>`,
-      data: [['Deposit', pv0], ['Rate', ps(rr)], ['Years', t]],
+      text: `<p>${person(r)} lends ${n(pv0, 0)} for ${t} years at ${ps(rr)} per year and compares two contracts. In contract A the interest is added to the loan every year and earns interest itself. In contract B interest is only ever calculated on the original amount.</p><p>What is the final amount under contract A (compound interest) and under contract B (simple interest)? How much of the difference is interest on interest?</p>`,
+      how: `The same single sum grown in two ways. Compound interest multiplies by (1 + r) every year: PV × (1 + r)<sup>t</sup>. Simple interest adds the same amount r × PV every year: PV × (1 + r × t). The gap between them is the interest earned on earlier interest.`,
+      vars: `PV = ${n(pv0, 0)} · r = ${ps(rr)} per year · t = ${t} years · contract A = compound, contract B = simple`,
+      data: [['Amount lent', pv0], ['Interest per year', ps(rr)], ['Years', t]],
       answers: [
         { label: 'FV with compound interest', value: fc, kind: 'money' },
         { label: 'FV with simple interest', value: fs, kind: 'money', mistakes: [{ value: pv0 * rr * t, msg: 'That is only the interest. Add the original deposit.' }] },
@@ -359,5 +388,5 @@ const simpleCompound = {
 export default {
   id: 'l1', n: 1, title: 'Financial statements and present & future values', chapters: 'Ch 3–4 · List 1',
   recap,
-  exercises: [income, cfIdentity, twoYear, ratios, dupont, tobin, lump, solveR, solveT, simpleCompound],
+  exercises: [income, cfIdentity, twoYear, ratios, dupont, tobin, lump, solveR, solveT, simpleCompound].map(withHints),
 };
