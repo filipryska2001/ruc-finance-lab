@@ -3,17 +3,16 @@ import { SheetModel, SheetView } from './sheet.js';
 import { downloadLectureWorkbook } from './export.js';
 import L1 from './lectures/l1.js';
 import L2 from './lectures/l2.js';
+import L3 from './lectures/l3.js';
+import L4 from './lectures/l4.js';
+import L5 from './lectures/l5.js';
+import L6 from './lectures/l6.js';
+import L7 from './lectures/l7.js';
+import L8 from './lectures/l8.js';
+import L9 from './lectures/l9.js';
+import { renderExam } from './exam.js';
 
-const LECTURES = [
-  L1, L2,
-  { id: 'l3', n: 3, title: 'Bonds, interest rates and equity valuation', chapters: 'Ch 6–7 · Lists 3a, 3b' },
-  { id: 'l4', n: 4, title: 'Capital budgeting: NPV, IRR and other rules', chapters: 'Ch 8 · List 4' },
-  { id: 'l5', n: 5, title: 'Risk, return, diversification and the SML', chapters: 'Ch 11–12 · Lists 5a, 5b' },
-  { id: 'l6', n: 6, title: 'Cost of capital and WACC', chapters: 'Ch 13 · List 6' },
-  { id: 'l7', n: 7, title: 'Leverage and Modigliani–Miller', chapters: 'Ch 15 · List 7' },
-  { id: 'l8', n: 8, title: 'Hedging with derivatives', chapters: 'Ch 20 · List 9a' },
-  { id: 'l9', n: 9, title: 'Options: put–call parity, binomial, Black–Scholes', chapters: 'Ch 21 · List 9b' },
-];
+const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
 
 // ---------- storage ----------
@@ -217,6 +216,11 @@ function renderHome() {
           ${ready ? `<div class="bar"><span style="width:${(100 * st.done) / st.total}%"></span></div><div class="cardmeta">${st.done} / ${st.total} solved${bestTxt ? ' · ' + bestTxt : ''}</div>` : '<div class="badge">Coming soon</div>'}
         </a>`;
       }).join('')}
+      <a class="card examcard" href="#/exam">
+        <div class="cardnum">Mock exam</div>
+        <div class="cardtitle">A full random exam with a score</div>
+        <div class="cardmeta">4 problems · 100 points · built like the 2024 and 2025 papers</div>
+      </a>
     </section>
     <section class="panel howto">
       <h2>How it works</h2>
@@ -490,6 +494,7 @@ function route() {
       return renderLecture(l);
     }
   }
+  if (parts[0] === 'exam') return renderExam(app, { gradeOne, setTitle });
   renderHome();
 }
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
