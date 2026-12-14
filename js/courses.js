@@ -10,6 +10,9 @@ export const COURSES = [
     home: '#/finance',
     status: 'live',
     sprout: 'monstera',
+    // shown on the start page before the lectures have loaded; update when a lecture or exercise type is added
+    lectures: 9,
+    types: 84,
   },
   {
     id: 'ima',
