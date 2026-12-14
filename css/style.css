@@ -248,10 +248,10 @@ body.hasbar .foot { display: none; }
 .exhead .eyebrow .lvchip { vertical-align: 1px; margin-left: 2px; }
 .exbtns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .exbtns .btn { white-space: nowrap; }
-.lecpath { display: flex; gap: 4px; margin: 6px 0 4px; }
-.lecpath a { flex: 1; height: 8px; border-radius: 99px; background: var(--lv0); transition: transform .15s; }
+.lecpath { display: flex; gap: 6px; margin: 10px 0 6px; }
+.lecpath a { flex: 1; height: 14px; border-radius: 99px; background: var(--lv0); transition: transform .15s; }
 .lecpath a.lv1 { background: var(--lv1); } .lecpath a.lv2 { background: var(--lv2); } .lecpath a.lv3 { background: var(--lv3); }
-.lecpath a:hover { transform: scaleY(1.5); }
+.lecpath a:hover { transform: scaleY(1.25); }
 .lecpath a.cur { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 .exgrid > * { min-width: 0; }
 .exgrid { position: relative; display: grid; grid-template-columns: var(--exl, minmax(300px, 4fr)) minmax(0, 7fr); gap: 20px; margin-top: 18px; align-items: start; }
