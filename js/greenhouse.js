@@ -696,10 +696,25 @@ function sting(px, py, touch) {
   welt.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: .14 }, { opacity: .95, transform: 'scale(1.1)', offset: .45 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 5200, easing: 'ease-in-out', fill: 'forwards' });
   stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung'); stung = null; }, 5300);
 }
+// A bee only stings when you keep bothering it: the first two clicks (each after its loop has finished) make it
+// circle, the third click in a row makes it dive at the pointer. No new sting while the pointer is still swollen.
 function beeClick(el, px, py, touch) {
   if (el.dataset.busy) return true;
+  const now = performance.now();
+  el._n = now - (el._t || 0) < 3500 ? (el._n || 0) + 1 : 1; el._t = now;
+  if (el._n < 3 || stung) {
+    if (el._n >= 3) el._n = 2; // still swollen: circle again, sting on the next click once it is over
+    const p = REACT.bee(1);
+    el.dataset.busy = '1';
+    const wings = el.getAnimations({ subtree: true }).filter((x) => /ghBee/.test(x.animationName || ''));
+    wings.forEach((x) => { x.playbackRate = p.wings; });
+    const a = el.animate(p.k, { duration: p.dur, easing: 'ease-in-out' });
+    a.onfinish = a.oncancel = () => { delete el.dataset.busy; el._t = performance.now(); wings.forEach((x) => { if (x.playState !== 'paused') x.playbackRate = critRate; }); };
+    return true;
+  }
+  el._n = 0;
   const svg = el.ownerSVGElement, m = svg?.getScreenCTM?.();
-  if (!m || stung) return false;
+  if (!m) return false;
   const r = el.getBoundingClientRect();
   const k = 1 / m.a, dx = (px - (r.left + r.width / 2)) * k, dy = (py - (r.top + r.height / 2)) * k;
   el.dataset.busy = '1';
