@@ -426,7 +426,7 @@ export function makeScene(L) {
     const lo = (sx) => `<path d="M0 0 C${f(sx * w * .7)} ${f(h * .05)} ${f(sx * w * .95)} ${f(h * .55)} ${f(sx * w * .55)} ${f(h * .85)} C${f(sx * w * .3)} ${f(h * .95)} ${f(sx * w * .05)} ${f(h * .5)} 0 0Z"`;
     // each wing turns on its hinge at the body: a slow upstroke that closes the wings above the back,
     // a quick downstroke that opens them, then a short glide (seen in slow-motion photos of flying butterflies)
-    const d = R(.5, .75);
+    const d = R(.62, .85);
     let g = `<g class="gh-bfb gh-pivot" style="--wd:${f(d)}s">`;
     for (const sx of [-1, 1]) {
       let fore = `${up(sx)} fill="${C[1]}"/><g transform="scale(.8) translate(${f(sx * w * .05)} ${f(-h * .05)})">${up(sx)} fill="${C[0]}"/></g>`;
@@ -439,11 +439,18 @@ export function makeScene(L) {
     }
     return g;
   };
-  const mover = (x, y, inner, dur, dx, dy, cls = 'gh-drift') => `<g transform="translate(${f(x)} ${f(y)})"><g class="${cls}" style="--dx:${f(dx)}px;--dy:${f(dy)}px;animation-duration:${f(dur)}s;animation-delay:${f(-R(0, dur))}s">${inner}</g></g>`;
+  // drifting animals sway side to side and up and down on two different rhythms, so they never stop at a corner
+  const mover = (x, y, inner, dur, dx, dy, cls = 'gh-drift') => cls === 'gh-drift' || cls === 'gh-zip'
+    ? `<g transform="translate(${f(x)} ${f(y)})"><g class="gh-fx" style="--dx:${f(dx * 1.4)}px;animation-duration:${f(dur)}s;animation-delay:${f(-R(0, dur))}s"><g class="gh-fy" style="--dy:${f(dy * 1.4)}px;animation-duration:${f(dur * R(.33, .45))}s;animation-delay:${f(-R(0, dur))}s">${inner}</g></g></g>`
+    : `<g transform="translate(${f(x)} ${f(y)})"><g class="${cls}" style="--dx:${f(dx)}px;--dy:${f(dy)}px;animation-duration:${f(dur)}s;animation-delay:${f(-R(0, dur))}s">${inner}</g></g>`;
   if (an.includes('butterflies')) for (let k = 0; k < 4 + Math.floor(r() * 3); k++) {
     const side = k % 2 ? 1 : -1, x = W / 2 + side * R(520, 760), y = R(vy * .5, H * .85), c = pick(['morpho', 'morpho', 'monarch', 'lemon', 'pink']), s = R(12, 18);
     const body = `<path d="M0 ${f(-s * .7)} V${f(s * .7)}" stroke="#4a3b30" stroke-width="${f(s * .18)}" stroke-linecap="round"/><path d="M0 ${f(-s * .7)} l-4 -6 M0 ${f(-s * .7)} l4 -6" stroke="#4a3b30" stroke-width="1" fill="none"/>`;
-    cr.push(mover(x, y, `<g transform="rotate(${f(R(-25, 25))})">${wingPair(c, s, s)}${body}</g></g>`, R(14, 24), R(-160, 160), R(-90, 90)));
+    // smooth flight: a slow sway side to side, a faster rise and fall and a gentle lean, each on its own rhythm,
+    // so the path keeps flowing and never stops at a corner
+    const fd = R(16, 26), fd2 = fd * R(.33, .45);
+    const fly = `<g class="gh-fx" style="--dx:${f(R(140, 300) * (r() < .5 ? -1 : 1))}px;animation-duration:${f(fd)}s;animation-delay:${f(-R(0, fd))}s"><g class="gh-fy" style="--dy:${f(R(50, 110))}px;animation-duration:${f(fd2)}s;animation-delay:${f(-R(0, fd2))}s"><g class="gh-ft gh-pivot" style="animation-duration:${f(fd2 * 1.7)}s;animation-delay:${f(-R(0, fd2))}s"><g transform="rotate(${f(R(-20, 20))})">${wingPair(c, s, s)}${body}</g></g></g></g></g>`;
+    cr.push(`<g transform="translate(${f(x)} ${f(y)})">${fly}</g>`);
   }
   if (an.includes('hummingbird')) {
     const x = W / 2 + (r() < .5 ? -1 : 1) * R(560, 720), y = R(vy + 80, vy + 260);
@@ -491,6 +498,32 @@ export function makeScene(L) {
   return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>${critters}`;
 }
 
+// The animals slow down to a stop, and speed up again, instead of jumping, when the student
+// pauses the animations or opens an exercise (the page calms down there).
+const motionWanted = () => { const h = document.documentElement.classList; return !h.contains('nomotion') && !h.contains('gh-calm') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; };
+let critRate = 1, critGoal = 1, critRaf = 0;
+export function syncCritters(ms = 900) {
+  const host = document.querySelector('.gh-critters');
+  if (!host?.getAnimations) return;
+  const goal = motionWanted() ? 1 : 0;
+  if (goal === critGoal && !critRaf && ms) return;
+  critGoal = goal;
+  cancelAnimationFrame(critRaf); critRaf = 0;
+  const anims = host.getAnimations({ subtree: true });
+  if (goal) anims.forEach((a) => { if (a.playState === 'paused') a.play(); });
+  const from = critRate, t0 = performance.now();
+  const step = (t) => {
+    const k = ms ? Math.min(1, (t - t0) / ms) : 1, e = k * k * (3 - 2 * k);
+    critRate = from + (goal - from) * e;
+    // never exactly 0 while easing, so the position stays where it is; pause at the end instead
+    anims.forEach((a) => { a.playbackRate = Math.max(critRate, .001); });
+    if (k < 1) { critRaf = requestAnimationFrame(step); return; }
+    critRaf = 0;
+    if (!goal) anims.forEach((a) => a.pause());
+  };
+  step(ms ? t0 : t0 + 1);
+}
+
 // Pick a layout that differs from the last one, draw it behind the page.
 export function mountGreenhouse(host, forced) {
   if (!host) return null;
@@ -508,6 +541,8 @@ export function mountGreenhouse(host, forced) {
   host.innerHTML = makeScene(L);
   host.dataset.layout = String(i);
   host.title = '';
+  critRate = critGoal = 1; critRaf = 0;
+  syncCritters(0);
   return { index: i, ...L };
 }
 export const LAYOUT_COUNT = LAYOUTS.length;

@@ -16,7 +16,7 @@ const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain
 const lazyDone = {};
 const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
-import { mountGreenhouse } from './greenhouse.js';
+import { mountGreenhouse, syncCritters } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 
@@ -1005,6 +1005,7 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   // the greenhouse is bright while browsing and calms down while you work on an exercise, a test or the exam
   document.documentElement.classList.toggle('gh-calm', (parts[0] === 'l' && !!parts[2]) || parts[0] === 'exam');
+  syncCritters();
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ exam: 'exam', leaderboard: 'leaderboard' }[parts[0]] || 'learn')));
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);
@@ -1043,7 +1044,12 @@ document.getElementById('motionBtn')?.addEventListener('click', () => {
   try { localStorage.setItem('rfl-motion', off ? 'off' : 'on'); } catch (_) {}
   syncMotionBtn();
   toast(off ? 'Animations are off' : 'Animations are on');
-  route();
+  // no page reload: the animals glide to a stop or start again, and the home page effects follow the switch
+  syncCritters();
+  const still = reduceMotion() || !('IntersectionObserver' in window);
+  document.documentElement.classList.toggle('still', still);
+  homeFx.on = !still && !!homeFx.hero?.isConnected;
+  if (still) app.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); else if (homeFx.on) homeTick();
 });
 syncMotionBtn();
 document.getElementById('themeBtn')?.addEventListener('click', () => {

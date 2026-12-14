@@ -859,14 +859,16 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-scene, .gh-critters { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: var(--gh-op); filter: saturate(var(--gh-sat)) brightness(var(--gh-bri, 1)); transition: opacity .6s ease, filter .6s ease; }
 /* animals: slow drifting butterflies and dragonflies, a hovering hummingbird, buzzing bees, koi gliding in the pond */
 .gh-critters g { transform-box: fill-box; }
-.gh-drift { animation: ghDrift 18s ease-in-out infinite alternate; }
-.gh-zip { animation: ghDrift 8s ease-in-out infinite alternate; }
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
 .gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }
 /* butterflies: slow upstroke closing the wings over the back, fast downstroke, short glide; the body lifts on each downstroke */
 .gh-bfw { animation: ghBfly var(--wd, .6s) infinite; }
 .gh-bfb { animation: ghBflyBody var(--wd, .6s) infinite; }
+/* butterfly flight: three slow, smooth sways on their own rhythms (side to side, up and down, a gentle lean) */
+.gh-fx { animation: ghFx 20s ease-in-out infinite alternate; }
+.gh-fy { animation: ghFy 8s ease-in-out infinite alternate; }
+.gh-ft { animation: ghFt 12s ease-in-out infinite alternate; }
 /* hummingbird and bees: wings beat too fast to see, so they swing on the shoulder as a soft blur */
 .gh-hum { animation: ghHum .06s linear infinite alternate; }
 .gh-beew { animation: ghBeeL .05s linear infinite alternate; } .gh-beew.r { animation-name: ghBeeR; }
@@ -874,10 +876,12 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-dfw { animation: ghDf .09s ease-in-out infinite alternate; } .gh-dfw.h { animation-delay: -.045s; }
 .gh-bob { transform-origin: center bottom; animation: ghBob 5s ease-in-out infinite; }
 .gh-frog { transform-origin: center bottom; animation: ghFrog 6s ease-in-out infinite; }
-@keyframes ghDrift { 0% { transform: translate(0, 0); } 33% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * -1)); } 66% { transform: translate(calc(var(--dx) * -.4), var(--dy)); } 100% { transform: translate(var(--dx), calc(var(--dy) * .3)); } }
 @keyframes ghHover { to { transform: translate(var(--dx), var(--dy)); } }
-@keyframes ghBfly { 0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 55% { transform: scaleX(.07); animation-timing-function: cubic-bezier(.2, 0, .3, 1); } 75% { transform: scaleX(1.04); animation-timing-function: ease-out; } 100% { transform: scaleX(1); } }
-@keyframes ghBflyBody { 0%, 55% { transform: translateY(1.5px); } 75% { transform: translateY(-2.5px); } 100% { transform: translateY(0); } }
+@keyframes ghBfly { 0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.45, 0, .55, 1); } 50% { transform: scaleX(.12); animation-timing-function: cubic-bezier(.3, 0, .35, 1); } 82%, 100% { transform: scaleX(1); } }
+@keyframes ghBflyBody { 0% { transform: translateY(0); animation-timing-function: ease-in-out; } 50% { transform: translateY(.8px); animation-timing-function: ease-in-out; } 82% { transform: translateY(-.8px); animation-timing-function: ease-in-out; } 100% { transform: translateY(0); } }
+@keyframes ghFx { from { transform: translateX(calc(var(--dx) * -.5)); } to { transform: translateX(calc(var(--dx) * .5)); } }
+@keyframes ghFy { from { transform: translateY(calc(var(--dy) * -.5)); } to { transform: translateY(calc(var(--dy) * .5)); } }
+@keyframes ghFt { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 @keyframes ghHum { from { transform: rotate(-30deg); } to { transform: rotate(32deg); } }
 @keyframes ghBeeL { from { transform: rotate(-28deg); } to { transform: rotate(18deg); } }
 @keyframes ghBeeR { from { transform: rotate(28deg); } to { transform: rotate(-18deg); } }
@@ -885,7 +889,7 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 @keyframes ghBob { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-8deg); } }
 @keyframes ghFrog { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(1.12); } }
 .gh-calm .gh-critters { opacity: calc(var(--gh-op) * .5); }
-html.still .gh-critters *, .gh-calm .gh-critters * { animation: none !important; }
+/* pausing (calm pages, the pause button) is done in greenhouse.js: the animals slow down to a stop instead of jumping */
 @media (prefers-reduced-motion: reduce) { .gh-critters * { animation: none !important; } }
 /* browsing (home, lecture pages, leaderboard): the greenhouse is bright and clear, with a light veil behind the text.
    Working (an exercise, a test or the exam): html.gh-calm fades it back and a full veil keeps the work easy to read. */
@@ -1046,7 +1050,9 @@ html.still .podsvg { animation: none !important; }
 html.nomotion #motionBtn .pausei { display: none; }
 html.nomotion #motionBtn .playi { display: block; }
 html.nomotion #motionBtn { background: var(--sage2); border-color: var(--sage); color: var(--sage-ink); }
-html.nomotion *, html.nomotion *::before, html.nomotion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.nomotion *:not(.gh-critters *), html.nomotion *::before, html.nomotion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+/* the background fades instead of jumping, and the animals glide to a stop (greenhouse.js) */
+html.nomotion .greenhouse .gh-scene, html.nomotion .greenhouse .gh-critters { transition: opacity .6s ease, filter .6s ease !important; }
 html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
 @media (max-width: 520px) { .topright .iconbtn { width: 32px; height: 32px; } .searchbtn { padding-left: 8px; padding-right: 8px; } }
 @media (max-width: 400px) { .nav a { padding: 6px 7px; } }
