@@ -103,7 +103,7 @@ export function wirePics(view) {
     if (e.button !== 0 || e.target.closest('.picx')) return;
     e.preventDefault(); el.focus({ preventScroll: true }); select(id);
     const p = view.images.find((q) => q.id === id); if (!p) return;
-    const h = e.target.dataset.h, sx = e.clientX, sy = e.clientY, s = { ...p }, ratio = s.w / s.h;
+    const h = e.target.dataset.h, sx = e.clientX, sy = e.clientY, s = { ...p };
     el.setPointerCapture?.(e.pointerId);
     document.documentElement.classList.add('picdrag');
     const mv = (ev) => {
@@ -111,8 +111,12 @@ export function wirePics(view) {
       if (!h) { p.x = Math.max(-40, s.x + dx); p.y = Math.max(-40, s.y + dy); }
       else {
         let w = s.w + (h.includes('e') ? dx : -dx), hh = s.h + (h.includes('s') ? dy : -dy);
+        if (!ev.shiftKey) {
+          // one smooth scale from both directions (the bigger one wins), so the size never jumps
+          const k = Math.max(16 / Math.min(s.w, s.h), w / s.w, hh / s.h);
+          w = s.w * k; hh = s.h * k;
+        }
         w = Math.max(16, w); hh = Math.max(16, hh);
-        if (!ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) hh = w / ratio; else w = hh * ratio; }
         p.x = h.includes('w') ? s.x + s.w - w : s.x; p.y = h.includes('n') ? s.y + s.h - hh : s.y;
         p.w = Math.round(w); p.h = Math.round(hh);
       }

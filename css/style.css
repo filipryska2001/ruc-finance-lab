@@ -283,7 +283,7 @@ body.hasbar .foot { display: none; }
 .sheetgrip.g-br { right: -7px; bottom: -7px; } .sheetgrip.g-bl { left: -7px; bottom: -7px; transform: scaleX(-1); cursor: nesw-resize; }
 .sheetgrip.g-tr { right: -7px; top: -7px; transform: scaleY(-1); cursor: nesw-resize; } .sheetgrip.g-tl { left: -7px; top: -7px; transform: scale(-1); }
 html.drag-bl, html.drag-bl *, html.drag-tr, html.drag-tr * { cursor: nesw-resize !important; }
-@media (max-width: 980px) { .sheetgrip.g-bl, .sheetgrip.g-tr, .sheetgrip.g-tl { display: none; } }
+@media (max-width: 980px) { .sheetgrip.g-bl { display: none; } }
 .sheetgrip:hover, html.draggrip .sheetgrip { border-color: var(--sage); background: var(--sage2); }
 html.draggrip:not(.drag-bl):not(.drag-tr), html.draggrip:not(.drag-bl):not(.drag-tr) * { cursor: nwse-resize !important; } html.draggrip, html.draggrip * { user-select: none !important; }
 @media (max-width: 980px) { .sheetgrip { cursor: ns-resize; } }

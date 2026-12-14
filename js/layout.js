@@ -47,7 +47,7 @@ export function wireLayout(grid, kind = 'practice') {
       grow = applyGrow(0); hEl.style.height = '';
       const l = load(); delete l[growKey]; delete l[hKey]; save(l); fit();
     };
-    ['br', 'bl', 'tr', 'tl'].forEach((corner) => {
+    ['br', 'bl'].forEach((corner) => { // only the bottom corners: the card grows downwards anyway
       const sx = corner[1] === 'r' ? 1 : -1, sy = corner[0] === 'b' ? 1 : -1;
       const grip = document.createElement('div');
       grip.className = `sheetgrip g-${corner}`;
