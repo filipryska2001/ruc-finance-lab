@@ -46,7 +46,10 @@ function lectureStats(l) {
 // ---------- daily activity: streak, daily goal, "continue where you left off" ----------
 const AKEY = 'rfl-activity-v1';
 let activity = load(AKEY); // { days: { 'YYYY-MM-DD': solvedCount }, last: { hash, title, sub }, goal }
-activity.days = activity.days || {};
+activity.days = activity.days && typeof activity.days === 'object' ? activity.days : {};
+// saved data can come from a backup file, so it is checked before it is shown
+if (![1, 3, 5, 10].includes(activity.goal)) delete activity.goal;
+for (const d of Object.keys(activity.days)) activity.days[d] = +activity.days[d] || 0;
 const GOAL = () => activity.goal || 3;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayCount = () => activity.days[dayKey()] || 0;
@@ -459,7 +462,7 @@ function renderHome() {
           <div><b>${totalDone}<small>/${total}</small></b><span>types solved</span></div>
           <div><b>${mastered}</b><span>mastered</span></div>
         </div>
-        <a class="contcard" href="${cont.href}"><span class="muted small">${last ? 'Pick up where you left off' : 'Up next'}</span><b>${esc(cont.title)}</b><span class="muted small">${esc(cont.sub || '')}</span><span class="arrow">→</span></a>
+        <a class="contcard" href="${esc(cont.href)}"><span class="muted small">${last ? 'Pick up where you left off' : 'Up next'}</span><b>${esc(cont.title)}</b><span class="muted small">${esc(cont.sub || '')}</span><span class="arrow">→</span></a>
       </aside>
     </section>
 
@@ -583,12 +586,12 @@ function renderLecture(l) {
       <div class="testintro">
         <h2>Test yourself</h2>
         <p class="muted">Random questions from the whole lecture, with new numbers every time. One try per question, and a score at the end.</p>
-        ${t.best && Object.keys(t.best).length ? `<p class="small">Best: ${TEST_SIZES.filter((n) => t.best[n] != null).map((n) => `${n} questions <b>${t.best[n]}%</b>`).join(' · ')}</p>` : ''}
+        ${t.best && Object.keys(t.best).length ? `<p class="small">Best: ${TEST_SIZES.filter((n) => t.best[n] != null).map((n) => `${n} questions <b>${+t.best[n] || 0}%</b>`).join(' · ')}</p>` : ''}
       </div>
       <div class="testbtns">
         ${TEST_SIZES.map((n) => `<button class="testbtn" data-n="${n}"><span class="big">${n}</span><span class="lbl">${n === 3 ? 'Quick' : n === 5 ? 'Standard' : 'Long'}</span></button>`).join('')}
       </div>
-      ${cur ? `<a class="btn ghost resume" href="#/l/${l.n}/test">Resume your test (question ${cur.i + 1} of ${cur.items.length})</a>` : ''}
+      ${cur ? `<a class="btn ghost resume" href="#/l/${l.n}/test">Resume your test (question ${(+cur.i || 0) + 1} of ${+cur.items?.length || 0})</a>` : ''}
     </section>
 
     <details class="panel recap"><summary>Formula recap</summary><div class="recapbody">${l.recap}</div></details>
@@ -602,7 +605,7 @@ function renderLecture(l) {
           <span class="exnum">${m.lv >= 2 ? '✓' : i + 1}</span>
           <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
           ${notes[key(l, e)] ? '<span class="exnote" title="You have notes here" aria-label="You have notes here">✎</span>' : ''}
-          <span class="exstat">${pr.solved ? `solved ${pr.correct}×` : pr.tries ? `${pr.tries} ${pr.tries === 1 ? 'try' : 'tries'}` : ''}</span>
+          <span class="exstat">${pr.solved ? `solved ${+pr.correct || 0}×` : pr.tries ? `${+pr.tries || 0} ${pr.tries === 1 ? 'try' : 'tries'}` : ''}</span>
           <span class="lvchip lv${m.lv}">${m.name}</span>
         </a>`;
       }).join('')}
@@ -735,6 +738,9 @@ function finishTest(l, t) {
 
 function renderTestResult(l, t) {
   setTitle(`Lecture ${l.n} test result`);
+  // a saved test can come from a backup file: make sure its numbers are numbers before they are shown
+  t.pct = +t.pct || 0; t.size = +t.size || 0; t.points = +t.points || 0;
+  t.items.forEach((it) => { const r = it.result; if (r) { r.right = +r.right || 0; r.total = +r.total || 0; r.hints = +r.hints || 0; } });
   const full = t.items.filter((it) => it.result?.score === 1).length;
   const msg = t.pct >= 90 ? 'You are ready for this lecture.' : t.pct >= 70 ? 'Practise the ones you missed, then try a longer test.' : t.pct >= 40 ? 'Go through the solutions and practise the weak types.' : 'Start with the formula recap and practise the types one by one.';
   app.innerHTML = '';
@@ -851,7 +857,7 @@ function renderExercise(l, e) {
       const m = mastery(p);
       if (m.lv === 3 && wasLv < 3) setTimeout(() => toast(`${LEAF} <b>Mastered:</b> ${esc(e.title)}`), 400);
       if (goal) setTimeout(() => toast(`<b>Daily goal reached!</b> ${streak()} day streak.`), 900);
-      setFeedback('ok', goal ? 'Daily goal reached!' : pick(PRAISE), `${m.lv === 3 ? 'Mastered. ' : ''}Solved ${p.correct}× so far. Try <a href="#" id="again">new numbers</a> to lock it in${nextEx ? ', or press Enter to move on' : ''}.`);
+      setFeedback('ok', goal ? 'Daily goal reached!' : pick(PRAISE), `${m.lv === 3 ? 'Mastered. ' : ''}Solved ${+p.correct || 0}× so far. Try <a href="#" id="again">new numbers</a> to lock it in${nextEx ? ', or press Enter to move on' : ''}.`);
       const ag = document.getElementById('again'); if (ag) ag.onclick = (ev) => { ev.preventDefault(); newNumbers(); };
       document.getElementById('solution').classList.remove('hidden');
       checkBtn.classList.add('hidden'); goNext.classList.remove('hidden');
@@ -996,9 +1002,10 @@ const SHORTCUTS = [
 ];
 function showShortcuts() {
   const d = document.getElementById('kbdDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'kbdDlg', className: 'smalldlg' }));
-  d.innerHTML = `<div class="dlghead"><b>Keyboard shortcuts</b><button class="btn small ghost" onclick="this.closest('dialog').close()">Close</button></div>
+  d.innerHTML = `<div class="dlghead"><b>Keyboard shortcuts</b><button class="btn small ghost" data-x="close">Close</button></div>
     <div class="kbdlist">${SHORTCUTS.map(([k, t]) => `<div><span>${k.split('  ').map((x) => /^(or|and)$/.test(x.trim()) ? `<i>${x.trim()}</i>` : `<span class="kbd">${x.trim()}</span>`).join(' ')}</span><span>${t}</span></div>`).join('')}</div>
     <p class="muted small">Letter shortcuts work when you are not typing in a box.</p>`;
+  d.querySelector('[data-x="close"]').onclick = () => d.close();
   if (!d.open) d.showModal();
 }
 const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -1072,7 +1079,11 @@ function openSettings() {
       const j = JSON.parse(await f.text());
       if (!['study-greenhouse', 'ruc-finance-lab'].includes(j.app) || !j.data) throw new Error('not ours');
       if (!window.confirm(`Load the backup from ${new Date(j.saved).toLocaleString('en-GB')}? It replaces the progress in this browser.`)) return;
-      Object.entries(j.data).forEach(([k, v]) => { if (STORE_KEYS.includes(k)) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } });
+      // only our own keys, and only values of the right shape, are taken from the file
+      const okValue = (k, v) => typeof v === 'string' && v.length < 5e6 && (k === 'rfl-theme' ? ['light', 'dark'].includes(v) : (() => { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o); })());
+      const entries = Object.entries(j.data).filter(([k]) => STORE_KEYS.includes(k));
+      entries.forEach(([k, v]) => { if (v != null && !okValue(k, v)) throw new Error('bad value'); });
+      entries.forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       location.reload();
     } catch (_) { window.alert('That file is not a backup from this site.'); }
   };

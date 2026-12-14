@@ -37,6 +37,7 @@ function refsOf(ast) {
     if (n.k === 'ref') out.add(n.v);
     if (n.k === 'range') {
       const c1 = n.a.charCodeAt(0), c2 = n.b.charCodeAt(0), r1 = +n.a.slice(1), r2 = +n.b.slice(1);
+      if (Math.max(r1, r2) > 30) return;
       for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) out.add(String.fromCharCode(c) + r);
     }
   });
