@@ -31,6 +31,9 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 let progress = load(PKEY);
 let state = load(SKEY);
 let tests = load(TKEY); // { [lectureId]: { current, best: {3: pct, 5: pct, 10: pct}, history } }
+// the student's own notes, one per exercise type: { 'l3/bond-price': { t: text, at: time } }. Only in this browser (and backups).
+const NKEY = 'rfl-notes-v1';
+let notes = load(NKEY);
 const key = (l, e) => `${l.id}/${e.id}`;
 
 function lectureStats(l) {
@@ -202,7 +205,7 @@ function hintsFor(ex, ai) {
 }
 
 // ---------- shared question block (problem + answers + sheet + solution) ----------
-function questionHTML(ex, inputs) {
+function questionHTML(ex, inputs, extra = '') {
   return `
     <div class="exgrid">
       <div class="left">
@@ -225,6 +228,7 @@ function questionHTML(ex, inputs) {
           <ol>${ex.steps.map((s) => `<li><div>${s.t}</div>${s.x ? `<code class="xl">${esc(s.x)}</code>` : ''}${s.v ? `<div class="sv">= <b>${s.v}</b></div>` : ''}</li>`).join('')}</ol>
           <div class="final">${ex.answers.map((a) => `<div>${esc(a.label)}: <b>${fmtAnswer(a.value, a.kind)}</b></div>`).join('')}</div>
         </div>
+        ${extra}
       </div>
       <div class="panel right">
         <div class="sheethead">
@@ -590,6 +594,7 @@ function renderLecture(l) {
         return `<a class="exrow lvrow${m.lv}" href="#/l/${l.n}/${e.id}">
           <span class="exnum">${m.lv >= 2 ? '✓' : i + 1}</span>
           <span class="extitle">${esc(e.title)}<span class="exch">${esc(e.ch)}</span></span>
+          ${notes[key(l, e)] ? '<span class="exnote" title="You have notes here" aria-label="You have notes here">✎</span>' : ''}
           <span class="exstat">${pr.solved ? `solved ${pr.correct}×` : pr.tries ? `${pr.tries} ${pr.tries === 1 ? 'try' : 'tries'}` : ''}</span>
           <span class="lvchip lv${m.lv}">${m.name}</span>
         </a>`;
@@ -764,6 +769,37 @@ function renderTestResult(l, t) {
   if (t.pct >= 70 && !t.celebrated) { t.celebrated = Date.now(); save(TKEY, tests); celebrate(); }
 }
 
+// ---------- my notes: a private notepad under each exercise type ----------
+const NOTE_MAX = 5000;
+function notesHTML(k) {
+  const t = notes[k]?.t || '';
+  return `<details class="panel notes" id="notes" ${t ? 'open' : ''}>
+    <summary><span class="notesico" aria-hidden="true">✎</span> My notes <span class="muted small notestate" id="noteState">${t ? 'Saved' : 'Only you can see these'}</span></summary>
+    <textarea id="noteText" rows="5" maxlength="${NOTE_MAX}" spellcheck="true" aria-label="My notes for this exercise" placeholder="Write anything that helps you. For example: which formula to use, a trick to remember, or where you went wrong last time.">${esc(t)}</textarea>
+    <p class="muted small notehelp">Saves by itself in this browser and stays when you get new numbers. Use <b>Save backup</b> in Settings to take your notes to another device.</p>
+  </details>`;
+}
+function wireNotes(k) {
+  const ta = document.getElementById('noteText'), stEl = document.getElementById('noteState');
+  if (!ta) return;
+  let timer;
+  const store = () => {
+    clearTimeout(timer);
+    const t = ta.value.replace(/\s+$/, '');
+    if (t) notes[k] = { t, at: Date.now() }; else delete notes[k];
+    save(NKEY, notes);
+    stEl.textContent = t ? 'Saved' : 'Only you can see these';
+  };
+  ta.addEventListener('input', () => { stEl.textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(store, 400); });
+  ta.addEventListener('blur', store);
+  // keep the box as tall as the text, so nothing hides behind a scrollbar
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(ta.scrollHeight + 2, 110)}px`; };
+  ta.addEventListener('input', grow);
+  document.getElementById('notes').addEventListener('toggle', (ev) => { if (ev.target.open) { grow(); } });
+  if (ta.value) requestAnimationFrame(grow);
+  window.addEventListener('pagehide', store, { once: true });
+}
+
 // ---------- single exercise practice ----------
 function renderExercise(l, e) {
   setTitle(e.title);
@@ -790,7 +826,7 @@ function renderExercise(l, e) {
       </div>
     </div>
     <nav class="lecpath" aria-label="Exercises in this lecture">${l.exercises.map((x, i) => `<a href="#/l/${l.n}/${x.id}" class="lv${lvs[i]} ${x === e ? 'cur' : ''}" title="${esc(x.title)}"></a>`).join('')}</nav>
-    ${questionHTML(ex, st.inputs)}
+    ${questionHTML(ex, st.inputs, notesHTML(k))}
     <p class="reportrow">${reportButton()}</p>
     ${feedbackBar(`<button class="btn ghost big" id="solBtn" title="Show solution (S)">Show solution</button><button class="btn primary big" id="checkBtn">Check</button>${nextEx ? `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}/${nextEx.id}">Next exercise →</a>` : `<a class="btn primary big hidden" id="goNext" href="#/l/${l.n}">Back to lecture →</a>`}`)}
     <dialog id="recapDlg"><div class="dlghead"><b>Lecture ${l.n} formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody">${l.recap}</div></dialog>
@@ -839,6 +875,7 @@ function renderExercise(l, e) {
   const newNumbers = () => { state[k] = { seed: newSeed() }; persist(); renderExercise(l, e); window.scrollTo(0, 0); };
   document.getElementById('newBtn').onclick = newNumbers;
   document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} · ${e.title} (${e.id})`, st.seed);
+  wireNotes(k);
   const toggleF = wireFormulas(l);
   // practice exercises open with the formulas already showing, where there is room beside the exercise
   if (window.matchMedia('(min-width: 1200px)').matches) toggleF(true);
@@ -980,7 +1017,7 @@ function wireFormulas(l) {
 }
 
 // ----- settings: daily goal, backup and restore, reset -----
-const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme', 'rfl-lb-v1'];
+const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme', 'rfl-lb-v1', 'rfl-notes-v1'];
 function openSettings() {
   const d = document.getElementById('setDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'setDlg', className: 'smalldlg' }));
   const g = GOAL();
@@ -991,7 +1028,7 @@ function openSettings() {
     <h3>Theme</h3>
     <div class="checkrow" style="margin-top:0"><button class="btn ghost" data-x="theme">Switch light / dark</button></div>
     <h3>Your progress</h3>
-    <p class="muted small">Progress lives in this browser only. Save a backup file to move it to another computer or phone, then load it there.</p>
+    <p class="muted small">Progress and your notes live in this browser only. Save a backup file to move it to another computer or phone, then load it there.</p>
     <div class="checkrow"><button class="btn ghost" data-x="export">↓ Save backup</button><label class="btn ghost">↑ Load backup<input type="file" accept=".json,application/json" hidden data-x="import"></label><button class="btn ghost danger" data-x="reset">Reset everything</button></div>
     ${lbEnabled() ? '<p class="muted small">Reset does not touch the leaderboard. To leave it, use <b>Remove me</b> below.</p>' : ''}
     ${lbSettingsHTML()}
@@ -1012,7 +1049,7 @@ function openSettings() {
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
       a.download = `study-greenhouse-backup-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } else if (b.dataset.x === 'reset') {
-      if (!window.confirm('Delete all your progress, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
+      if (!window.confirm('Delete all your progress, notes, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
       STORE_KEYS.filter((k) => k !== 'rfl-theme' && k !== 'rfl-lb-v1').forEach((k) => localStorage.removeItem(k));
       location.hash = '#/'; location.reload();
     }
