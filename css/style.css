@@ -1094,11 +1094,9 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 /* bee sting: a copy of the pointer that swells up with a red, puffy spot at the tip, then shrinks back */
 html.gh-stung, html.gh-stung * { cursor: none !important; }
 .gh-sting { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: transform; }
-.gh-stingin { position: relative; transform-origin: 3px 2px; }
-.gh-stingin svg { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
-.gh-welt { position: absolute; left: -3px; top: -4px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #ff8a7a 0 18%, #e5392b 42%, rgba(229,57,43,.55) 66%, rgba(229,57,43,0) 74%); transform-origin: 50% 50%; opacity: 0; }
-.gh-sting.touch svg { display: none; }
-.gh-sting.touch .gh-welt { left: -10px; top: -10px; width: 20px; height: 20px; }
+.gh-stingin { position: relative; left: -16px; top: -16px; transform-origin: 16px 16px; }
+.gh-stingin svg { display: block; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.gh-sting.touch .gh-stout, .gh-sting.touch .gh-stskin, .gh-sting.touch .gh-stflush { display: none; }
 /* macaw in flight (from a slow-motion film): long downstroke with the wing stretched out, the hand folds back at the
    wrist on the upstroke; the far wing a moment behind */
 .gh-pet.flying .gh-bob { animation: none; }
