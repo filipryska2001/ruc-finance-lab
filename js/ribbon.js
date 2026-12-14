@@ -1,3 +1,4 @@
+import { showShortcuts } from './sheetmenu.js';
 // An Excel-style ribbon above the spreadsheet: Home (clipboard, font, alignment, number, cells, editing)
 // and Formulas (insert function, AutoSum, financial / maths / statistics functions, show formulas).
 // It only calls methods on the SheetView, so the sheet works the same with or without it.
@@ -40,7 +41,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 
 export function buildRibbon(view, FUNC_HELP) {
   const rb = h(`<div class="ribbon" role="toolbar" aria-label="Spreadsheet tools">
-    <div class="rbtabs" role="tablist"><button type="button" role="tab" class="on" data-tab="home">Home</button><button type="button" role="tab" data-tab="formulas">Formulas</button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
+    <div class="rbtabs" role="tablist"><button type="button" role="tab" class="on" data-tab="home">Home</button><button type="button" role="tab" data-tab="formulas">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
     <div class="rbpane" data-pane="home">
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-act="paste" title="Paste (Ctrl+V)">${ico.paste}<span>Paste</span></button>
@@ -128,13 +129,11 @@ export function buildRibbon(view, FUNC_HELP) {
     if (m === 'sumfn') return openMenu(b, ['SUM', 'AVERAGE', 'COUNT', 'MAX', 'MIN'].map((f) => `<button type="button" class="mi" data-v="${f}">${f === 'SUM' ? 'Sum' : f === 'AVERAGE' ? 'Average' : f === 'COUNT' ? 'Count numbers' : f === 'MAX' ? 'Max' : 'Min'}</button>`).join('') + '<button type="button" class="mi" data-v="fx">More functions…</button>', (f) => (f === 'fx' ? fxDialog() : view.autoSum(f)));
     const a = b.dataset.act;
     if (a === 'fold') { const f = rb.classList.toggle('folded'); try { localStorage.setItem('rfl-ribbon-v1', f ? 'folded' : 'open'); } catch (_) {} return closeMenu(); }
-    if (a === 'copy' || a === 'cut') { const t = view.copySel(a === 'cut'); try { navigator.clipboard.writeText(t); } catch (_) {} return; }
-    if (a === 'paste') {
-      const own = view.clip && (view.clip.live || !view.clip.cut) ? view.clip.text : null;
-      const go = (t) => { if (t != null) view.pasteText(t); };
-      if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(go, () => go(own)); else go(own);
-      return;
-    }
+    if (a === 'copy' || a === 'cut') return view.clipCopy(a === 'cut');
+    if (a === 'paste') return view.clipPaste();
+    if (a === 'undo') return view.undo();
+    if (a === 'redo') return view.redo();
+    if (a === 'keys') return showShortcuts(view);
     if (a === 'fsUp' || a === 'fsDown') { const cur = view.curFmt().fs || 11; const i = SIZES.findIndex((n) => n > cur); const next = a === 'fsUp' ? (SIZES[i < 0 ? SIZES.length - 1 : i]) : ([...SIZES].reverse().find((n) => n < cur) || SIZES[0]); view.setFmt({ fs: next }); return sync(); }
     if (a === 'cur') { view.setFmt({ nf: 'cur', sym: 'kr', dp: 2 }); return sync(); }
     if (a === 'pct') { view.setFmt({ nf: 'pct', dp: 0 }); return sync(); }
@@ -196,6 +195,15 @@ export function buildRibbon(view, FUNC_HELP) {
     rb.querySelector('[data-menu="merge"]').classList.toggle('on', !!view.mergeAt(view.sel));
   }
   view.onSelect = sync;
+  // Ctrl+1 and "Format cells…": open the Home tab
+  view.showRibbon = () => {
+    rb.classList.remove('folded');
+    rb.querySelector('[data-tab="home"]').click();
+    rb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const nf = rb.querySelector('[data-set="nf"]');
+    nf.classList.add('flash'); setTimeout(() => nf.classList.remove('flash'), 900);
+    view.refocus();
+  };
   setTimeout(sync);
   return rb;
 }
