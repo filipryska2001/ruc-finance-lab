@@ -19,6 +19,7 @@ import { SITE } from './site.js';
 import { mountGreenhouse, syncCritters } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
+import { COURSES } from './courses.js';
 
 const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
@@ -511,6 +512,41 @@ function renderHome() {
   wireHomeMotion();
 }
 
+// ---------- start page: choose a course ----------
+function renderCourses() {
+  setTitle('');
+  const done = LECTURES.reduce((a, l) => a + (lectureStats(l)?.done || 0), 0);
+  const total = LECTURES.reduce((a, l) => a + (lectureStats(l)?.total || 0), 0);
+  const last = activity.last;
+  const stats = {
+    finance: { frac: done / total, line: `${LECTURES.length} lectures · ${total} exercise types · mock exam`, prog: done ? `${done} of ${total} solved` : '', cont: last && last.hash ? last : null },
+  };
+  app.innerHTML = '';
+  app.appendChild(h(`
+    <section class="hero coursehero">
+      <p class="eyebrow">${esc(SITE.name)}</p>
+      <h1>Choose your course</h1>
+      <p class="lead">Pick a course to start practising. Every exercise gets new numbers each time, and your progress is saved in this browser.</p>
+    </section>
+    <section class="coursegrid" aria-label="Courses">
+      ${COURSES.map((c) => {
+        const st = stats[c.id];
+        const soon = c.status !== 'live';
+        const inner = `
+          <div class="cardtop"><span class="pill ${soon ? 'soonpill' : ''}">${soon ? 'Coming soon' : esc(c.module)}</span>${!soon && st ? ring(st.frac, { size: 44, w: 4 }) : ''}</div>
+          <h2 class="coursename">${esc(c.name)}</h2>
+          <p class="cardmeta">${esc(c.blurb)}</p>
+          ${!soon && st ? `<p class="cardmeta courseline">${esc(st.line)}${st.prog ? ` · <b>${esc(st.prog)}</b>` : ''}</p>` : ''}
+          ${soon ? '' : `<span class="btn primary coursego">${st?.cont ? 'Continue' : 'Open course'} →</span>`}`;
+        return soon
+          ? `<div class="card course soon s-${esc(c.sprout)}" aria-disabled="true">${inner}</div>`
+          : `<a class="card course s-${esc(c.sprout)}" href="${c.home}">${inner}</a>`;
+      }).join('')}
+    </section>
+    ${stats.finance.cont ? `<a class="contcard coursecont" href="${stats.finance.cont.hash}"><span class="muted small">Pick up where you left off in Finance</span><b>${esc(stats.finance.cont.title)}</b><span class="muted small">${esc(stats.finance.cont.sub || '')}</span><span class="arrow">→</span></a>` : ''}
+  `));
+}
+
 // ---------- lecture page ----------
 function renderLecture(l) {
   setTitle(`Lecture ${l.n}`);
@@ -521,7 +557,7 @@ function renderLecture(l) {
   const count = (v) => lvs.filter((x) => x === v).length;
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> Lecture ${l.n}</nav>
+    <nav class="crumbs"><a href="#/finance">Finance</a> <span>/</span> Lecture ${l.n}</nav>
     <section class="lechead">
       <div>
         <p class="eyebrow">Lecture ${pad(l.n)} · ${esc(l.chapters)}</p>
@@ -608,7 +644,7 @@ function renderTest(l) {
 
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test</nav>
+    <nav class="crumbs"><a href="#/finance">Finance</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test</nav>
     <div class="exhead">
       <div><p class="eyebrow">Test · question ${t.i + 1} of ${t.items.length}</p><h1>${esc(e.title)}</h1></div>
       <div class="exbtns"><button class="btn ghost" id="recapBtn">Formulas</button><button class="btn ghost" id="quitBtn">End test</button></div>
@@ -691,7 +727,7 @@ function renderTestResult(l, t) {
   const msg = t.pct >= 90 ? 'You are ready for this lecture.' : t.pct >= 70 ? 'Practise the ones you missed, then try a longer test.' : t.pct >= 40 ? 'Go through the solutions and practise the weak types.' : 'Start with the formula recap and practise the types one by one.';
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test result</nav>
+    <nav class="crumbs"><a href="#/finance">Finance</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> Test result</nav>
     <section class="panel result">
       <div class="resulthead">
         ${ring(t.pct / 100, { size: 120, w: 10, label: `${t.pct}%`, cls: t.pct >= 70 ? 'done' : '' })}
@@ -743,7 +779,7 @@ function renderExercise(l, e) {
 
   app.innerHTML = '';
   app.appendChild(h(`
-    <nav class="crumbs"><a href="#/">Home</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> ${esc(e.title)}</nav>
+    <nav class="crumbs"><a href="#/finance">Finance</a> <span>/</span> <a href="#/l/${l.n}">Lecture ${l.n}</a> <span>/</span> ${esc(e.title)}</nav>
     <div class="exhead">
       <div><p class="eyebrow">${esc(e.ch)} · exercise ${idx + 1} of ${l.exercises.length} · <span class="lvchip lv${mastery(progress[k]).lv}">${mastery(progress[k]).name}</span></p><h1>${esc(e.title)}</h1></div>
       <div class="exbtns">
@@ -858,7 +894,8 @@ function openSearch() {
   const items = [
     { t: 'Mock exam', s: 'A full random exam with a score', href: '#/exam', g: 'Go to' },
     { t: 'Surprise me', s: 'A random exercise, weak spots first', href: null, act: () => { location.hash = surprise(); }, g: 'Go to' },
-    { t: 'Home', s: 'Your path and today’s goal', href: '#/', g: 'Go to' },
+    { t: 'All courses', s: 'The start page: choose a course', href: '#/', g: 'Go to' },
+    { t: 'Finance home', s: 'Your path and today’s goal', href: '#/finance', g: 'Go to' },
     ...LECTURES.map((l) => ({ t: `Lecture ${l.n}: ${l.title}`, s: l.chapters, href: `#/l/${l.n}`, g: 'Lectures' })),
     ...ALL().map((x) => ({ t: x.e.title, s: `Lecture ${x.l.n} · ${x.e.ch} · ${mastery(progress[x.k]).name}`, href: `#/l/${x.l.n}/${x.e.id}`, g: 'Exercises' })),
   ];
@@ -965,7 +1002,7 @@ function openSettings() {
   d.onclick = (ev) => {
     const b = ev.target.closest('[data-goal],[data-x]');
     if (!b) return;
-    if (b.dataset.goal) { activity.goal = +b.dataset.goal; save(AKEY, activity); updateTopbar(); openSettings(); if (!location.hash || location.hash === '#/') renderHome(); toast(`Daily goal set to <b>${b.dataset.goal}</b> exercise${b.dataset.goal === '1' ? '' : 's'}.`); }
+    if (b.dataset.goal) { activity.goal = +b.dataset.goal; save(AKEY, activity); updateTopbar(); openSettings(); if (location.hash === '#/finance') renderHome(); toast(`Daily goal set to <b>${b.dataset.goal}</b> exercise${b.dataset.goal === '1' ? '' : 's'}.`); }
     else if (b.dataset.x === 'close') d.close();
     else if (b.dataset.x === 'lbremove') return;
     else if (b.dataset.x === 'theme') document.getElementById('themeBtn')?.click();
@@ -1024,7 +1061,8 @@ function route() {
   }
   if (parts[0] === 'leaderboard') return renderLeaderboard(app, { setTitle, toast, openSettings });
   if (parts[0] === 'privacy') return renderPrivacy(app, { setTitle });
-  renderHome();
+  if (parts[0] === 'finance') return renderHome();
+  renderCourses();
 }
 // light / dark theme (follows the system until the student picks one)
 document.getElementById('searchBtn')?.addEventListener('click', openSearch);
@@ -1062,10 +1100,11 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
 // motion is off when the system asks for it, or when the student pressed the pause button in the top bar
 const reduceMotion = () => document.documentElement.classList.contains('nomotion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TAB_ORDER = { learn: 0, exam: 1, leaderboard: 2, privacy: 3 };
+// depth: start page 0, a course home 1, a lecture 2, an exercise 3 (pages slide forward as you go deeper)
 function place(hash) {
   const p = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
   const tab = { exam: 'exam', leaderboard: 'leaderboard', privacy: 'privacy' }[p[0]] || 'learn';
-  const depth = p[0] === 'l' ? (p[2] ? 2 : 1) : p[0] ? 1 : 0;
+  const depth = p[0] === 'l' ? (p[2] ? 3 : 2) : p[0] ? 1 : 0;
   return { tab, depth };
 }
 function moveNavPill(animate = true) {
