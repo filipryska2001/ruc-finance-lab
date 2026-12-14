@@ -481,7 +481,10 @@ export function makeScene(L) {
     const side = r() < .5 ? -1 : 1, x = W / 2 + side * R(640, 760), y = R(90, Math.max(120, vy - 160));
     // scarlet macaw on a perch; the perch is two pieces so it can snap, and the open wings (red, yellow band,
     // blue flight feathers, like photos of macaws in flight) only show when the bird flies off
-    const wing = (k) => `<g transform="translate(4 -26)"><g class="gh-pflap gh-pivot${k ? ' far' : ''}"><path d="M-6 0 C-14 -16 -14 -40 -4 -66 C2 -44 8 -22 7 0Z" fill="#3a6fd0"/><path d="M-6 0 C-12 -12 -12 -26 -6 -40 C0 -28 6 -14 7 0Z" fill="#f2c335"/><path d="M-5 0 C-9 -8 -8 -16 -4 -22 C1 -14 5 -6 6 0Z" fill="#e0412f"/></g></g>`;
+    // flight wings drawn from a slow-motion film of a scarlet macaw flying past (side view): the arm (red coverts,
+    // yellow band, green tips) beats from high above the back to far below the body, and the blue hand folds back at
+    // the wrist on the way up and stretches out for the long downstroke. The wings sit upright while the body flies level.
+    const wing = (k) => `<g transform="translate(4 -24) scale(1.35)"><g transform="rotate(76)"><g class="gh-parm gh-pivot${k ? ' far' : ''}"${k ? ' opacity=".8"' : ''}><g transform="translate(0 -22)"><g class="gh-phand gh-pivot${k ? ' far' : ''}"><path d="M-2 1 C-5 -12 -3 -27 2 -40 C7 -29 11 -14 9 1Z" fill="#3a6fd0"/><path d="M1 -2 C1 -14 2 -24 3 -32" stroke="#2c56a8" stroke-width="1" fill="none"/></g></g><path d="M-4 0 C-8 -8 -6 -18 -2 -23 L8 -22 C9 -14 8 -6 6 0Z" fill="#e0412f"/><path d="M-3 -12 C-4 -16 -3 -20 -2 -23 L8 -22 C8.5 -19 8.5 -15 8 -12Z" fill="#f2c335"/><path d="M-2 -20 L8 -19.5 L8 -23 L-2 -23Z" fill="#5aa04a"/></g></g></g>`;
     const pr = `<g transform="scale(${-side} 1)"><g class="gh-perch" data-p="l"><path d="M-30 -4 H3" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/></g><g class="gh-perch" data-p="r"><path d="M3 -4 H34" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/></g><g class="gh-bird"><g class="gh-pwings" opacity="0">${wing(1)}</g><path d="M4 0 L-2 70 L8 70Z" fill="#d93a2f"/><path d="M6 0 L4 64 L10 60Z" fill="#3a6fd0"/><ellipse cx="4" cy="-22" rx="12" ry="22" fill="#e0412f"/><path d="M-6 -24 C-12 -10 -8 6 4 10 C0 -4 0 -14 -6 -24Z" fill="#f2c335"/><path d="M-8 -14 C-11 -6 -8 2 0 6 C-2 0 -4 -6 -8 -14Z" fill="#5aa04a"/><path d="M-6 -12 C-10 0 -4 10 6 12 C2 4 -2 -4 -6 -12Z" fill="#3a6fd0"/><circle cx="8" cy="-42" r="10" fill="#e0412f"/><ellipse cx="11" cy="-42" rx="5" ry="6" fill="#f7f0ea"/><circle cx="11" cy="-44" r="1.7" fill="#1d1d1d"/><path d="M15 -46 C26 -46 26 -34 19 -31 C19 -36 17 -39 15 -39Z" fill="#efe6d6"/><path d="M15 -39 C18 -38 19 -35 18 -33 L15 -35Z" fill="#2a2a2a"/><g class="gh-pwings" opacity="0">${wing(0)}</g></g></g>`;
     cr.push(pet('parrot', x, y, `<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`));
   }
@@ -667,7 +670,8 @@ function parrotClick(el) {
   // take-off: a short drop and crouch, then the bird leans forward (it faces away from the page), opens its wings and climbs off
   el.classList.add('flying');
   el.querySelectorAll('.gh-pwings').forEach((w) => w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 260, fill: 'forwards' }));
-  tween(bird, [[0, 0, 6, 0, 1, 1, 1], [.08, 0, 16, 0, 1.04, .9, 1], [.14, -10, 6, -30, 1, 1, 1], [.3, -60, -60, -55, 1, 1, 1], [.55, -170, -150, -60, 1, 1, 1], [.8, -310, -250, -62, .9, .9, 1], [1, -470, -360, -64, .8, .8, 0]], 2600, 4, 0);
+  // like the film: a jump up and forward, then the body flies level (head first, tail streaming behind) with a gentle climb
+  tween(bird, [[0, 0, 6, 0, 1, 1, 1], [.07, 0, 16, 0, 1.04, .9, 1], [.13, -14, -4, -40, 1, 1, 1], [.24, -60, -40, -72, 1, 1, 1], [.5, -230, -110, -78, 1, 1, 1], [.78, -430, -190, -78, .95, .95, 1], [1, -600, -250, -78, .9, .9, 0]], 3000, 4, -10);
   // back on a new perch after a while
   setTimeout(() => {
     [pl, pr, bird].forEach((g) => { g._tw = null; g.removeAttribute('transform'); g.removeAttribute('opacity'); });
