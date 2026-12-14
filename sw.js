@@ -3,10 +3,10 @@
 // instead of after GitHub Pages' 10-minute browser cache runs out.
 // On a very slow connection we do not wait forever: after SLOW ms the saved copy is used, and the fresh file
 // still goes into the cache for next time.
-const CACHE = 'rfl-v5';
+const CACHE = 'rfl-v6';
 const SLOW = 3000;
 self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('rfl-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 const cached = (req) => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./', { ignoreSearch: true }) : undefined));
 self.addEventListener('fetch', (e) => {
   const req = e.request;

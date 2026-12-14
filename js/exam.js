@@ -469,7 +469,7 @@ export function renderExam(app, opts) {
         <div class="scoreside">
           <div class="bar"><span style="width:${Math.min(100, total)}%"></span></div>
           <div class="scorerows">${exam.problems.map((pr, pi) => `<a href="#prob${pi}" class="scorerow" data-pi="${pi}"><span>Problem ${pi + 1}: ${esc(pr.title)}</span><b>${pts(per[pi])} / ${pr.points}</b></a>`).join('')}</div>
-          <div class="exfacts">${study ? `<span>Study exam, with help. Checks used: <b>${cur.checks || 0}</b></span>` : `<span id="timeUsed">Time used: <b>${clock(cur.elapsed)}</b> (breaks not counted)</span>`}${hintsMax ? `<span id="hintsUsed">Hints used: <b>${used} of ${hintsMax}</b></span>` : ''}</div>
+          <div class="exfacts">${study ? `<span>Study exam, with help. Checks used: <b>${+cur.checks || 0}</b></span>` : `<span id="timeUsed">Time used: <b>${clock(cur.elapsed)}</b> (breaks not counted)</span>`}${hintsMax ? `<span id="hintsUsed">Hints used: <b>${used} of ${hintsMax}</b></span>` : ''}</div>
           <p class="muted small">All problems are shown below on one page, with your answers, the correct values, the hints and the solutions. The calculations and multiple-choice answers are graded automatically. The ${explMax} points for the written explanations count only when you mark them yourself below, next to each model answer.</p>
         </div>`;
       document.querySelectorAll('.scorerow').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); document.getElementById('prob' + a.dataset.pi).scrollIntoView({ behavior: 'smooth', block: 'start' }); });

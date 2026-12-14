@@ -241,7 +241,12 @@ export function formulaContext(text) {
 
 // ---------- model ----------
 export class SheetModel {
-  constructor(raw = {}) { this.raw = { ...raw }; this.cache = {}; }
+  constructor(raw = {}) {
+    // saved sheets can come from a backup file: keep only real cells (A1 to H30) that hold text or a number
+    this.raw = {};
+    for (const [k, v] of Object.entries(raw || {})) if (/^[A-H]([1-9]|[12]\d|30)$/.test(k) && ((typeof v === 'string' && v.length <= 2000) || (typeof v === 'number' && Number.isFinite(v)))) this.raw[k] = v;
+    this.cache = {};
+  }
   set(ref, value) { if (value === '' || value == null) delete this.raw[ref]; else this.raw[ref] = value; this.cache = {}; }
   get(ref) { return this.raw[ref] ?? ''; }
   clear() { this.raw = {}; this.cache = {}; }
@@ -269,9 +274,11 @@ export class SheetModel {
     switch (n.k) {
       case 'num': return n.v;
       case 'empty': return undefined;
-      case 'ref': { const v = this.value(n.v, stack); if (v && v.error) err(v.error); return v === '' ? 0 : v; }
+      case 'ref': { const [c0, r0] = splitRef(n.v); if (c0 < 0 || r0 < 0 || r0 >= ROWS) err('#REF!'); const v = this.value(n.v, stack); if (v && v.error) err(v.error); return v === '' ? 0 : v; }
       case 'range': {
         const [c1, r1] = splitRef(n.a), [c2, r2] = splitRef(n.b);
+        // a range outside the sheet (like B2:Z999999999) would freeze the page
+        if (c1 < 0 || c2 < 0 || r1 < 0 || r2 < 0 || r1 >= ROWS || r2 >= ROWS) err('#REF!');
         const out = [];
         for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++)
           for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
