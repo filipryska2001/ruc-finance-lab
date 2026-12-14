@@ -6,3 +6,10 @@ export const LEADERBOARD = {
   url: 'https://eeialvxfooyefeimxgsg.supabase.co',
   key: 'sb_publishable_NQC3it5sOKBjUm_TS_BqzA_TzhCu4ys',
 };
+
+// "I am human" check (Cloudflare Turnstile) on Join and Report a mistake. The site key is PUBLIC.
+// The matching SECRET key goes only into Supabase Vault as turnstile_secret (see supabase/spam-guard.sql).
+// Leave siteKey empty to switch the check off.
+export const TURNSTILE = {
+  siteKey: '',
+};

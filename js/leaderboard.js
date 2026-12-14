@@ -5,6 +5,7 @@ import { LEADERBOARD } from './config.js';
 import { esc } from './core.js';
 import { withRivals, isRivalName, nickIdea } from './rivals.js';
 import { podiumHTML, raceHTML, barHTML } from './lbviz.js';
+import { humanToken } from './captcha.js';
 
 const LKEY = 'rfl-lb-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch (_) { return {}; } };
@@ -21,6 +22,9 @@ const MESSAGES = {
   nick_taken: 'Someone already has that nickname. Try another one.',
   busy: 'Lots of people are joining right now. Please try again in a while.',
   not_joined: 'You are not on the leaderboard any more.',
+  slow_down: 'Too many new players from your internet connection in the last hour. Please try again later.',
+  captcha: 'The "I am human" check did not work. Please try again.',
+  captcha_load: 'The "I am human" check could not load. Check your internet, or turn off a blocker for this site, and try again.',
   network: 'Could not reach the leaderboard. Check your internet and try again.',
 };
 const msg = (code) => MESSAGES[code] || 'Something went wrong. Please try again later.';
@@ -47,13 +51,16 @@ export function checkNick(raw) {
   return { nick: v };
 }
 
-export async function lbJoin(raw) {
+// host: where the "I am human" check may show (only asked when joining, not when changing the nickname)
+export async function lbJoin(raw, host) {
   const c = checkNick(raw);
   if (c.error) throw Object.assign(new Error(c.error), { code: 'bad_nick', text: c.error });
   const token = lb.token || newToken();
   try {
-    const r = await api('lb_join', { p_token: token, p_nick: c.nick });
     const first = !lb.nick;
+    const args = { p_token: token, p_nick: c.nick };
+    if (first && host) { const t = await humanToken(host); if (t) args.p_captcha = t; }
+    const r = await api('lb_join', args);
     lb = { ...lb, token, nick: r.nickname, joined: lb.joined || Date.now(), pending: first ? 0 : lb.pending || 0 };
     save();
     return r.nickname;
@@ -142,7 +149,7 @@ export function renderLeaderboard(app, { setTitle, toast, openSettings }) {
     const err = document.getElementById('lbErr'), btn = form.querySelector('button');
     err.textContent = ''; btn.disabled = true;
     try {
-      const nick = await lbJoin(document.getElementById('lbNick').value);
+      const nick = await lbJoin(document.getElementById('lbNick').value, form.parentElement);
       toast(`Welcome, <b>${esc(nick)}</b>! Solve exercises to collect points.`);
       renderLeaderboard(app, { setTitle, toast, openSettings });
     } catch (e) { err.textContent = e.text || msg(e.code); btn.disabled = false; }
@@ -206,7 +213,7 @@ export function wireLbSettings(d, { rerender, toast, after }) {
     const err = d.querySelector('[data-lberr]');
     err.textContent = '';
     try {
-      const nick = await lbJoin(form.nick.value);
+      const nick = await lbJoin(form.nick.value, form.parentElement);
       toast(form.dataset.lbform === 'join' ? `You joined the leaderboard as <b>${esc(nick)}</b>.` : `Nickname changed to <b>${esc(nick)}</b>.`);
       rerender(); after();
     } catch (e) { err.textContent = e.text || msg(e.code); }

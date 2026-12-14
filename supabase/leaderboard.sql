@@ -98,6 +98,7 @@ end $$;
 -- ---------- functions the site calls ----------
 
 drop function if exists public.lb_join(text, text);
+drop function if exists public.lb_join(text, text, text); -- spam-guard.sql version: run spam-guard.sql again after this file
 create function public.lb_join(p_token text, p_nick text) returns json
 language plpgsql security definer set search_path = '' as $$
 declare

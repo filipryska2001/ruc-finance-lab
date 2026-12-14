@@ -1133,3 +1133,7 @@ html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
 .studylink a { font-weight: 600; color: var(--sage-ink); }
 .recapbody h2.recaplec { margin: 1.2em 0 .2em; font-size: 1.15rem; color: var(--ink); border-bottom: 1px solid var(--line2); padding-bottom: 4px; }
 .recapbody h2.recaplec:first-of-type { margin-top: .4em; }
+
+/* "I am human" check (Cloudflare Turnstile): only shows when Cloudflare needs a click */
+.tsbox { margin-top: 10px; min-height: 0; }
+.tsbox:empty { display: none; }

@@ -27,6 +27,7 @@ alter table public.rfl_reports enable row level security;
 revoke all on public.rfl_reports from anon, authenticated;
 
 drop function if exists public.rfl_report(text, bigint, text, text, text);
+drop function if exists public.rfl_report(text, bigint, text, text, text, text); -- spam-guard.sql version: run spam-guard.sql again after this file
 create function public.rfl_report(p_place text, p_seed bigint, p_kind text, p_message text, p_page text default null)
 returns json language plpgsql security definer set search_path = '' as $$
 declare
