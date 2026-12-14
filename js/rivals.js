@@ -4,14 +4,9 @@
 // `ago` = how many days ago they "last practised" (keeps the dates fresh).
 export const RIVALS = [
   { nickname: 'the cheater', points: 124, ago: 0 },
-  { nickname: 'mk', points: 47, ago: 1 },
   { nickname: 'ME', points: 41, ago: 0 },
-  { nickname: 'coffee pls', points: 36, ago: 2 },
   { nickname: 'Test', points: 29, ago: 1 },
-  { nickname: 'not telling', points: 23, ago: 3 },
-  { nickname: 'finance hater', points: 17, ago: 2 },
   { nickname: 's.', points: 11, ago: 4 },
-  { nickname: 'ana b', points: 6, ago: 5 },
 ];
 
 export const isRivalName = (nick) => RIVALS.some((r) => r.nickname.toLowerCase() === String(nick).trim().toLowerCase());
