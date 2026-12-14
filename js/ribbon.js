@@ -43,7 +43,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 
 export function buildRibbon(view, FUNC_HELP) {
   const rb = h(`<div class="ribbon" role="toolbar" aria-label="Spreadsheet tools">
-    <div class="rbtabs" role="tablist"><button type="button" role="tab" class="on" data-tab="home">Home</button><button type="button" role="tab" data-tab="insert">Insert</button><button type="button" role="tab" data-tab="formulas">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
+    <div class="rbtabs" role="group" aria-label="Ribbon tabs"><button type="button" class="on" data-tab="home" aria-pressed="true">Home</button><button type="button" data-tab="insert" aria-pressed="false">Insert</button><button type="button" data-tab="formulas" aria-pressed="false">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
     <div class="rbpane" data-pane="home">
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-act="paste" title="Paste (Ctrl+V)">${ico.paste}<span>Paste</span></button>
@@ -124,7 +124,7 @@ export function buildRibbon(view, FUNC_HELP) {
     const b = e.target.closest('button');
     if (!b || !rb.contains(b)) return;
     if (b.dataset.tab) {
-      rb.querySelectorAll('.rbtabs [data-tab]').forEach((t) => t.classList.toggle('on', t === b));
+      rb.querySelectorAll('.rbtabs [data-tab]').forEach((t) => { t.classList.toggle('on', t === b); t.setAttribute('aria-pressed', String(t === b)); });
       rb.querySelectorAll('.rbpane').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.tab));
       rb.classList.remove('folded'); closeMenu(); return;
     }

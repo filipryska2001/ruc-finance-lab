@@ -143,7 +143,8 @@ ${cfTable(['Machine A', 'Machine B'], [A, B])}<p>Calculate the NPV and IRR of ea
       steps: [
         { t: 'NPV of machine A: discount its cash flows of years 1 and later, then add the (negative) cost of year 0', x: `=NPV(${k}, B4:B${T + 3}) + B3`, v: n(va) },
         { t: 'NPV of machine B in the same way', x: `=NPV(${k}, C4:C${T + 3}) + C3`, v: n(vb) },
-        { t: 'IRR of each machine: the rate that makes its NPV zero. Include year 0 in the range', x: `=IRR(B3:B${T + 3})  and  =IRR(C3:C${T + 3})`, v: `${p(ia)} and ${p(ib)}` },
+        { t: 'IRR of machine A: the rate that makes its NPV zero. Include year 0 in the range', x: `=IRR(B3:B${T + 3})`, v: p(ia) },
+        { t: 'IRR of machine B, the same way', x: `=IRR(C3:C${T + 3})`, v: p(ib) },
         { t: `${conflict ? 'The two rules disagree: ' + (ia > ib ? 'A' : 'B') + ' has the higher IRR, but ' + (va > vb ? 'A' : 'B') + ' has the higher NPV. ' : 'Both rules point to the same machine. '}Choose <b>${va > vb ? 'A' : 'B'}</b>, because it has the higher NPV: it adds ${n(best)} of value. The IRR can point to the wrong project, because it does not look at how much money is involved or when it comes.` },
       ],
     };

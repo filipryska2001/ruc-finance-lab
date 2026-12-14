@@ -810,6 +810,7 @@ function wireNotes(k) {
   let timer;
   const store = () => {
     clearTimeout(timer);
+    if (!ta.isConnected) return; // this exercise is no longer on screen: an old copy must not overwrite newer notes
     const t = ta.value.replace(/\s+$/, '');
     if (t) notes[k] = { t, at: Date.now() }; else delete notes[k];
     save(NKEY, notes);
