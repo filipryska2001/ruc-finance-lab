@@ -1067,6 +1067,8 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
 .gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }
+/* a group that turns on the spot, around the middle of the animal (koi turning round) */
+.gh-critters .gh-turn { transform-box: fill-box; transform-origin: 50% 50%; }
 /* wing beats drawn from slow-motion films.
    Butterflies follow Filip's reference video, frame by frame: seen a little from the side, the wings rest up together
    for about a third of the beat, snap down to just below flat and rise again. Each wing's width is cos(angle ∓ view),

@@ -501,7 +501,7 @@ export function makeScene(L) {
     const koi = [];
     for (let k = 0; k < 5; k++) { const dir = r() < .5 ? 1 : -1; const [c, c2] = pick([['#f7f3ea', '#e2452a'], ['#f08a2a', '#f7f3ea'], ['#f7f3ea', '#1d1d1d'], ['#f6b04a', '#e2452a']]);
       const kx = fx + R(-pw * .5, pw * .5), ky = pondY + R(-pw * .1, pw * .1);
-      koi.push(pet('koi', kx, ky, mover(kx, ky, `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
+      koi.push(pet('koi', kx, ky, mover(kx, ky, `<g class="gh-turn"><g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
     koiLayer = (`<mask id="ghpond" maskUnits="userSpaceOnUse" x="${f(fx - pw)}" y="${f(pondY - pw * .25)}" width="${f(pw * 2)}" height="${f(pw * .5)}"><ellipse cx="${f(fx)}" cy="${f(pondY)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" fill="#fff"/><g class="gh-maskpads">${pondPads}</g></mask><g class="gh-inwater" mask="url(#ghpond)">${koi.join('')}</g>`);
   }
   if (an.includes('frog')) {
@@ -625,12 +625,19 @@ const REACT = {
   hummingbird: (s, el) => { const d = +el.dataset.dir || 1, cx = -44 * d, cy = -10;
     return { dur: 2800, wings: 1.8, burst: 2800, k: frames([[0, 0, 0], [.12, cx, cy], [.22, cx - 28, cy - 6], [.32, cx, cy + 14], [.42, cx + 28, cy - 6], [.52, cx, cy + 14], [.62, cx - 28, cy - 6], [.74, cx, cy], [1, 0, 0]]) }; },
   bee: (s) => { const pts = [[0, 0, 0]]; for (let i = 1; i <= 16; i++) { const a = Math.PI / 2 + s * i * Math.PI * 2 / 8; pts.push([i / 17, 26 * Math.cos(a), -26 + 26 * Math.sin(a)]); } pts.push([1, 0, 0]); return { dur: 1700, wings: 2, burst: 1700, k: frames(pts) }; },
-  dragonfly: (s) => ({ dur: 2400, wings: 1.6, burst: 2400, k: frames([[0, 0, 0], [.1, 110 * s, -22], [.4, 112 * s, -26], [.5, 70 * s, -64], [.62, 66 * s, -62], [1, 0, 0]]) }),
+  // the dragonfly always darts the way its head points (it is drawn looking right), hovers, and drifts back
+  dragonfly: () => ({ dur: 2400, wings: 1.6, burst: 2400, k: frames([[0, 0, 0], [.1, 110, -22], [.4, 112, -26], [.5, 70, -64], [.62, 66, -62], [1, 0, 0]]) }),
   parrot: () => ({ dur: 1700, k: frames([[0, 0, 0], [.1, 0, -3, -8], [.2, 0, 0, 6], [.3, 0, -3, -8], [.4, 0, 0, 6], [.55, 0, -14, 0, .96, 1.06], [.68, 0, 0, 0, 1.04, .96], [.8, 0, -2, -4], [1, 0, 0, 0]]) }),
-  koi: (s, el) => { const d = +el.dataset.dir || 1; return { dur: 3200, ripple: true, k: frames([[0, 0, 0], [.04, 0, 0, 28 * d], [.08, 6 * d, 0, -10 * d], [.25, 96 * d, 0, 0], [1, 0, 0, 0]]) }; },
+  // Koi: a C-shaped escape start and a dart forward. A fish cannot swim backwards to where it was, so it comes home in a
+  // loop: it turns round in a curve, swims back head first and turns again (turn = the body's heading along the loop).
+  koi: (s, el) => { const d = +el.dataset.dir || 1;
+    const loop = [[.2, 96, 0, 0], [.3, 122, -4, -40], [.38, 128, -11, -100], [.46, 112, -16, -170], [.66, 30, -16, -185], [.76, -8, -13, -215], [.84, -22, -6, -275], [.92, -14, -1, -330], [1, 0, 0, -360]];
+    return { dur: 5200, ripple: true, k: frames([[0, 0, 0], [.03, 0, 0, 28 * d], [.06, 6 * d, 0, -10 * d], ...loop.map(([t, x, y]) => [t, x * d, y, 0])]),
+      turn: [{ offset: 0, transform: 'rotate(0deg)' }, ...loop.map(([t, , , a]) => ({ offset: t, transform: `rotate(${a * d}deg)` }))] }; },
   frog: (s) => ({ dur: 2600, ripple: true, k: frames([[0, 0, 0], [.08, 0, 2, 0, 1.06, .86], [.22, 22 * s, -42, -14 * s, .94, 1.1], [.36, 44 * s, 0, 0, 1.1, .86], [.44, 44 * s, 0, 0], [.7, 44 * s, 0, 0], [.82, 22 * s, -26, 10 * s], [.94, 0, 0, 0, 1.06, .9], [1, 0, 0, 0]]) }),
   gecko: (s, el) => { const a = (+el.dataset.a || 0) * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
-    return { dur: 2800, k: frames([[0, 0, 0], [.12, 60 * ux, 60 * uy], [.55, 60 * ux, 60 * uy], [1, 0, 0]]) }; },
+    // a short dash forward and a pause, then it turns round, walks back head first and turns again (it never walks backwards)
+    return { dur: 4200, k: frames([[0, 0, 0, 0], [.09, 60 * ux, 60 * uy, 0], [.4, 60 * ux, 60 * uy, 0], [.5, 60 * ux, 60 * uy, 180], [.78, 0, 0, 180], [.9, 0, 0, 360], [1, 0, 0, 360]]) }; },
   lizard: () => ({ dur: 1700, k: frames([[0, 0, 0], [.12, 0, -5, -4], [.24, 0, 0, 0], [.36, 0, -5, -4], [.48, 0, 0, 0], [.6, 0, -5, -4], [.72, 0, 0, 0], [1, 0, 0, 0]]) }),
 };
 // Moves an SVG group by its own transform attribute, frame by frame. Plain SVG transforms behave the same in every
@@ -676,12 +683,17 @@ function parrotClick(el) {
   tween(pr, [[0, 0, 0, -11, 1, 1, 1], [.12, -6, 40, -50, 1, 1, 1], [.7, -12, 360, -130, 1, 1, 1], [1, -14, 560, -170, 1, 1, 0]], 1500, 34, -4, fall);
   // take-off: a short drop and crouch, then the bird leans forward (it faces away from the page), opens its wings and climbs off
   el.classList.add('flying');
-  el.querySelectorAll('.gh-pwings').forEach((w) => w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 260, fill: 'forwards' }));
+  el.querySelectorAll('.gh-pwings').forEach((w) => w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 380, fill: 'forwards' }));
   // like the film: a jump up and forward, then the body flies level (head first, tail streaming behind) with a gentle climb
-  tween(bird, [[0, 0, 6, 0, 1, 1, 1], [.07, 0, 16, 0, 1.04, .9, 1], [.13, -14, -4, -40, 1, 1, 1], [.24, -60, -40, -72, 1, 1, 1], [.5, -230, -110, -78, 1, 1, 1], [.78, -430, -190, -78, .95, .95, 1], [1, -600, -250, -78, .9, .9, 0]], 3000, 4, -10);
+  // The perched bird looks towards the page, but it flies off the other way. So in the jump it turns round (the body is
+  // mirrored, sx goes from 1 to -1): now the head leads, the beak and belly point down and the long tail streams behind,
+  // like macaws filmed from the side. Before, it flew tail first on its back. The wings are mirrored back so they keep their beat.
+  el.querySelectorAll('.gh-pwings').forEach((w) => w.setAttribute('transform', 'translate(4 0) scale(-1 1) translate(-4 0)'));
+  tween(bird, [[0, 0, 6, 0, 1, 1, 1], [.07, 0, 16, 0, 1.04, .9, 1], [.1, -6, 8, -14, .15, .96, 1], [.13, -14, -4, -40, -1, 1, 1], [.24, -60, -40, -72, -1, 1, 1], [.5, -230, -110, -78, -1, 1, 1], [.78, -430, -190, -78, -.95, .95, 1], [1, -600, -250, -78, -.9, .9, 0]], 3000, 4, -10);
   // back on a new perch after a while
   setTimeout(() => {
     [pl, pr, bird].forEach((g) => { g._tw = null; g.removeAttribute('transform'); g.removeAttribute('opacity'); });
+    el.querySelectorAll('.gh-pwings').forEach((w) => w.removeAttribute('transform'));
     el.getAnimations({ subtree: true }).forEach((a) => { if (!a.animationName) a.cancel(); });
     el.classList.remove('flying'); delete el.dataset.gone; el._n = 0;
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
@@ -861,6 +873,7 @@ export function playWithAnimal(el, px, py = 0, touch = false) {
   // the frog jumps off its lily pad, so only the frog moves, not the leaf
   const mov = (el.dataset.kind === 'frog' && el.querySelector('.gh-frog')) || el;
   const a = mov.animate(p.k, { duration: p.dur, easing: 'ease-in-out' });
+  if (p.turn) el.querySelector('.gh-turn')?.animate(p.turn, { duration: p.dur, easing: 'ease-in-out' });
   if (p.wings) {
     const w = el.getAnimations({ subtree: true }).filter((x) => /ghBf|ghHum|ghBee|ghDf/.test(x.animationName || ''));
     w.forEach((x) => { x.playbackRate = p.wings; });
