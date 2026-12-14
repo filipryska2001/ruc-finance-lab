@@ -1187,7 +1187,7 @@ document.addEventListener('pointermove', (ev) => {
 document.addEventListener('click', (ev) => {
   const el = petTarget(ev); if (!el) return;
   if (document.documentElement.classList.contains('nomotion')) { toast('Turn the animations on (▶) to play with the animals.'); return; }
-  playWithAnimal(el, ev.clientX);
+  playWithAnimal(el, ev.clientX, ev.clientY, ev.pointerType === 'touch');
 });
 document.getElementById('themeBtn')?.addEventListener('click', () => {
   const root = document.documentElement;

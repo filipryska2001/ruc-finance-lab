@@ -1066,6 +1066,26 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 /* dragonflies: fore and hind wings beat out of step */
 .gh-dfw { animation: ghDf .14s linear infinite; } .gh-dfw.h { animation-delay: -.07s; }
 .gh-bob { transform-origin: center bottom; animation: ghBob 5s ease-in-out infinite; }
+/* running lizard: a trot (diagonal legs together), the body and tail bending from side to side */
+.gh-pet.running .gh-lzleg.a { animation: ghLzLeg .16s ease-in-out infinite alternate; }
+.gh-pet.running .gh-lzleg.b { animation: ghLzLeg .16s ease-in-out infinite alternate-reverse; }
+.gh-pet.running .gh-lzyaw { animation: ghLzYaw .32s ease-in-out infinite; }
+.gh-pet.running .gh-lztail { animation: ghLzTail .32s ease-in-out infinite; }
+@keyframes ghLzLeg { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+@keyframes ghLzYaw { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes ghLzTail { 0%, 100% { transform: translateX(-10px) rotate(14deg) translateX(10px); } 50% { transform: translateX(-10px) rotate(-14deg) translateX(10px); } }
+/* bee sting: a copy of the pointer that swells up with a red, puffy spot at the tip, then shrinks back */
+html.gh-stung, html.gh-stung * { cursor: none !important; }
+.gh-sting { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: transform; }
+.gh-stingin { position: relative; transform-origin: 3px 2px; }
+.gh-stingin svg { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.gh-welt { position: absolute; left: -3px; top: -4px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #ff8a7a 0 18%, #e5392b 42%, rgba(229,57,43,.55) 66%, rgba(229,57,43,0) 74%); transform-origin: 50% 50%; opacity: 0; }
+.gh-sting.touch svg { display: none; }
+.gh-sting.touch .gh-welt { left: -10px; top: -10px; width: 20px; height: 20px; }
+/* the macaw's wings beat only while it flies away (full strokes, the far wing a little behind) */
+.gh-pet.flying .gh-bob { animation: none; }
+.gh-pet.flying .gh-pflap { animation: ghPflap .26s ease-in-out infinite alternate; } .gh-pet.flying .gh-pflap.far { animation-delay: -.03s; }
+@keyframes ghPflap { from { transform: scaleY(1) rotate(-8deg); } to { transform: scaleY(-.75) rotate(10deg); } }
 .gh-frog { transform-origin: center bottom; animation: ghFrog 6s ease-in-out infinite; }
 @keyframes ghHover { to { transform: translate(var(--dx), var(--dy)); } }
 @keyframes ghBf0r { 0% { transform: scaleX(0.695); } 4% { transform: scaleX(0.697); } 8% { transform: scaleX(0.703); } 12% { transform: scaleX(0.712); } 16% { transform: scaleX(0.722); } 20% { transform: scaleX(0.731); } 24% { transform: scaleX(0.738); } 28% { transform: scaleX(0.743); } 32% { transform: scaleX(0.773); } 36% { transform: scaleX(0.929); } 40% { transform: scaleX(0.996); } 44% { transform: scaleX(0.851); } 48% { transform: scaleX(0.651); } 52% { transform: scaleX(0.624); } 56% { transform: scaleX(0.661); } 60% { transform: scaleX(0.687); } 64% { transform: scaleX(0.797); } 68% { transform: scaleX(0.921); } 72% { transform: scaleX(0.988); } 76% { transform: scaleX(1.000); } 80% { transform: scaleX(0.999); } 84% { transform: scaleX(0.985); } 88% { transform: scaleX(0.934); } 92% { transform: scaleX(0.841); } 96% { transform: scaleX(0.741); } 100% { transform: scaleX(0.695); } }
