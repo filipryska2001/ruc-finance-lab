@@ -427,6 +427,90 @@ html.filldrag, html.filldrag * { cursor: crosshair !important; user-select: none
 .hidden.ants, .hidden.fillbox { display: none; }
 .selstat b { color: var(--ink); font-weight: 600; }
 
+/* Excel-style ribbon above the sheet */
+.ribbon { position: relative; border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--head); font-size: .78rem; color: var(--ink); user-select: none; }
+.ribbon + .fbar { border-radius: 0; }
+.rbtabs { display: flex; align-items: center; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--line2); }
+.rbtabs button { font: inherit; font-weight: 500; font-size: .8rem; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 4px 12px 5px; cursor: pointer; }
+.rbtabs button:hover { color: var(--ink); }
+.rbtabs button.on { color: var(--sage-ink); border-bottom-color: var(--sage); font-weight: 600; }
+.rbtabs .rbfold { margin-left: auto; padding: 2px 8px; font-size: .9rem; transition: transform .2s; }
+.ribbon.folded .rbfold { transform: rotate(180deg); }
+.ribbon.folded .rbpane { display: none; }
+.rbpane { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: stretch; gap: 0; padding: 5px 4px 2px; overflow-x: auto; scrollbar-width: thin; background: var(--field); border-radius: 0; }
+.rbpane.hidden { display: none; }
+.rbg { display: flex; flex-direction: column; justify-content: space-between; padding: 0 8px; border-right: 1px solid var(--line2); flex: none; }
+.rbg:last-child { border-right: 0; }
+.rbl { text-align: center; font-size: .68rem; color: var(--muted); padding: 3px 0 1px; white-space: nowrap; }
+.rbrow { display: flex; align-items: center; gap: 2px; }
+.rbstack { display: flex; flex-direction: column; gap: 3px; justify-content: center; flex: 1; }
+.rbcol { display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.rbsep { width: 1px; align-self: stretch; background: var(--line2); margin: 2px 3px; }
+.ribbon button:not(.rbtabs button) { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 3px 5px; min-height: 26px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; line-height: 1.1; }
+.ribbon button:not(.rbtabs button):hover { background: color-mix(in srgb, var(--sage) 12%, transparent); border-color: var(--line2); }
+.ribbon button.on, .ribbon button.open { background: color-mix(in srgb, var(--sage) 22%, transparent); border-color: color-mix(in srgb, var(--sage) 45%, transparent); }
+.ribbon button.big { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 7px; min-width: 52px; height: 100%; min-height: 54px; text-align: center; }
+.ribbon button.big svg { width: 22px; height: 22px; }
+.ribbon button.big span { font-size: .72rem; }
+.ribbon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ribbon button.txt { min-width: 26px; justify-content: center; font-size: .84rem; }
+.ribbon button.txt sup, .ribbon button.txt sub { font-size: .6rem; }
+.ribbon button em { font-style: normal; font-size: .6rem; color: var(--muted); }
+.ribbon .fnico { font-size: 1.05rem; font-family: Georgia, serif; color: var(--sage-ink); line-height: 22px; height: 22px; }
+.ribbon select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; height: 26px; max-width: 120px; }
+.ribbon select[data-set="fs"] { width: 52px; }
+.ribbon select.wide { width: 128px; max-width: none; }
+.swbtn { position: relative; }
+.swbtn .sw { position: absolute; left: 5px; right: 16px; bottom: 2px; height: 3px; border-radius: 2px; }
+.rbmenu { position: absolute; z-index: 30; min-width: 180px; max-width: 320px; max-height: 340px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,42,42,.16); padding: 4px; }
+.rbmenu.hidden { display: none; }
+.ribbon .mi, .fxdlg .mi { display: flex; width: 100%; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 7px; padding: 6px 10px; cursor: pointer; min-height: 0; }
+.ribbon .mi:hover, .fxdlg .mi:hover { background: var(--sage2); border-color: transparent; }
+.mi.fn { flex-direction: column; align-items: flex-start; gap: 1px; white-space: normal; }
+.mi.fn b { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; }
+.mi.fn span { color: var(--muted); font-size: .76rem; }
+.pal { display: grid; grid-template-columns: repeat(10, 18px); gap: 4px; padding: 6px; }
+.ribbon .pal button { width: 18px; height: 18px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 3px; }
+.ribbon .pal button:hover { outline: 2px solid var(--sage); outline-offset: 1px; }
+.fxsearch { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); margin: 6px 0; }
+.fxlist { max-height: 46vh; overflow: auto; border: 1px solid var(--line2); border-radius: 8px; padding: 4px; }
+/* narrow sheet or small screen: the ribbon is one row that scrolls sideways, without the group names */
+.sheet { container: sheet / inline-size; }
+@container sheet (max-width: 600px) {
+  .rbpane { flex-wrap: nowrap; }
+  .rbl { display: none; }
+  .ribbon button.big { min-height: 44px; min-width: 44px; }
+  .ribbon button.big span { display: none; }
+  .ribbon select.wide { width: 110px; }
+}
+
+/* cell formats */
+table.grid td.fb input, table.grid td.fb .cv { font-weight: 700; }
+table.grid td.fi input, table.grid td.fi .cv { font-style: italic; }
+table.grid td.fu input, table.grid td.fu .cv { text-decoration: underline; }
+table.grid td.fs input, table.grid td.fs .cv { text-decoration: line-through; }
+table.grid td.fu.fs input, table.grid td.fu.fs .cv { text-decoration: underline line-through; }
+table.grid td.al-l input, table.grid td.al-l.sel input { text-align: left; }
+table.grid td.al-c input, table.grid td.al-c.sel input { text-align: center; }
+table.grid td.al-r input, table.grid td.al-r.sel input { text-align: right; }
+table.grid td.al-l .cv { text-align: left; } table.grid td.al-c .cv { text-align: center; } table.grid td.al-r .cv { text-align: right; }
+table.grid td.num:not(.al-l):not(.al-c) .cv { text-align: right; }
+table.grid td { position: relative; }
+table.grid td.va input { position: absolute; left: 0; right: 0; }
+table.grid td.va-t input { top: 0; }
+table.grid td.va-b input { bottom: 0; }
+table.grid td.va-m input { top: 50%; transform: translateY(-50%); }
+table.grid td.va { height: 28px; }
+/* wrapped text: a text block that breaks lines; the input shows only while you edit */
+table.grid td.wrap .cv { display: block; padding: 5px 7px; white-space: pre-wrap; word-break: break-word; font: 13.5px "DM Sans", system-ui, sans-serif; color: var(--ink); min-height: 1.2em; line-height: 1.3; }
+table.grid td.wrap input { position: absolute; inset: 0; height: 100%; color: transparent; }
+table.grid td.wrap input:focus { color: var(--ink); background: var(--field); z-index: 1; }
+table.grid td.wrap.va input { transform: none; top: 0; }
+table.grid td.mhide { display: none; }
+table.grid td.merged input { height: 100%; }
+table.grid td.merged:not(.wrap) input { position: absolute; inset: 0; }
+.sheet.showf table.grid td input { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; text-align: left; }
+
 .suggest { position: absolute; z-index: 20; min-width: 280px; max-width: 360px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,42,42,.14); padding: 4px; font-size: .85rem; }
 .sug { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
 .sug b { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; }

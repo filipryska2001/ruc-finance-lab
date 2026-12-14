@@ -3,7 +3,7 @@
 // with their own spreadsheet cells (formulas kept live), their answers, the correct answers and the solution.
 import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
-import { SheetModel, parseLiteral, parse, closeBrackets } from './sheet.js';
+import { SheetModel, parseLiteral, parse, closeBrackets, cleanFmt } from './sheet.js';
 
 // ---------- tiny zip writer (stored, no compression) ----------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -37,40 +37,101 @@ const x = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;
 const colName = (i) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 // styles: 0 normal, 1 bold, 2 title, 3 percent, 4 two decimals, 5 wrapped text, 6 table header, 7 green, 8 red, 9 muted, 10 section heading
 const S = { bold: 1, title: 2, pct: 3, num2: 4, wrap: 5, head: 6, ok: 7, bad: 8, muted: 9, section: 10 };
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="7"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF2F5D50"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF2F7A55"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFB2513A"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6E7571"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFC47B5C"/><name val="Calibri"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EBE4"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+// The fixed styles above, plus one style per format the student gave their own cells (bold, fill, borders, number format ...).
+const BASE = {
+  fonts: [
+  '<font><sz val="11"/><name val="Calibri"/></font>',
+  '<font><b/><sz val="11"/><name val="Calibri"/></font>',
+  '<font><b/><sz val="16"/><color rgb="FF2F5D50"/><name val="Calibri"/></font>',
+  '<font><b/><sz val="11"/><color rgb="FF2F7A55"/><name val="Calibri"/></font>',
+  '<font><b/><sz val="11"/><color rgb="FFB2513A"/><name val="Calibri"/></font>',
+  '<font><i/><sz val="10"/><color rgb="FF6E7571"/><name val="Calibri"/></font>',
+  '<font><b/><sz val="12"/><color rgb="FFC47B5C"/><name val="Calibri"/></font>',
+],
+  fills: [
+  '<fill><patternFill patternType="none"/></fill>',
+  '<fill><patternFill patternType="gray125"/></fill>',
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFE3EBE4"/><bgColor indexed="64"/></patternFill></fill>',
+],
+  borders: ['<border><left/><right/><top/><bottom/><diagonal/></border>'],
+  xfs: [
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+  '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>',
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>',
+  '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+  '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+  '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+  '<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+],
+};
+let book = null;
+function newBook() { book = { fonts: [...BASE.fonts], fills: [...BASE.fills], borders: [...BASE.borders], xfs: [...BASE.xfs], numFmts: [], seen: new Map() }; return book; }
+const idx = (arr, item) => { let i = arr.indexOf(item); if (i < 0) { arr.push(item); i = arr.length - 1; } return i; };
+const argb = (hex) => `FF${hex.slice(1).toUpperCase()}`;
+// Excel number format code for a format from the ribbon
+function numFmtCode(f) {
+  const dp = f.dp ?? 2, d = dp ? '.' + '0'.repeat(dp) : '';
+  if (f.nf === 'num') return `#,##0${d}`;
+  if (f.nf === 'pct') return `0${d}%`;
+  if (f.nf === 'sci') return `0${d}E+00`;
+  if (f.nf === 'cur') { const sym = f.sym || 'kr'; return sym === 'kr' ? `#,##0${d} "kr"` : `"${sym}"#,##0${d}`; }
+  return null;
+}
+// style index for a student's cell format (pct = the value was typed with a % sign)
+function cellStyle(f, pct) {
+  if (!book) newBook();
+  f = f || {};
+  const key = JSON.stringify([f, !!pct]);
+  if (book.seen.has(key)) return book.seen.get(key);
+  let numFmtId = 0;
+  if (f.nf === 'txt') numFmtId = 49;
+  else if (f.nf) { const code = numFmtCode(f); let k = book.numFmts.indexOf(code); if (k < 0) { book.numFmts.push(code); k = book.numFmts.length - 1; } numFmtId = 164 + k; }
+  else if (pct) numFmtId = 10;
+  const fontId = f.b || f.i || f.u || f.s || f.color || f.font || f.fs
+    ? idx(book.fonts, `<font>${f.b ? '<b/>' : ''}${f.i ? '<i/>' : ''}${f.s ? '<strike/>' : ''}${f.u ? '<u/>' : ''}<sz val="${f.fs || 11}"/>${f.color ? `<color rgb="${argb(f.color)}"/>` : ''}<name val="${x(f.font || 'Calibri')}"/></font>`)
+    : 0;
+  const fillId = f.fill ? idx(book.fills, `<fill><patternFill patternType="solid"><fgColor rgb="${argb(f.fill)}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
+  const side = (tag, v) => (v ? `<${tag} style="${v === 2 ? 'medium' : 'thin'}"><color auto="1"/></${tag}>` : `<${tag}/>`);
+  const borderId = f.bl || f.br || f.bt || f.bb ? idx(book.borders, `<border>${side('left', f.bl)}${side('right', f.br)}${side('top', f.bt)}${side('bottom', f.bb)}<diagonal/></border>`) : 0;
+  const al = [f.al ? `horizontal="${{ l: 'left', c: 'center', r: 'right' }[f.al]}"` : '', f.va ? `vertical="${{ t: 'top', m: 'center', b: 'bottom' }[f.va]}"` : '', f.wrap ? 'wrapText="1"' : ''].filter(Boolean).join(' ');
+  const xf = `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${numFmtId ? ' applyNumberFormat="1"' : ''}${fontId ? ' applyFont="1"' : ''}${fillId ? ' applyFill="1"' : ''}${borderId ? ' applyBorder="1"' : ''}${al ? ` applyAlignment="1"><alignment ${al}/></xf>` : '/>'}`;
+  const out = idx(book.xfs, xf);
+  book.seen.set(key, out);
+  return out;
+}
+function stylesXml() {
+  const b = book || newBook();
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${b.numFmts.length ? `<numFmts count="${b.numFmts.length}">${b.numFmts.map((c, i) => `<numFmt numFmtId="${164 + i}" formatCode="${x(c)}"/>`).join('')}</numFmts>` : ''}
+<fonts count="${b.fonts.length}">${b.fonts.join('')}</fonts>
+<fills count="${b.fills.length}">${b.fills.join('')}</fills>
+<borders count="${b.borders.length}">${b.borders.join('')}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="11">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
-<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-</cellXfs>
+<cellXfs count="${b.xfs.length}">${b.xfs.join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
+}
 
 // A sheet is a sparse map { 'A1': cell }, cell = { v: number|string, f?: formula without '=', s?: style index }
 class WS {
-  constructor(name) { this.name = name; this.cells = {}; this.widths = {}; }
+  constructor(name) { this.name = name; this.cells = {}; this.widths = {}; this.heights = {}; this.merges = []; }
+  // a style on a cell that may be empty (fill, borders)
+  style(col, row, s) { const k = colName(col) + (row + 1); if (this.cells[k]) this.cells[k].s = s; else this.cells[k] = { v: '', s, col, row, blank: true }; return this; }
   set(col, row, v, s, f) { if (v === '' || v == null) { if (!f) return this; } this.cells[colName(col) + (row + 1)] = { v, s, f, col, row }; return this; }
   width(col, w) { this.widths[col] = w; return this; }
   xml() {
     const rows = {};
     Object.values(this.cells).forEach((c) => { (rows[c.row] = rows[c.row] || []).push(c); });
+    Object.keys(this.heights).forEach((r) => { rows[r] = rows[r] || []; });
     const cols = Object.keys(this.widths).map(Number).sort((a, b) => a - b).map((c) => `<col min="${c + 1}" max="${c + 1}" width="${this.widths[c]}" customWidth="1"/>`).join('');
     const body = Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => {
       const cs = rows[r].sort((a, b) => a.col - b.col).map((c) => {
         const ref = colName(c.col) + (r + 1), st = c.s ? ` s="${c.s}"` : '';
+        if (c.blank) return `<c r="${ref}"${st}/>`;
         if (c.f) {
           const cached = typeof c.v === 'number' && isFinite(c.v) ? `<v>${c.v}</v>` : '';
           return `<c r="${ref}"${st}><f>${x(c.f)}</f>${cached}</c>`;
@@ -78,10 +139,11 @@ class WS {
         if (typeof c.v === 'number' && isFinite(c.v)) return `<c r="${ref}"${st}><v>${c.v}</v></c>`;
         return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${x(c.v)}</t></is></c>`;
       }).join('');
-      return `<row r="${r + 1}">${cs}</row>`;
+      const ht = this.heights[r] ? ` ht="${this.heights[r]}" customHeight="1"` : '';
+      return `<row r="${r + 1}"${ht}>${cs}</row>`;
     }).join('');
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${body}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${body}</sheetData>${this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}</worksheet>`;
   }
 }
 
@@ -98,7 +160,7 @@ function workbook(sheets) {
     { name: '_rels/.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
     { name: 'xl/workbook.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-    { name: 'xl/styles.xml', text: STYLES },
+    { name: 'xl/styles.xml', text: stylesXml() },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: s.xml() })),
   ];
   return zip(files);
@@ -135,23 +197,33 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
   const ws = new WS(name);
   const raw = st?.sheet || {};
   const model = new SheetModel(raw);
+  // the student's own formats from the ribbon (saved data, so cleaned first)
+  const fmt = {}, merges = [];
+  Object.entries(st?.fmt || {}).forEach(([k, v]) => { if (/^[A-Z]\d{1,3}$/.test(k)) { const c = cleanFmt(v); if (Object.keys(c).length) fmt[k] = c; } });
+  (Array.isArray(st?.fmt?._m) ? st.fmt._m : []).forEach((g) => { if (g && [g.c1, g.r1, g.c2, g.r2].every((n) => Number.isInteger(n) && n >= 0 && n < 200) && g.c2 < 26 && (g.c2 > g.c1 || g.r2 > g.r1)) merges.push(g); });
   for (const ref in raw) {
     const m = ref.match(/^([A-Z])(\d+)$/); if (!m) continue;
     const col = m[1].charCodeAt(0) - 65, row = +m[2] - 1, r = closeBrackets(raw[ref]);
     let v; try { v = model.value(ref); } catch (_) { v = ''; }
     // a formula our sheet cannot read (like "=PV(") would make Excel refuse the file, so it goes in as text
     let ok = r[0] === '='; if (ok) { try { parse(r.slice(1)); } catch (_) { ok = false; } }
-    if (ok) ws.set(col, row, typeof v === 'number' ? v : '', 0, toExcelFormula(r));
-    else if (r[0] === '=') ws.set(col, row, r, 0);
+    const f = fmt[ref];
+    if (ok) ws.set(col, row, typeof v === 'number' ? v : '', f ? cellStyle(f) : 0, toExcelFormula(r));
+    else if (r[0] === '=') ws.set(col, row, r, f ? cellStyle(f) : 0);
     else {
-      const lit = parseLiteral(r);
-      if (typeof lit === 'number') ws.set(col, row, lit, /%\s*$/.test(r) ? S.pct : 0);
-      else ws.set(col, row, lit, col === 0 ? 0 : 0);
+      const lit = parseLiteral(r), pct = typeof lit === 'number' && /%\s*$/.test(r);
+      if (f && f.nf === 'txt') ws.set(col, row, r, cellStyle(f));
+      else ws.set(col, row, lit, f ? cellStyle(f, pct) : pct ? S.pct : 0);
     }
   }
+  // formats on empty cells (fill, borders), merged cells and row heights
+  for (const ref in fmt) { const m = ref.match(/^([A-Z])(\d+)$/); if (m && !(ref in raw)) ws.style(m[1].charCodeAt(0) - 65, +m[2] - 1, cellStyle(fmt[ref])); }
+  merges.forEach((g) => ws.merges.push(`${colName(g.c1)}${g.r1 + 1}:${colName(g.c2)}${g.r2 + 1}`));
+  Object.entries(st?.sizes?.rows || {}).forEach(([i, px]) => { if (+px > 0) ws.heights[+i] = Math.round(+px * 0.75 * 10) / 10; });
   // the student's own column widths (px / 7 ≈ Excel width units); the question etc. go right of the last used column
   let lastCol = 7;
-  for (const ref in raw) { const m = ref.match(/^([A-Z])\d+$/); if (m) lastCol = Math.max(lastCol, m[1].charCodeAt(0) - 65); }
+  for (const ref of [...Object.keys(raw), ...Object.keys(fmt)]) { const m = ref.match(/^([A-Z])\d+$/); if (m) lastCol = Math.max(lastCol, m[1].charCodeAt(0) - 65); }
+  merges.forEach((g) => { lastCol = Math.max(lastCol, g.c2); });
   for (let c = 0; c <= lastCol; c++) { const px = st?.sizes?.cols?.[c]; ws.width(c, px ? Math.max(4, Math.round(px / 7)) : c === 0 ? 26 : 14); }
   const J = lastCol + 2; let r = 0;
   ws.width(J - 1, 3); ws.width(J, 34); ws.width(J + 1, 18); ws.width(J + 2, 18); ws.width(J + 3, 12);
@@ -200,6 +272,7 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
 
 // ---------- public: build and download the workbook for one lecture ----------
 export function downloadLectureWorkbook(l, { progress, state, tests }) {
+  newBook();
   const sheets = [];
   const summary = new WS('Summary');
   sheets.push(summary);
@@ -278,6 +351,7 @@ export function downloadLectureWorkbook(l, { progress, state, tests }) {
 // ---------- public: one exercise, straight from the exercise page ----------
 // The student's spreadsheet (formulas kept), the question, their answers, their notes, the solution, and the lecture formulas.
 export function downloadExerciseWorkbook(l, e, ex, st, notes) {
+  newBook();
   const today = new Date().toISOString().slice(0, 10);
   const { ws } = exerciseSheet(e.title, e.title, ex, st, `${SITE.name} · Lecture ${l.n} · ${e.ch} · downloaded ${today}`, notes);
   const recap = new WS('Formulas');
@@ -298,4 +372,4 @@ export function downloadExerciseWorkbook(l, e, ex, st, notes) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-export const _test = { workbook, WS, exerciseSheet, zip };
+export const _test = { workbook, WS, exerciseSheet, zip, newBook, stylesXml };

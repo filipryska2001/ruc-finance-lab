@@ -209,9 +209,9 @@ export function renderExam(app, opts) {
 
     // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
-    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); }, { sizes: cur.sizes, onSizes: (sz) => { cur.sizes = JSON.parse(JSON.stringify(sz)); persist(); } });
+    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); }, { sizes: cur.sizes, onSizes: (sz) => { cur.sizes = JSON.parse(JSON.stringify(sz)); persist(); }, fmt: cur.fmt, onFmt: (f) => { cur.fmt = JSON.parse(JSON.stringify(f)); persist(); } });
     wireLayout(app.querySelector('.examgrid'), 'exam');
-    document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; snapRefs(); persist(); };
+    document.getElementById('clearBtn').onclick = () => { view.setAll({}); view.resetFmt(); cur.sheet = {}; snapRefs(); persist(); };
     app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`${NAME} (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
     app.querySelectorAll('.loadData').forEach((b) => b.onclick = () => {
       const raw = {};
