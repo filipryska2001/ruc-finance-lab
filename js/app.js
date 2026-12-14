@@ -804,6 +804,8 @@ function renderExercise(l, e) {
   document.getElementById('newBtn').onclick = newNumbers;
   document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} · ${e.title} (${e.id})`, st.seed);
   const toggleF = wireFormulas(l);
+  // practice exercises open with the formulas already showing, where there is room beside the exercise
+  if (window.matchMedia('(min-width: 1200px)').matches) toggleF(true);
   const prevEx = l.exercises[idx - 1];
   pageKeys = {
     f: toggleF, n: newNumbers, s: () => solBtn.click(),
@@ -932,7 +934,7 @@ document.addEventListener('keydown', (ev) => {
 function wireFormulas(l) {
   const dlg = document.getElementById('recapDlg');
   dlg.classList.add('drawer');
-  const toggle = () => { if (dlg.open) dlg.close(); else { dlg.show(); dlg.scrollTop = 0; document.getElementById('closeDlg').focus({ preventScroll: true }); document.body.classList.add('drawer-open'); } };
+  const toggle = (quiet) => { if (dlg.open) dlg.close(); else { const was = document.activeElement; dlg.show(); dlg.scrollTop = 0; if (quiet !== true) document.getElementById('closeDlg').focus({ preventScroll: true }); else if (was && was !== document.body) was.focus({ preventScroll: true }); else document.activeElement?.blur(); document.body.classList.add('drawer-open'); } };
   dlg.addEventListener('close', () => document.body.classList.remove('drawer-open'));
   dlg.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dlg.close(); });
   document.getElementById('recapBtn').onclick = toggle;

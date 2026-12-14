@@ -863,13 +863,25 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-zip { animation: ghDrift 8s ease-in-out infinite alternate; }
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
-.gh-flap { transform-origin: center; animation: ghFlap .35s ease-in-out infinite alternate; }
-.gh-buzz { transform-origin: center; transform-box: fill-box; animation: ghFlap .07s linear infinite alternate; }
+.gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }
+/* butterflies: slow upstroke closing the wings over the back, fast downstroke, short glide; the body lifts on each downstroke */
+.gh-bfw { animation: ghBfly var(--wd, .6s) infinite; }
+.gh-bfb { animation: ghBflyBody var(--wd, .6s) infinite; }
+/* hummingbird and bees: wings beat too fast to see, so they swing on the shoulder as a soft blur */
+.gh-hum { animation: ghHum .06s linear infinite alternate; }
+.gh-beew { animation: ghBeeL .05s linear infinite alternate; } .gh-beew.r { animation-name: ghBeeR; }
+/* dragonflies: fore and hind wings beat out of step */
+.gh-dfw { animation: ghDf .09s ease-in-out infinite alternate; } .gh-dfw.h { animation-delay: -.045s; }
 .gh-bob { transform-origin: center bottom; animation: ghBob 5s ease-in-out infinite; }
 .gh-frog { transform-origin: center bottom; animation: ghFrog 6s ease-in-out infinite; }
 @keyframes ghDrift { 0% { transform: translate(0, 0); } 33% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * -1)); } 66% { transform: translate(calc(var(--dx) * -.4), var(--dy)); } 100% { transform: translate(var(--dx), calc(var(--dy) * .3)); } }
 @keyframes ghHover { to { transform: translate(var(--dx), var(--dy)); } }
-@keyframes ghFlap { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
+@keyframes ghBfly { 0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 55% { transform: scaleX(.07); animation-timing-function: cubic-bezier(.2, 0, .3, 1); } 75% { transform: scaleX(1.04); animation-timing-function: ease-out; } 100% { transform: scaleX(1); } }
+@keyframes ghBflyBody { 0%, 55% { transform: translateY(1.5px); } 75% { transform: translateY(-2.5px); } 100% { transform: translateY(0); } }
+@keyframes ghHum { from { transform: rotate(-30deg); } to { transform: rotate(32deg); } }
+@keyframes ghBeeL { from { transform: rotate(-28deg); } to { transform: rotate(18deg); } }
+@keyframes ghBeeR { from { transform: rotate(28deg); } to { transform: rotate(-18deg); } }
+@keyframes ghDf { from { transform: scaleY(1) rotate(-6deg); } to { transform: scaleY(.55) rotate(6deg); } }
 @keyframes ghBob { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-8deg); } }
 @keyframes ghFrog { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(1.12); } }
 .gh-calm .gh-critters { opacity: calc(var(--gh-op) * .5); }
@@ -991,7 +1003,6 @@ html.still .podsvg { animation: none !important; }
 .btn.small::before, .btn.small::after { scale: .72; }
 .btn:disabled::before, .btn:disabled::after { opacity: .3; }
 /* lecture cards: each one grows a different plant out of its top edge, and ivy curls over the top-left corner */
-.card:hover { z-index: 2; }
 .card::after { width: 50px; height: 56px; right: 64px; top: -44px; background-image: url(../img/sprouts/fern.svg); }
 .card:hover::after { transform: scale(1.2) rotate(4deg); }
 .card:nth-child(9n+2)::after { background-image: url(../img/sprouts/monstera.svg); }

@@ -424,25 +424,34 @@ export function makeScene(L) {
     const C = { morpho: ['#2f8fe0', '#1b1f2a', '#7fd0ff'], monarch: ['#f08a24', '#1d1a18', '#ffc36a'], lemon: ['#f6d84a', '#6a5a2a', '#fff2a6'], pink: ['#ef8fb0', '#5a3040', '#ffd0e0'] }[sp];
     const up = (sx) => `<path d="M0 0 C${f(sx * w * .3)} ${f(-h * 1.1)} ${f(sx * w * 1.25)} ${f(-h * 1.05)} ${f(sx * w * 1.1)} ${f(-h * .2)} C${f(sx * w * .9)} ${f(h * .1)} ${f(sx * w * .4)} ${f(h * .05)} 0 0Z"`;
     const lo = (sx) => `<path d="M0 0 C${f(sx * w * .7)} ${f(h * .05)} ${f(sx * w * .95)} ${f(h * .55)} ${f(sx * w * .55)} ${f(h * .85)} C${f(sx * w * .3)} ${f(h * .95)} ${f(sx * w * .05)} ${f(h * .5)} 0 0Z"`;
-    let g = '<g class="gh-flap">';
+    // each wing turns on its hinge at the body: a slow upstroke that closes the wings above the back,
+    // a quick downstroke that opens them, then a short glide (seen in slow-motion photos of flying butterflies)
+    const d = R(.5, .75);
+    let g = `<g class="gh-bfb gh-pivot" style="--wd:${f(d)}s">`;
     for (const sx of [-1, 1]) {
-      g += `${up(sx)} fill="${C[1]}"/><g transform="scale(.8) translate(${f(sx * w * .05)} ${f(-h * .05)})">${up(sx)} fill="${C[0]}"/></g>`;
-      g += `${lo(sx)} fill="${C[1]}"/><g transform="scale(.78) translate(0 ${f(h * .04)})">${lo(sx)} fill="${C[0]}"/></g>`;
-      g += `<path d="M${f(sx * w * .2)} ${f(-h * .6)} Q${f(sx * w * .6)} ${f(-h * .7)} ${f(sx * w * .95)} ${f(-h * .35)}" stroke="${C[2]}" stroke-width="${f(w * .08)}" fill="none" opacity=".7"/>`;
-      if (sp === 'monarch') g += `<path d="M0 0 L${f(sx * w * .9)} ${f(-h * .5)} M0 0 L${f(sx * w * .6)} ${f(-h * .85)} M0 0 L${f(sx * w * .6)} ${f(h * .6)}" stroke="${C[1]}" stroke-width="${f(w * .06)}"/>`;
-      for (let q = 0; q < 4; q++) g += `<circle cx="${f(sx * w * (1.0 - q * .12))}" cy="${f(-h * (.2 + q * .2))}" r="${f(w * .05)}" fill="#fff"/>`;
+      let fore = `${up(sx)} fill="${C[1]}"/><g transform="scale(.8) translate(${f(sx * w * .05)} ${f(-h * .05)})">${up(sx)} fill="${C[0]}"/></g>`;
+      fore += `<path d="M${f(sx * w * .2)} ${f(-h * .6)} Q${f(sx * w * .6)} ${f(-h * .7)} ${f(sx * w * .95)} ${f(-h * .35)}" stroke="${C[2]}" stroke-width="${f(w * .08)}" fill="none" opacity=".7"/>`;
+      if (sp === 'monarch') fore += `<path d="M0 0 L${f(sx * w * .9)} ${f(-h * .5)} M0 0 L${f(sx * w * .6)} ${f(-h * .85)}" stroke="${C[1]}" stroke-width="${f(w * .06)}"/>`;
+      for (let q = 0; q < 4; q++) fore += `<circle cx="${f(sx * w * (1.0 - q * .12))}" cy="${f(-h * (.2 + q * .2))}" r="${f(w * .05)}" fill="#fff"/>`;
+      let hind = `${lo(sx)} fill="${C[1]}"/><g transform="scale(.78) translate(0 ${f(h * .04)})">${lo(sx)} fill="${C[0]}"/></g>`;
+      if (sp === 'monarch') hind += `<path d="M0 0 L${f(sx * w * .6)} ${f(h * .6)}" stroke="${C[1]}" stroke-width="${f(w * .06)}"/>`;
+      g += `<g class="gh-bfw gh-pivot" style="animation-delay:-${f(d * .06)}s">${hind}</g><g class="gh-bfw gh-pivot">${fore}</g>`;
     }
-    return g + '</g>';
+    return g;
   };
   const mover = (x, y, inner, dur, dx, dy, cls = 'gh-drift') => `<g transform="translate(${f(x)} ${f(y)})"><g class="${cls}" style="--dx:${f(dx)}px;--dy:${f(dy)}px;animation-duration:${f(dur)}s;animation-delay:${f(-R(0, dur))}s">${inner}</g></g>`;
   if (an.includes('butterflies')) for (let k = 0; k < 4 + Math.floor(r() * 3); k++) {
     const side = k % 2 ? 1 : -1, x = W / 2 + side * R(520, 760), y = R(vy * .5, H * .85), c = pick(['morpho', 'morpho', 'monarch', 'lemon', 'pink']), s = R(12, 18);
     const body = `<path d="M0 ${f(-s * .7)} V${f(s * .7)}" stroke="#4a3b30" stroke-width="${f(s * .18)}" stroke-linecap="round"/><path d="M0 ${f(-s * .7)} l-4 -6 M0 ${f(-s * .7)} l4 -6" stroke="#4a3b30" stroke-width="1" fill="none"/>`;
-    cr.push(mover(x, y, `<g transform="rotate(${f(R(-25, 25))})">${wingPair(c, s, s)}${body}</g>`, R(14, 24), R(-160, 160), R(-90, 90)));
+    cr.push(mover(x, y, `<g transform="rotate(${f(R(-25, 25))})">${wingPair(c, s, s)}${body}</g></g>`, R(14, 24), R(-160, 160), R(-90, 90)));
   }
   if (an.includes('hummingbird')) {
     const x = W / 2 + (r() < .5 ? -1 : 1) * R(560, 720), y = R(vy + 80, vy + 260);
-    const bird = `<g transform="scale(${L.vp < .5 ? 1 : -1} 1)"><path d="M-14 6 L-26 12 L-24 4Z" fill="#2f7d6a"/><ellipse cx="0" cy="0" rx="15" ry="8" transform="rotate(-20)" fill="#2fa38a"/><ellipse cx="2" cy="4" rx="9" ry="4" transform="rotate(-20)" fill="#e9f2df"/><circle cx="12" cy="-7" r="6" fill="#2f8f7a"/><path d="M12 -5 Q14 -2 10 0" fill="#d9465a"/><circle cx="14" cy="-8" r="1.3" fill="#1d2a26"/><path d="M17 -8 L36 -11" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round"/><ellipse class="gh-buzz" cx="-2" cy="-12" rx="6" ry="16" fill="#bfe6dc" opacity=".6"/></g>`;
+    // hovering like in photos: body tilted up, tail down, wings a fast blur beating forward and back from the shoulder
+    const wing = `<path d="M0 0 C-6 -10 -10 -24 -8 -36 C-4 -30 2 -16 3 -2Z" fill="#cfe9e0"/>`;
+    const bird = `<g transform="scale(${L.vp < .5 ? 1 : -1} 1) rotate(-38)"><path d="M-14 4 L-30 10 L-27 0 L-30 -6Z" fill="#256b5a"/><ellipse cx="0" cy="0" rx="15" ry="7.5" fill="#2fa38a"/><ellipse cx="3" cy="3.5" rx="9" ry="3.6" fill="#e9f2df"/><circle cx="13" cy="-3" r="6" fill="#2f8f7a"/><path d="M12 1 Q16 3 9 4" fill="#d9465a"/><circle cx="15" cy="-4.5" r="1.3" fill="#1d2a26"/><path d="M18 -4 L40 -6" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M2 -4 L-20 -34 Q4 -46 24 -30Z" fill="#e6f5ef" opacity=".28"/>
+      <g transform="translate(2 -4)"><g class="gh-hum gh-pivot" opacity=".75">${wing}</g></g></g>`;
     cr.push(mover(x, y, bird, 3.2, 8, -10, 'gh-hover'));
   }
   if (an.includes('parrot')) {
@@ -465,12 +474,12 @@ export function makeScene(L) {
   }
   if (an.includes('bees')) for (let k = 0; k < 5; k++) {
     const x = W / 2 + (k % 2 ? 1 : -1) * R(520, 760), y = R(vy + 60, H * .85);
-    const bee = `<ellipse class="gh-buzz" cx="-2" cy="-6" rx="3" ry="5" fill="#ffffff" opacity=".7"/><ellipse class="gh-buzz" cx="3" cy="-6" rx="3" ry="5" fill="#ffffff" opacity=".7"/><ellipse cx="0" cy="0" rx="7" ry="5" fill="#f2c335"/><path d="M-2 -4.6 V4.6 M2.5 -4 V4" stroke="#2a2420" stroke-width="2"/>`;
+    const bee = `<path d="M0 -3 L-9 -12 Q0 -17 9 -12Z" fill="#ffffff" opacity=".25"/><g transform="translate(-1 -3)"><g class="gh-beew gh-pivot"><ellipse cx="-2" cy="-5" rx="3" ry="5.5" transform="rotate(-15 -2 -5)" fill="#ffffff" opacity=".8"/></g></g><g transform="translate(1 -3)"><g class="gh-beew gh-pivot r"><ellipse cx="2" cy="-5" rx="3" ry="5.5" transform="rotate(15 2 -5)" fill="#ffffff" opacity=".8"/></g></g><ellipse cx="0" cy="0" rx="7" ry="5" fill="#f2c335"/><path d="M-2 -4.6 V4.6 M2.5 -4 V4" stroke="#2a2420" stroke-width="2"/>`;
     cr.push(mover(x, y, bee, R(6, 10), R(-60, 60), R(-30, 30), 'gh-zip'));
   }
   if (an.includes('dragonfly')) for (let k = 0; k < 2; k++) {
     const x = hasPond ? fx + R(-pw, pw) : W / 2 + R(-500, 500), y = (hasPond ? pondY : vy + 150) - R(40, 120);
-    const df = `<g transform="rotate(${f(R(-30, 30))})"><path d="M-22 0 H18" stroke="#3a7fc4" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="0" r="3.5" fill="#2f6aa6"/><g class="gh-buzz"><ellipse cx="6" cy="-8" rx="4" ry="12" transform="rotate(-20 6 -8)" fill="#dff1ff" opacity=".7"/><ellipse cx="6" cy="8" rx="4" ry="12" transform="rotate(20 6 8)" fill="#dff1ff" opacity=".7"/><ellipse cx="-2" cy="-7" rx="3.5" ry="10" transform="rotate(-35 -2 -7)" fill="#dff1ff" opacity=".7"/><ellipse cx="-2" cy="7" rx="3.5" ry="10" transform="rotate(35 -2 7)" fill="#dff1ff" opacity=".7"/></g></g>`;
+    const df = `<g transform="rotate(${f(R(-30, 30))})"><path d="M-22 0 H18" stroke="#3a7fc4" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="0" r="3.5" fill="#2f6aa6"/><g transform="translate(6 0)"><g class="gh-dfw gh-pivot"><ellipse cx="0" cy="-12" rx="3.6" ry="12" transform="rotate(-12)" fill="#dff1ff" opacity=".75"/><ellipse cx="0" cy="12" rx="3.6" ry="12" transform="rotate(12)" fill="#dff1ff" opacity=".75"/></g></g><g transform="translate(-1 0)"><g class="gh-dfw gh-pivot h"><ellipse cx="-2" cy="-11" rx="3.4" ry="11" transform="rotate(14)" fill="#dff1ff" opacity=".75"/><ellipse cx="-2" cy="11" rx="3.4" ry="11" transform="rotate(-14)" fill="#dff1ff" opacity=".75"/></g></g></g></g>`;
     cr.push(mover(x, y, df, R(10, 16), R(-200, 200), R(-40, 40)));
   }
   if (an.includes('lizard')) {
