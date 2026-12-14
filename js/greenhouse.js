@@ -333,6 +333,7 @@ export function makeScene(L) {
 
   // ---------- feature in the middle of the path ----------
   const fx = vx + bend * .45, fy = vy + (H - vy) * .42;
+  let pondPads = ''; // the lily pads again, as holes in the fish layer, so the fish swim under them
   if (L.feature === 'mountain') {
     // a green mountain covered in ferns and orchids, with a waterfall and a walkway around it
     const mx = vx + bend * .2, top = Math.max(40, vy - 330), base = vy + 150, mw = 330;
@@ -353,7 +354,7 @@ export function makeScene(L) {
   } else if (L.feature === 'pond' || T === 'carnivore') {
     g(`<ellipse cx="${f(fx)}" cy="${f(fy + 30)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" class="gh-water"/>`);
     let pads = ''; for (let k = 0; k < 9; k++) pads += lily(fx + R(-pw * .8, pw * .8), fy + 30 + R(-pw * .15, pw * .15), R(14, 26));
-    g(pads);
+    g(pads); pondPads = pads;
   } else if (L.feature === 'fountain') {
     g(`<ellipse cx="${f(fx)}" cy="${f(fy + 40)}" rx="${f(pw * .55)}" ry="${f(pw * .13)}" class="gh-stoneb"/><ellipse cx="${f(fx)}" cy="${f(fy + 34)}" rx="${f(pw * .48)}" ry="${f(pw * .1)}" class="gh-water"/>`);
     g(`<rect x="${f(fx - 9)}" y="${f(fy - 50)}" width="18" height="86" class="gh-stoneb"/><ellipse cx="${f(fx)}" cy="${f(fy - 50)}" rx="${f(pw * .22)}" ry="${f(pw * .05)}" class="gh-stoneb"/>`);
@@ -481,10 +482,13 @@ export function makeScene(L) {
     cr.push(pet('parrot', x, y, `<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`));
   }
   if (an.includes('koi') && hasPond) {
-    // koi drifting slowly from side to side inside the pond
+    // koi drifting slowly from side to side inside the pond. They are under water: a little see-through, never outside
+    // the pond's edge, and hidden where a lily pad floats above them.
+    const koi = [];
     for (let k = 0; k < 5; k++) { const dir = r() < .5 ? 1 : -1; const [c, c2] = pick([['#f7f3ea', '#e2452a'], ['#f08a2a', '#f7f3ea'], ['#f7f3ea', '#1d1d1d'], ['#f6b04a', '#e2452a']]);
       const kx = fx + R(-pw * .5, pw * .5), ky = pondY + R(-pw * .1, pw * .1);
-      cr.push(pet('koi', kx, ky, mover(kx, ky, `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
+      koi.push(pet('koi', kx, ky, mover(kx, ky, `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
+    cr.push(`<mask id="ghpond" maskUnits="userSpaceOnUse" x="${f(fx - pw)}" y="${f(pondY - pw * .25)}" width="${f(pw * 2)}" height="${f(pw * .5)}"><ellipse cx="${f(fx)}" cy="${f(pondY)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" fill="#fff"/><g class="gh-maskpads">${pondPads}</g></mask><g class="gh-inwater" mask="url(#ghpond)">${koi.join('')}</g>`);
   }
   if (an.includes('frog')) {
     const x = hasPond ? fx + R(-pw * .5, pw * .5) : W / 2 + R(-300, 300), y = hasPond ? pondY + R(-6, 6) : vy + 200;
@@ -508,7 +512,7 @@ export function makeScene(L) {
     const x = W / 2 + R(-120, 120), y = vy + R(220, 320);
     cr.push(pet('lizard', x, y, `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><path d="M-4 4 l-6 8 M10 4 l6 8 M-4 -4 l-6 -8 M10 -4 l6 -8" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g>`));
   }
-  const critters = cr.length ? `<svg class="gh-critters" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
+  const critters = cr.length ? `<svg class="gh-critters" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
   return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>${critters}`;
 }

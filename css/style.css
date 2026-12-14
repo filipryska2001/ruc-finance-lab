@@ -1047,6 +1047,9 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-scene, .gh-critters { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: var(--gh-op); filter: saturate(var(--gh-sat)) brightness(var(--gh-bri, 1)); transition: opacity .6s ease, filter .6s ease; }
 /* animals: slow drifting butterflies and dragonflies, a hovering hummingbird, buzzing bees, koi gliding in the pond */
 .gh-critters g { transform-box: fill-box; }
+/* koi are under water: see-through so the water colour shows on them, and cut away where a lily pad floats above */
+.gh-inwater { opacity: .58; }
+.gh-maskpads * { fill: #000 !important; }
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
 .gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }
