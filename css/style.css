@@ -439,6 +439,23 @@ html.filldrag, html.filldrag * { cursor: crosshair !important; user-select: none
 .rbtabs .rbundo[data-act="undo"] { margin-left: auto; }
 .rbtabs .rbkeys { font-size: .74rem; padding: 3px 8px; white-space: nowrap; }
 .ribbon select.flash { outline: 2px solid var(--sage); outline-offset: 1px; }
+/* pictures on the sheet */
+.piclayer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.pic { position: absolute; pointer-events: auto; cursor: move; touch-action: none; outline: none; user-select: none; }
+.pic img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.pic.on { box-shadow: 0 0 0 2px var(--sage); }
+.pic .ph { position: absolute; width: 10px; height: 10px; background: var(--field); border: 2px solid var(--sage); border-radius: 50%; display: none; }
+.pic.on .ph { display: block; }
+.ph-nw { left: -6px; top: -6px; cursor: nwse-resize; } .ph-se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.ph-ne { right: -6px; top: -6px; cursor: nesw-resize; } .ph-sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.pic .picx { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); background: var(--field); color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; display: none; padding: 0; }
+.pic.on .picx, .pic:hover .picx { display: block; }
+.pic.missing { background: var(--head); border: 1px dashed var(--line); }
+.pic.missing::after { content: 'Picture not found in this browser'; position: absolute; inset: 0; display: grid; place-items: center; font-size: .75rem; color: var(--muted); text-align: center; padding: 6px; }
+html.picdrag, html.picdrag * { user-select: none !important; }
+.gridwrap.dropping { outline: 2px dashed var(--sage); outline-offset: -3px; }
+.sheetmsg { font-size: .8rem; color: var(--sage-ink); }
+.sheetpick { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
 /* right-click menu on the sheet */
 .ctxmenu { position: fixed; z-index: 60; min-width: 230px; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 34px rgba(31,42,42,.2); padding: 4px; font-size: .84rem; }
 .ctxmenu hr { border: 0; border-top: 1px solid var(--line2); margin: 4px 6px; }

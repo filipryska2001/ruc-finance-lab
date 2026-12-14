@@ -25,6 +25,7 @@ export const SHORTCUTS = [
     ['Ctrl + D / Ctrl + R', 'Fill down / fill right'],
     ['Delete', 'Clear the selected cells'],
     ['Alt + =', 'AutoSum'],
+    ['Ctrl + V (a picture)', 'Put a copied picture on the sheet'],
   ]],
   ['Rows and columns', [
     ['Ctrl + +', 'Insert rows or columns'],
@@ -84,7 +85,7 @@ export function wireContextMenu(view) {
     h += sep + item('clearContent', 'Clear contents', 'Delete') + item('clearFmt', 'Clear formats');
     if (what === 'cell') h += item('fillDown', 'Fill down', 'Ctrl+D', nR < 2 && g.r1 === 0) + item('fillRight', 'Fill right', 'Ctrl+R', nC < 2 && g.c1 === 0);
     h += sep + item('bold', 'Bold', 'Ctrl+B') + item('merge', merged ? 'Unmerge cells' : 'Merge & Center', '', !merged && nR * nC < 2)
-      + item('format', 'Format cells…', 'Ctrl+1') + sep + item('undo', 'Undo', 'Ctrl+Z', view.histAt <= 0) + item('keys', 'Keyboard shortcuts');
+      + item('format', 'Format cells…', 'Ctrl+1') + sep + item('picture', 'Insert picture…') + item('import', 'Import Excel file…') + sep + item('undo', 'Undo', 'Ctrl+Z', view.histAt <= 0) + item('keys', 'Keyboard shortcuts');
     return h;
   };
 
@@ -128,6 +129,8 @@ export function wireContextMenu(view) {
     if (a === 'format') return view.showRibbon?.();
     if (a === 'undo') return view.undo();
     if (a === 'keys') return showShortcuts(view);
+    if (a === 'picture') return view.pickPicture();
+    if (a === 'import') return view.pickImport();
   };
 
   // from the keyboard (Ctrl++ / Ctrl+- / the menu key): open next to the active cell

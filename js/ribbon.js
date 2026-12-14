@@ -34,6 +34,8 @@ const ico = {
   sum: '<svg viewBox="0 0 20 20"><path d="M15 4H5l6 6-6 6h10"/></svg>',
   clear: '<svg viewBox="0 0 20 20"><path d="M8 16h9M4.5 12.5 11 6l4 4-6.5 6.5H6z"/></svg>',
   fx: '<svg viewBox="0 0 20 20"><path d="M9 4c-2 0-2.5 1.5-2.8 3.5L5 17M4 9h5M11 9l5 7M16 9l-5 7"/></svg>',
+  picture: '<svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="7" cy="8" r="1.6"/><path d="M3 15l4.5-4.5 3 3 2.5-2.5 4.5 4.5"/></svg>',
+  importF: '<svg viewBox="0 0 20 20"><path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5M10 8.5v6M7.5 12l2.5 2.5 2.5-2.5"/></svg>',
   formulas: '<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6 8h3M7.5 6.5v3M11 7.5h3M6 13.5l3-2M6 11.5l3 2M11 12h3M11 14h3"/></svg>',
 };
 
@@ -41,7 +43,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 
 export function buildRibbon(view, FUNC_HELP) {
   const rb = h(`<div class="ribbon" role="toolbar" aria-label="Spreadsheet tools">
-    <div class="rbtabs" role="tablist"><button type="button" role="tab" class="on" data-tab="home">Home</button><button type="button" role="tab" data-tab="formulas">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
+    <div class="rbtabs" role="tablist"><button type="button" role="tab" class="on" data-tab="home">Home</button><button type="button" role="tab" data-tab="insert">Insert</button><button type="button" role="tab" data-tab="formulas">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
     <div class="rbpane" data-pane="home">
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-act="paste" title="Paste (Ctrl+V)">${ico.paste}<span>Paste</span></button>
@@ -72,6 +74,17 @@ export function buildRibbon(view, FUNC_HELP) {
         <button type="button" class="big" data-act="autosum" title="AutoSum: adds up the numbers above or to the left (Alt+=)">${ico.sum}<span>AutoSum</span></button>
         <div class="rbcol"><button type="button" data-menu="sumfn" title="Other quick functions">Σ<span>More ▾</span></button><button type="button" data-menu="clear" title="Clear">${ico.clear}<span>Clear ▾</span></button></div>
       </div><div class="rbl">Editing</div></div>
+    </div>
+    <div class="rbpane hidden" data-pane="insert">
+      <div class="rbg"><div class="rbrow">
+        <button type="button" class="big" data-act="picture" title="Put a picture on the sheet. You can also paste a picture (Ctrl+V) or drag one onto the sheet.">${ico.picture}<span>Picture</span></button>
+      </div><div class="rbl">Illustrations</div></div>
+      <div class="rbg"><div class="rbrow">
+        <button type="button" class="big" data-act="import" title="Open an Excel (.xlsx) or CSV file in this sheet. You can also drag the file onto the sheet.">${ico.importF}<span>Import<br>Excel file</span></button>
+      </div><div class="rbl">Get data</div></div>
+      <div class="rbg"><div class="rbrow">
+        <button type="button" class="big" data-menu="insert" title="Insert rows or columns">${ico.insRow}<span>Rows or<br>columns ▾</span></button>
+      </div><div class="rbl">Cells</div></div>
     </div>
     <div class="rbpane hidden" data-pane="formulas">
       <div class="rbg"><div class="rbrow">
@@ -134,6 +147,8 @@ export function buildRibbon(view, FUNC_HELP) {
     if (a === 'undo') return view.undo();
     if (a === 'redo') return view.redo();
     if (a === 'keys') return showShortcuts(view);
+    if (a === 'picture') return view.pickPicture();
+    if (a === 'import') return view.pickImport();
     if (a === 'fsUp' || a === 'fsDown') { const cur = view.curFmt().fs || 11; const i = SIZES.findIndex((n) => n > cur); const next = a === 'fsUp' ? (SIZES[i < 0 ? SIZES.length - 1 : i]) : ([...SIZES].reverse().find((n) => n < cur) || SIZES[0]); view.setFmt({ fs: next }); return sync(); }
     if (a === 'cur') { view.setFmt({ nf: 'cur', sym: 'kr', dp: 2 }); return sync(); }
     if (a === 'pct') { view.setFmt({ nf: 'pct', dp: 0 }); return sync(); }

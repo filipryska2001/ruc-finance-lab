@@ -4,6 +4,20 @@
 import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
 import { SheetModel, parseLiteral, parse, closeBrackets, cleanFmt } from './sheet.js';
+import { cleanPics, getPic } from './sheetpics.js';
+
+// reads the picture files (from this browser's storage) for every sheet that has pictures
+async function loadPics(sheets) {
+  for (const s of sheets) {
+    if (!s.pics?.length) continue;
+    s.picData = [];
+    for (const p of s.pics) {
+      const b = await getPic(p.id); if (!b) continue;
+      const ext = /png/.test(b.type) ? 'png' : /gif/.test(b.type) ? 'gif' : 'jpeg';
+      s.picData.push({ ...p, ext, bytes: new Uint8Array(await b.arrayBuffer()) });
+    }
+  }
+}
 
 // ---------- tiny zip writer (stored, no compression) ----------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -13,7 +27,7 @@ function zip(files) {
   const parts = [], central = [];
   let offset = 0;
   for (const f of files) {
-    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const name = enc.encode(f.name), data = f.data || enc.encode(f.text), crc = crc32(data);
     const h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
     h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
@@ -118,7 +132,7 @@ function stylesXml() {
 
 // A sheet is a sparse map { 'A1': cell }, cell = { v: number|string, f?: formula without '=', s?: style index }
 class WS {
-  constructor(name) { this.name = name; this.cells = {}; this.widths = {}; this.heights = {}; this.merges = []; }
+  constructor(name) { this.name = name; this.cells = {}; this.widths = {}; this.heights = {}; this.merges = []; this.pics = []; this.picData = null; }
   // a style on a cell that may be empty (fill, borders)
   style(col, row, s) { const k = colName(col) + (row + 1); if (this.cells[k]) this.cells[k].s = s; else this.cells[k] = { v: '', s, col, row, blank: true }; return this; }
   set(col, row, v, s, f) { if (v === '' || v == null) { if (!f) return this; } this.cells[colName(col) + (row + 1)] = { v, s, f, col, row }; return this; }
@@ -143,7 +157,7 @@ class WS {
       return `<row r="${r + 1}"${ht}>${cs}</row>`;
     }).join('');
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${body}</sheetData>${this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}</worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${body}</sheetData>${this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}${this.picData?.length ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
   }
 }
 
@@ -163,6 +177,26 @@ function workbook(sheets) {
     { name: 'xl/styles.xml', text: stylesXml() },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: s.xml() })),
   ];
+  // pictures: one drawing per sheet that has them
+  let img = 0;
+  const exts = new Set();
+  sheets.forEach((s, i) => {
+    if (!s.picData?.length) return;
+    const n = i + 1;
+    files[0].text = files[0].text.replace('</Types>', `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+    files.push({ name: `xl/worksheets/_rels/sheet${n}.xml.rels`, text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/></Relationships>` });
+    const rels = [], anchors = [];
+    s.picData.forEach((p, k) => {
+      img++; exts.add(p.ext);
+      files.push({ name: `xl/media/image${img}.${p.ext}`, data: p.bytes });
+      rels.push(`<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${img}.${p.ext}"/>`);
+      const E = 9525, cx = Math.round(p.w * E), cy = Math.round(p.h * E);
+      anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>${p.col}</xdr:col><xdr:colOff>${Math.round(p.colOff * E)}</xdr:colOff><xdr:row>${p.row}</xdr:row><xdr:rowOff>${Math.round(p.rowOff * E)}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${k + 2}" name="Picture ${k + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${k + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
+    });
+    files.push({ name: `xl/drawings/_rels/drawing${n}.xml.rels`, text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>` });
+    files.push({ name: `xl/drawings/drawing${n}.xml`, text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors.join('')}</xdr:wsDr>` });
+  });
+  if (exts.size) files[0].text = files[0].text.replace('<Default Extension="xml"', `${[...exts].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Default Extension="xml"`);
   return zip(files);
 }
 
@@ -219,6 +253,13 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
   // formats on empty cells (fill, borders), merged cells and row heights
   for (const ref in fmt) { const m = ref.match(/^([A-Z])(\d+)$/); if (m && !(ref in raw)) ws.style(m[1].charCodeAt(0) - 65, +m[2] - 1, cellStyle(fmt[ref])); }
   merges.forEach((g) => ws.merges.push(`${colName(g.c1)}${g.r1 + 1}:${colName(g.c2)}${g.r2 + 1}`));
+  // pictures: anchored to the cell under their top-left corner (sizes as on screen: column A 170 px, others 96, rows 28)
+  const colW = (c) => +st?.sizes?.cols?.[c] || (c === 0 ? 170 : 96), rowH = (r) => +st?.sizes?.rows?.[r] || 28;
+  cleanPics(st?.fmt?._img).forEach((p) => {
+    let col = 0, x0 = Math.max(0, p.x); while (col < 25 && x0 >= colW(col)) { x0 -= colW(col); col++; }
+    let row = 0, y0 = Math.max(0, p.y); while (row < 199 && y0 >= rowH(row)) { y0 -= rowH(row); row++; }
+    ws.pics.push({ id: p.id, w: p.w, h: p.h, col, colOff: x0, row, rowOff: y0 });
+  });
   Object.entries(st?.sizes?.rows || {}).forEach(([i, px]) => { if (+px > 0) ws.heights[+i] = Math.round(+px * 0.75 * 10) / 10; });
   // the student's own column widths (px / 7 ≈ Excel width units); the question etc. go right of the last used column
   let lastCol = 7;
@@ -271,7 +312,7 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
 }
 
 // ---------- public: build and download the workbook for one lecture ----------
-export function downloadLectureWorkbook(l, { progress, state, tests }) {
+export async function downloadLectureWorkbook(l, { progress, state, tests }) {
   newBook();
   const sheets = [];
   const summary = new WS('Summary');
@@ -335,6 +376,7 @@ export function downloadLectureWorkbook(l, { progress, state, tests }) {
 
   summary.width(0, 46).width(1, 12).width(2, 22).width(3, 14).width(4, 13).width(5, 18).width(6, 30);
   sheets.push(recap, ...exSheets, ...testSheets);
+  await loadPics(sheets);
   const blob = workbook(sheets);
   // sheet names are final after workbook(): fill the Sheet column
   exSheets.forEach((ws) => summary.set(6, ws._row, ws.name, S.muted));
@@ -350,7 +392,7 @@ export function downloadLectureWorkbook(l, { progress, state, tests }) {
 
 // ---------- public: one exercise, straight from the exercise page ----------
 // The student's spreadsheet (formulas kept), the question, their answers, their notes, the solution, and the lecture formulas.
-export function downloadExerciseWorkbook(l, e, ex, st, notes) {
+export async function downloadExerciseWorkbook(l, e, ex, st, notes) {
   newBook();
   const today = new Date().toISOString().slice(0, 10);
   const { ws } = exerciseSheet(e.title, e.title, ex, st, `${SITE.name} · Lecture ${l.n} · ${e.ch} · downloaded ${today}`, notes);
@@ -363,6 +405,7 @@ export function downloadExerciseWorkbook(l, e, ex, st, notes) {
     if (/^H\d$/.test(el.tagName)) { rr++; recap.set(0, rr++, el.textContent.trim(), S.section); }
     else htmlToLines(el.outerHTML).forEach((line) => recap.set(0, rr++, line));
   });
+  await loadPics([ws]);
   const blob = workbook([ws, recap]);
   const slug = e.title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   const a = document.createElement('a');
