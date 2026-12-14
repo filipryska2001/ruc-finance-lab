@@ -1050,6 +1050,9 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 /* koi are under water: see-through so the water colour shows on them, and cut away where a lily pad floats above */
 .gh-inwater { opacity: .58; }
 .gh-maskpads * { fill: #000 !important; }
+/* the fish layer sits between the pond and the plants in front of it; it needs no colour filter of its own (cheaper to draw) */
+.gh-critters.gh-fishlayer { filter: none; opacity: 1; }
+.gh-calm .gh-critters.gh-fishlayer { opacity: .5; }
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
 .gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }

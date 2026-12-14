@@ -334,6 +334,7 @@ export function makeScene(L) {
   // ---------- feature in the middle of the path ----------
   const fx = vx + bend * .45, fy = vy + (H - vy) * .42;
   let pondPads = ''; // the lily pads again, as holes in the fish layer, so the fish swim under them
+  let pondEnd = -1, koiLayer = ''; // everything drawn after the pond goes above the fish (see the end of makeScene)
   if (L.feature === 'mountain') {
     // a green mountain covered in ferns and orchids, with a waterfall and a walkway around it
     const mx = vx + bend * .2, top = Math.max(40, vy - 330), base = vy + 150, mw = 330;
@@ -354,7 +355,7 @@ export function makeScene(L) {
   } else if (L.feature === 'pond' || T === 'carnivore') {
     g(`<ellipse cx="${f(fx)}" cy="${f(fy + 30)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" class="gh-water"/>`);
     let pads = ''; for (let k = 0; k < 9; k++) pads += lily(fx + R(-pw * .8, pw * .8), fy + 30 + R(-pw * .15, pw * .15), R(14, 26));
-    g(pads); pondPads = pads;
+    g(pads); pondPads = pads; pondEnd = out.length;
   } else if (L.feature === 'fountain') {
     g(`<ellipse cx="${f(fx)}" cy="${f(fy + 40)}" rx="${f(pw * .55)}" ry="${f(pw * .13)}" class="gh-stoneb"/><ellipse cx="${f(fx)}" cy="${f(fy + 34)}" rx="${f(pw * .48)}" ry="${f(pw * .1)}" class="gh-water"/>`);
     g(`<rect x="${f(fx - 9)}" y="${f(fy - 50)}" width="18" height="86" class="gh-stoneb"/><ellipse cx="${f(fx)}" cy="${f(fy - 50)}" rx="${f(pw * .22)}" ry="${f(pw * .05)}" class="gh-stoneb"/>`);
@@ -491,7 +492,7 @@ export function makeScene(L) {
     for (let k = 0; k < 5; k++) { const dir = r() < .5 ? 1 : -1; const [c, c2] = pick([['#f7f3ea', '#e2452a'], ['#f08a2a', '#f7f3ea'], ['#f7f3ea', '#1d1d1d'], ['#f6b04a', '#e2452a']]);
       const kx = fx + R(-pw * .5, pw * .5), ky = pondY + R(-pw * .1, pw * .1);
       koi.push(pet('koi', kx, ky, mover(kx, ky, `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
-    cr.push(`<mask id="ghpond" maskUnits="userSpaceOnUse" x="${f(fx - pw)}" y="${f(pondY - pw * .25)}" width="${f(pw * 2)}" height="${f(pw * .5)}"><ellipse cx="${f(fx)}" cy="${f(pondY)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" fill="#fff"/><g class="gh-maskpads">${pondPads}</g></mask><g class="gh-inwater" mask="url(#ghpond)">${koi.join('')}</g>`);
+    koiLayer = (`<mask id="ghpond" maskUnits="userSpaceOnUse" x="${f(fx - pw)}" y="${f(pondY - pw * .25)}" width="${f(pw * 2)}" height="${f(pw * .5)}"><ellipse cx="${f(fx)}" cy="${f(pondY)}" rx="${f(pw * .95)}" ry="${f(pw * .22)}" fill="#fff"/><g class="gh-maskpads">${pondPads}</g></mask><g class="gh-inwater" mask="url(#ghpond)">${koi.join('')}</g>`);
   }
   if (an.includes('frog')) {
     const x = hasPond ? fx + R(-pw * .5, pw * .5) : W / 2 + R(-300, 300), y = hasPond ? pondY + R(-6, 6) : vy + 200;
@@ -520,7 +521,11 @@ export function makeScene(L) {
   }
   const critters = cr.length ? `<svg class="gh-critters" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
-  return `<svg class="gh-scene gh-m-${L.mood}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${sky}${out.join('')}</svg>${critters}`;
+  const svg = (cls, inner) => `<svg class="${cls}" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${inner}</svg>`;
+  // With koi the picture is cut in two at the pond: back (up to the water), the fish, then everything that was drawn after
+  // the pond. So the plants in front of the pond cover the fish, and the big drawings still never repaint while the fish move.
+  if (koiLayer && pondEnd > 0) return svg(`gh-scene gh-m-${L.mood}`, sky + out.slice(0, pondEnd).join('')) + svg('gh-critters gh-fishlayer', koiLayer) + svg(`gh-scene gh-m-${L.mood}`, out.slice(pondEnd).join('')) + critters;
+  return svg(`gh-scene gh-m-${L.mood}`, sky + out.join('')) + critters;
 }
 
 // The animals slow down to a stop, and speed up again, instead of jumping, when the student
@@ -528,13 +533,13 @@ export function makeScene(L) {
 const motionWanted = () => { const h = document.documentElement.classList; return !h.contains('nomotion') && !h.contains('gh-calm') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; };
 let critRate = 1, critGoal = 1, critRaf = 0;
 export function syncCritters(ms = 900) {
-  const host = document.querySelector('.gh-critters');
-  if (!host?.getAnimations) return;
+  const hosts = [...document.querySelectorAll('.gh-critters')]; // the animals, and the fish layer when there are koi
+  if (!hosts.length || !hosts[0].getAnimations) return;
   const goal = motionWanted() ? 1 : 0;
   if (goal === critGoal && !critRaf && ms) return;
   critGoal = goal;
   cancelAnimationFrame(critRaf); critRaf = 0;
-  const anims = host.getAnimations({ subtree: true });
+  const anims = hosts.flatMap((h) => h.getAnimations({ subtree: true }));
   if (goal) anims.forEach((a) => { if (a.playState === 'paused') a.play(); });
   const from = critRate, t0 = performance.now();
   const step = (t) => {
