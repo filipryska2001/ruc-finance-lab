@@ -1,6 +1,7 @@
 // A small spreadsheet: values, formulas (=...), cell references, ranges and Excel-style functions.
 import * as F from './fin.js';
 import { buildRibbon } from './ribbon.js';
+import { wireContextMenu } from './sheetmenu.js';
 
 // the engine knows columns A–Z and rows 1–200; the sheet on screen starts with A–H and 30 rows and can grow
 const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -397,7 +398,10 @@ function shiftFormula(raw, dc, dr) {
 export class SheetView {
   // opts.sizes = { cols: {0: px}, rows: {0: px} } and opts.onSizes(sizes): column widths and row heights, remembered by the page
   constructor(container, model, onChange, opts = {}) {
-    this.el = container; this.model = model; this.onChange = onChange || (() => {});
+    this.el = container; this.model = model;
+    const saveRaw = onChange || (() => {});
+    this.saveRaw = saveRaw;
+    this.onChange = (raw) => { saveRaw(raw); this.record(); };
     this.sel = 'A1'; this.inputs = {};
     this.sizes = { cols: { ...(opts.sizes?.cols || {}) }, rows: { ...(opts.sizes?.rows || {}) } };
     this.onSizes = opts.onSizes || (() => {});
@@ -406,7 +410,10 @@ export class SheetView {
     Object.entries(opts.fmt || {}).forEach(([k, v]) => { if (/^[A-Z]\d{1,3}$/.test(k) && v && typeof v === 'object') this.fmt[k] = cleanFmt(v); });
     this.merges = Array.isArray(opts.fmt?._m) ? opts.fmt._m.filter((g) => g && [g.c1, g.r1, g.c2, g.r2].every((x) => Number.isInteger(x) && x >= 0) && g.c2 < COLS.length && g.r2 < ROWS && (g.c2 > g.c1 || g.r2 > g.r1)).map((g) => ({ c1: g.c1, r1: g.r1, c2: g.c2, r2: g.r2 })) : [];
     const saveFmt = opts.onFmt || (() => {});
-    this.onFmt = () => saveFmt({ ...this.fmt, _m: this.merges });
+    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges });
+    this.onFmt = () => { this.saveFmt(); this.record(); };
+    // undo / redo: a list of snapshots of the cells, formats and merged cells
+    this.hist = [this.snapshot()]; this.histAt = 0;
     this.showF = false;
     this.useRibbon = opts.ribbon !== false;
     this.build();
@@ -472,6 +479,7 @@ export class SheetView {
     this.fillH.addEventListener('pointerdown', (e) => this.fillStart(e));
     wrap.append(this.ants, this.fillBox, this.fillH);
     this.el.appendChild(wrap);
+    wireContextMenu(this);
     this.applySizes();
     new ResizeObserver(() => this.placeOverlays()).observe(table);
     // like the status bar in Excel: sum, average and count of the selected cells
@@ -647,7 +655,7 @@ export class SheetView {
     for (let r = this.nr; r < to; r++) {
       const tr = document.createElement('tr');
       this.rowEls.push(tr);
-      const th = document.createElement('th'); th.textContent = r + 1; th.className = 'rowhead';
+      const th = document.createElement('th'); th.textContent = r + 1; th.className = 'rowhead'; th.dataset.r = r;
       const rrs = document.createElement('span'); rrs.className = 'rowrs'; rrs.title = 'Drag to change the height. Double-click to reset.';
       th.appendChild(rrs);
       th.addEventListener('mousedown', (e) => { if (e.target === rrs) return; e.preventDefault(); this.headerSelect('row', r, e.shiftKey); });
@@ -1064,6 +1072,7 @@ export class SheetView {
 
   key(e, c, r) {
     if (this.suggestKey(e, this.inputs[this.sel])) return;
+    if (this.shortcut(e)) return;
     if (e.key === 'F2') { this.dirty = true; return; } // like Excel: F2 lets the arrows move inside the text
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && !e.altKey && (k === 'b' || k === 'i' || k === 'u')) { e.preventDefault(); this.toggleFmt(k); this.onSelect?.(); return; }
@@ -1081,6 +1090,53 @@ export class SheetView {
     else if (e.key === 'ArrowDown') { e.preventDefault(); this.move(0, 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); this.move(0, -1); }
     else if (e.key === 'Escape') { this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].blur(); }
+  }
+
+  // Excel keyboard shortcuts; returns true when the key was used
+  shortcut(e) {
+    const mod = e.ctrlKey || e.metaKey, k = e.key, kl = k.toLowerCase(), inp = this.inputs[this.sel], typing = this.dirty;
+    const stop = () => { e.preventDefault(); e.stopPropagation(); return true; };
+    if (e.key === 'F4' && inp.value.startsWith('=')) { stop(); this.dirty = true; this.cycleAbs(inp); return true; }
+    if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && !typing) { stop(); this.openMenu?.(null); return true; }
+    if (mod && e.key === 'Enter') { stop(); this.commit(this.sel); this.refocus(); return true; }
+    if (!mod) {
+      if (typing || e.altKey) return false;
+      if (e.shiftKey && k === ' ') { stop(); this.selectRows(); return true; }
+      if (k === 'Home' && !e.shiftKey) { stop(); this.goTo(refName(0, splitRef(this.sel)[1])); return true; }
+      if (k === 'PageDown' || k === 'PageUp') { stop(); const [cc, rr] = splitRef(this.sel); this.goTo(refName(cc, Math.max(0, Math.min(this.nr - 1, rr + (k === 'PageDown' ? 20 : -20))))); return true; }
+      return false;
+    }
+    if (e.altKey) return false;
+    // these work even while typing, like in Excel
+    if (!typing && (kl === 'z' && !e.shiftKey)) { stop(); this.undo(); return true; }
+    if (!typing && (kl === 'y' || (kl === 'z' && e.shiftKey))) { stop(); this.redo(); return true; }
+    if (typing) return false;
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[k]) {
+      stop();
+      if (e.shiftKey) { if (!this.range) this.anchor = this.sel; const to = this.edgeFrom(this.rangeEnd || this.sel, ...arrows[k]); this.setRange(this.anchor, to); }
+      else this.goTo(this.edgeFrom(this.sel, ...arrows[k]));
+      return true;
+    }
+    if (k === 'Home') { stop(); this.goTo('A1'); return true; }
+    if (k === 'End') { stop(); this.goTo(this.lastUsed()); return true; }
+    if (k === ' ') { stop(); this.selectCols(); return true; }
+    if (k === '+' || e.code === 'NumpadAdd' || (e.shiftKey && e.code === 'Equal' && k !== '=')) { stop(); this.insertKey(false); return true; }
+    if (k === '-' || e.code === 'NumpadSubtract') { stop(); this.insertKey(true); return true; }
+    if (kl === 'd' && !e.shiftKey) { stop(); this.fillDir('down'); return true; }
+    if (kl === 'r' && !e.shiftKey) { stop(); this.fillDir('right'); return true; }
+    if (k === '1' && !e.shiftKey) { stop(); this.showRibbon?.(); return true; }
+    if (k === '5' && !e.shiftKey) { stop(); this.toggleFmt('s'); return true; }
+    if (e.shiftKey) {
+      if (k === '$' || k === '¤' || e.code === 'Digit4') { stop(); this.setFmt({ nf: 'cur', sym: 'kr', dp: 2 }); return true; }
+      if (k === '%' || e.code === 'Digit5') { stop(); this.setFmt({ nf: 'pct', dp: 0 }); return true; }
+      if (k === '!' || e.code === 'Digit1') { stop(); this.setFmt({ nf: 'num', dp: 2 }); return true; }
+      if (k === '~') { stop(); this.setFmt({ nf: null, dp: null, sym: null }); return true; }
+      if (k === '^') { stop(); this.setFmt({ nf: 'sci', dp: 2 }); return true; }
+      if (k === '&' || e.code === 'Digit7') { stop(); this.setBorders('out'); return true; }
+      if (k === '_') { stop(); this.setBorders('none'); return true; }
+    }
+    return false;
   }
 
   move(dc, dr) {
@@ -1307,6 +1363,116 @@ export class SheetView {
     Object.keys(this.model.raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
     this.ensure(c, r);
     this.refresh();
+    this.record();
+  }
+
+  // ---------- undo and redo ----------
+  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges]); }
+  record() {
+    if (this.recordQueued) return;
+    this.recordQueued = true;
+    queueMicrotask(() => {
+      this.recordQueued = false;
+      const now = this.snapshot();
+      if (now === this.hist[this.histAt]) return;
+      this.hist = this.hist.slice(0, this.histAt + 1);
+      this.hist.push(now);
+      if (this.hist.length > 100) this.hist.shift();
+      this.histAt = this.hist.length - 1;
+    });
+  }
+  undo(step = -1) {
+    if (this.activeInput() === this.inputs[this.sel] && this.dirty) this.commit(this.sel);
+    const at = this.histAt + step;
+    if (at < 0 || at >= this.hist.length) return false;
+    this.histAt = at;
+    const [raw, fmt, merges] = JSON.parse(this.hist[at]);
+    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges;
+    let c = 0, r = 0;
+    Object.keys(raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
+    this.ensure(c, r);
+    this.saveRaw(this.model.raw); this.saveFmt();
+    this.clip = null; this.clearAnts();
+    this.editing = null; this.refresh();
+    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.editing = this.sel; this.dirty = false;
+    if (this.range) this.showStats();
+    this.onSelect?.();
+    return true;
+  }
+  redo() { return this.undo(1); }
+
+  // ---------- keyboard jumps, like Excel ----------
+  filled(c, r) { return !!this.model.get(refName(c, r)); }
+  // Ctrl+arrow: to the edge of the block of filled cells, or to the next filled cell, or to the end of the sheet
+  edgeFrom(ref, dc, dr) {
+    let [c, r] = splitRef(ref);
+    const inside = (cc, rr) => cc >= 0 && rr >= 0 && cc < this.nc && rr < this.nr;
+    if (!inside(c + dc, r + dr)) return ref;
+    if (this.filled(c, r) && this.filled(c + dc, r + dr)) {
+      while (inside(c + dc, r + dr) && this.filled(c + dc, r + dr)) { c += dc; r += dr; }
+    } else {
+      c += dc; r += dr;
+      while (inside(c + dc, r + dr) && !this.filled(c, r)) { c += dc; r += dr; }
+    }
+    return refName(c, r);
+  }
+  goTo(ref) {
+    this.clearRange();
+    const m = this.mergeAt(ref); if (m) ref = refName(m.c1, m.r1);
+    const to = this.inputs[ref]; if (!to) return;
+    if (to === document.activeElement) return;
+    to.focus();
+  }
+  lastUsed() {
+    let c = 0, r = 0;
+    Object.keys(this.model.raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
+    return refName(Math.min(c, this.nc - 1), Math.min(r, this.nr - 1));
+  }
+  // F4 while writing a formula: A1 → $A$1 → A$1 → $A1 → A1 for the reference at the cursor
+  cycleAbs(inp) {
+    const v = inp.value, pos = inp.selectionStart ?? v.length;
+    const re = /(\$?)([A-Za-z])(\$?)(\d{1,3})(?![A-Za-z0-9_(])/g;
+    let m, hit = null;
+    while ((m = re.exec(v))) { if (m.index <= pos && pos <= m.index + m[0].length && !/[A-Za-z0-9_.]/.test(v[m.index - 1] || '')) { hit = m; break; } }
+    if (!hit) { re.lastIndex = 0; let last = null; while ((m = re.exec(v))) { if (m.index + m[0].length <= pos && !/[A-Za-z0-9_.]/.test(v[m.index - 1] || '')) last = m; } hit = last; }
+    if (!hit) return;
+    const [, dc, col, dr, row] = hit;
+    const next = !dc && !dr ? `$${col}$${row}` : dc && dr ? `${col}$${row}` : !dc && dr ? `$${col}${row}` : `${col}${row}`;
+    inp.value = v.slice(0, hit.index) + next + v.slice(hit.index + hit[0].length);
+    const end = hit.index + next.length;
+    try { inp.setSelectionRange(end, end); } catch (_) {}
+    this.fbar.value = inp.value; this.dirty = true; this.highlight();
+  }
+  // which rows / columns the selection covers completely
+  fullRows() { const g = this.targetBox(); return g.c1 === 0 && g.c2 === this.nc - 1; }
+  fullCols() { const g = this.targetBox(); return g.r1 === 0 && g.r2 === this.nr - 1; }
+  selectCols() { const g = this.targetBox(); this.setRange(refName(g.c1, 0), refName(g.c2, this.nr - 1)); }
+  selectRows() { const g = this.targetBox(); this.setRange(refName(0, g.r1), refName(this.nc - 1, g.r2)); }
+  // Ctrl+D / Ctrl+R: copy the top row down (or the left column right); one cell copies the cell above / to the left
+  fillDir(dir) {
+    if (this.activeInput() === this.inputs[this.sel] && this.dirty) this.commit(this.sel);
+    const g = this.targetBox();
+    if (dir === 'down') {
+      if (g.r2 > g.r1) this.fill({ c1: g.c1, c2: g.c2, r1: g.r1, r2: g.r1 }, g);
+      else if (g.r1 > 0) { this.fill({ c1: g.c1, c2: g.c2, r1: g.r1 - 1, r2: g.r1 - 1 }, { ...g, r1: g.r1 - 1 }); if (g.c1 === g.c2) this.clearRange(); }
+    } else {
+      if (g.c2 > g.c1) this.fill({ c1: g.c1, c2: g.c1, r1: g.r1, r2: g.r2 }, g);
+      else if (g.c1 > 0) { this.fill({ c1: g.c1 - 1, c2: g.c1 - 1, r1: g.r1, r2: g.r2 }, { ...g, c1: g.c1 - 1 }); if (g.r1 === g.r2) this.clearRange(); }
+    }
+  }
+  // copy / cut / paste for the ribbon and the right-click menu (the system clipboard when the browser allows it)
+  clipCopy(cut) { const t = this.copySel(cut); try { navigator.clipboard?.writeText(t).catch(() => {}); } catch (_) {} this.refocus(); }
+  clipPaste() {
+    const own = this.clip && (this.clip.live || !this.clip.cut) ? this.clip.text : null;
+    const go = (t) => { if (t != null && t !== '') this.pasteText(t); this.refocus(); };
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then((t) => go(t || own), () => go(own)); else go(own);
+  }
+  // Ctrl++ and Ctrl+-: whole rows or columns when they are selected, otherwise ask which one
+  insertKey(del) {
+    if (this.fullRows()) return del ? this.deleteAt('row') : this.insertAt('row');
+    if (this.fullCols()) return del ? this.deleteAt('col') : this.insertAt('col');
+    this.openMenu?.(null, del ? 'delete' : 'insert');
   }
 
   valueOf(ref) {
