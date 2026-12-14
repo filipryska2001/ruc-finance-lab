@@ -455,7 +455,7 @@ function renderHome() {
         <div class="panel examdiff" id="examDiff" hidden>
           <button type="button" class="examdiffx" id="examDiffX" aria-label="Close">×</button>
           <div><b>Mock exam</b><p>Like the real exam. A clock runs, and you get no help until you hand in. Then you see your score and all the solutions.</p></div>
-          <div><b>Study exam</b><p>The same kind of exam, but no clock. You can check each problem, open hints and formulas, see where you went wrong, look at the solution and write notes. Good for learning.</p></div>
+          <div><b>Study exam</b><p>The same kind of exam, but no clock. You can check each problem, open hints and formulas, see where you went wrong, look at the solution and write notes. Ideal for studying.</p></div>
         </div>
         <p class="muted small">Progress is saved in this browser only. No account needed.</p>
       </div>
