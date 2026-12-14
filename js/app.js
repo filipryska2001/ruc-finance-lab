@@ -92,7 +92,9 @@ function recordSolve(times = 1) {
   updateTopbar();
   return before < GOAL() && activity.days[k] >= GOAL(); // true when this solve completed the daily goal
 }
-function setLast(title, sub, hash = location.hash) { activity.last = { hash, title, sub }; save(AKEY, activity); }
+// only an in-site link like #/l/3/npv is ever saved or shown (a crafted link or backup file cannot add code)
+const safeHash = (h) => (typeof h === 'string' && /^#\/[A-Za-z0-9/_-]*$/.test(h) ? h : '');
+function setLast(title, sub, hash = location.hash) { hash = safeHash(hash) || '#/finance'; activity.last = { hash, title, sub }; save(AKEY, activity); }
 
 // mastery level of one exercise type, like a skill level: new, tried, practised (solved once), mastered (solved 3 times)
 const MASTER_AT = 3;
@@ -431,7 +433,7 @@ function renderHome() {
   // last 7 days for the streak strip
   const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { on: !!activity.days[dayKey(d)], today: i === 6, l: 'SMTWTFS'[d.getDay()] }; });
   const firstNew = (l) => l.exercises.find((e) => !progress[key(l, e)]?.solved) || l.exercises[0];
-  const cont = last && last.hash ? { href: last.hash, title: last.title, sub: last.sub } : { href: `#/l/${next.n}/${firstNew(next).id}`, title: firstNew(next).title, sub: `Lecture ${next.n} · start here` };
+  const cont = last && safeHash(last.hash) ? { href: safeHash(last.hash), title: last.title, sub: last.sub } : { href: `#/l/${next.n}/${firstNew(next).id}`, title: firstNew(next).title, sub: `Lecture ${next.n} · start here` };
   app.innerHTML = '';
   app.appendChild(h(`
     <section class="homehero">
@@ -440,7 +442,7 @@ function renderHome() {
         <h1>A student project</h1>
         <p class="lead">Practise every calculation from the course, lecture by lecture. Each exercise gets new numbers every time. Work it out in the built-in spreadsheet, check your answer, and see exactly where it went wrong.</p>
         <div class="herobtns">
-          <a class="btn primary big" href="${cont.href}">${last ? 'Continue' : 'Start practising'} →</a>
+          <a class="btn primary big" href="${esc(cont.href)}">${last ? 'Continue' : 'Start practising'} →</a>
           <a class="btn mockbtn big" href="#/exam"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12l2 2 4-4M8.5 17h7"/></svg>Try a mock exam</a>
         </div>
         <p class="muted small">Progress is saved in this browser only. No account needed.</p>
@@ -528,7 +530,7 @@ function renderCourses() {
   const total = LECTURES.reduce((a, l) => a + (lectureStats(l)?.total || 0), 0);
   const last = activity.last;
   const stats = {
-    finance: { frac: done / total, line: `${LECTURES.length} lectures · ${total} exercise types · mock exam`, prog: done ? `${done} of ${total} solved` : '', cont: last && last.hash ? last : null },
+    finance: { frac: done / total, line: `${LECTURES.length} lectures · ${total} exercise types · mock exam`, prog: done ? `${done} of ${total} solved` : '', cont: last && safeHash(last.hash) ? last : null },
   };
   app.innerHTML = '';
   app.appendChild(h(`
@@ -552,7 +554,7 @@ function renderCourses() {
           : `<a class="card course s-${esc(c.sprout)}" href="${c.home}">${inner}</a>`;
       }).join('')}
     </section>
-    ${stats.finance.cont ? `<a class="contcard coursecont" href="${stats.finance.cont.hash}"><span class="muted small">Pick up where you left off in Finance</span><b>${esc(stats.finance.cont.title)}</b><span class="muted small">${esc(stats.finance.cont.sub || '')}</span><span class="arrow">→</span></a>` : ''}
+    ${stats.finance.cont ? `<a class="contcard coursecont" href="${esc(safeHash(stats.finance.cont.hash))}"><span class="muted small">Pick up where you left off in Finance</span><b>${esc(stats.finance.cont.title)}</b><span class="muted small">${esc(stats.finance.cont.sub || '')}</span><span class="arrow">→</span></a>` : ''}
   `));
 }
 
