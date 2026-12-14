@@ -26,9 +26,10 @@ export function wireLayout(grid, kind = 'practice') {
   const sticky = grid.querySelector(':scope > .rightcol') || grid.querySelector(':scope > .panel.right');
   const leftKey = `${kind}Left`;
   const lay = load();
+  const maxLeft = kind === 'exam' ? 760 : 560;
   const setLeft = (px) => {
     if (px == null) { grid.style.removeProperty('--exl'); return null; }
-    const w = grid.clientWidth, v = Math.round(Math.max(260, Math.min(w - 380, px)));
+    const w = grid.clientWidth, v = Math.round(Math.max(260, Math.min(w - 380, maxLeft, px))); // the question never gets stretched wide
     grid.style.setProperty('--exl', `${v}px`);
     return v;
   };
@@ -37,10 +38,11 @@ export function wireLayout(grid, kind = 'practice') {
   // how far the work area reaches out of the page column (px in total, split over both sides)
   const growKey = `${kind}Grow`;
   let grow = lay[growKey] || 0;
+  // where the work area sits without growing: the page column (measured on main, which never slides, so the
+  // page-change animation of its children can't fool it)
   const natural = () => {
-    const r = grid.getBoundingClientRect();
-    const gl = parseFloat(grid.style.marginLeft) || 0, gr = parseFloat(grid.style.marginRight) || 0;
-    return { left: r.left - gl, right: r.right - gr };
+    const m = grid.closest('main') || grid.parentElement, r = m.getBoundingClientRect(), cs = getComputedStyle(m);
+    return { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight) };
   };
   const applyGrow = (want) => {
     grid.style.marginLeft = ''; grid.style.marginRight = '';
