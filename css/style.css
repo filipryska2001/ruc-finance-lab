@@ -389,6 +389,12 @@ table.grid td.formula { background: var(--formula); }
 table.grid td.error input { color: var(--bad); }
 table.grid td.sel { outline: 2px solid var(--sage); outline-offset: -2px; }
 table.grid td.sel input { text-align: left; }
+/* a block of selected cells */
+table.grid td.insel { background: color-mix(in srgb, var(--sage) 26%, var(--field)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sage) 35%, transparent); }
+table.grid td.insel.sel { background: var(--field); }
+html.sheetdrag table.grid input { user-select: none; cursor: cell; }
+.selstat { display: flex; justify-content: flex-end; gap: 18px; min-height: 1.4em; margin-top: 6px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.selstat b { color: var(--ink); font-weight: 600; }
 
 .suggest { position: absolute; z-index: 20; min-width: 280px; max-width: 360px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,42,42,.14); padding: 4px; font-size: .85rem; }
 .sug { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
