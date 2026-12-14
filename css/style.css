@@ -901,30 +901,32 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .gh-glide { animation: ghHover 20s ease-in-out infinite alternate; }
 .gh-hover { animation: ghHover 3s ease-in-out infinite alternate; }
 .gh-critters .gh-pivot { transform-box: view-box; transform-origin: 0 0; }
-/* butterflies: slow upstroke closing the wings over the back, fast downstroke, short glide; the body lifts on each downstroke */
-.gh-bfw { animation: ghBfly var(--wd, .6s) infinite; }
-.gh-bfb { animation: ghBflyBody var(--wd, .6s) infinite; }
+/* wing beats drawn from slow-motion films.
+   Butterflies (Lund University fritillary films): three beats then a glide; each downstroke opens the wings past flat,
+   each upstroke brings them together above the back (a clap) and the body jumps forward on the clap. */
+.gh-bfw { animation: ghBfly var(--wd, 1.8s) ease-in-out infinite; }
+.gh-bfb { animation: ghBflyBody var(--wd, 1.8s) ease-in-out infinite; }
 /* butterfly flight: three slow, smooth sways on their own rhythms (side to side, up and down, a gentle lean) */
 .gh-fx { animation: ghFx 20s ease-in-out infinite alternate; }
 .gh-fy { animation: ghFy 8s ease-in-out infinite alternate; }
 .gh-ft { animation: ghFt 12s ease-in-out infinite alternate; }
 /* hummingbird and bees: wings beat too fast to see, so they swing on the shoulder as a soft blur */
-.gh-hum { animation: ghHum .06s linear infinite alternate; }
-.gh-beew { animation: ghBeeL .05s linear infinite alternate; } .gh-beew.r { animation-name: ghBeeR; }
+.gh-hum { animation: ghHum .12s linear infinite; }
+.gh-beew { animation: ghBeeL .06s linear infinite; } .gh-beew.r { animation-name: ghBeeR; }
 /* dragonflies: fore and hind wings beat out of step */
-.gh-dfw { animation: ghDf .09s ease-in-out infinite alternate; } .gh-dfw.h { animation-delay: -.045s; }
+.gh-dfw { animation: ghDf .14s linear infinite; } .gh-dfw.h { animation-delay: -.07s; }
 .gh-bob { transform-origin: center bottom; animation: ghBob 5s ease-in-out infinite; }
 .gh-frog { transform-origin: center bottom; animation: ghFrog 6s ease-in-out infinite; }
 @keyframes ghHover { to { transform: translate(var(--dx), var(--dy)); } }
-@keyframes ghBfly { 0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.45, 0, .55, 1); } 50% { transform: scaleX(.12); animation-timing-function: cubic-bezier(.3, 0, .35, 1); } 82%, 100% { transform: scaleX(1); } }
-@keyframes ghBflyBody { 0% { transform: translateY(0); animation-timing-function: ease-in-out; } 50% { transform: translateY(.8px); animation-timing-function: ease-in-out; } 82% { transform: translateY(-.8px); animation-timing-function: ease-in-out; } 100% { transform: translateY(0); } }
+@keyframes ghBfly { 0% { transform: scaleX(.06); } 7.2% { transform: scaleX(1); } 9.92% { transform: scaleX(.86); } 12.8% { transform: scaleX(1); } 16% { transform: scaleX(.06); } 23.2% { transform: scaleX(1); } 25.92% { transform: scaleX(.86); } 28.8% { transform: scaleX(1); } 32% { transform: scaleX(.06); } 39.2% { transform: scaleX(1); } 41.92% { transform: scaleX(.86); } 44.8% { transform: scaleX(1); } 48% { transform: scaleX(.97); } 86% { transform: scaleX(.95); } 100% { transform: scaleX(.06); } }
+@keyframes ghBflyBody { 0% { transform: translateY(-1.2px); } 9.92% { transform: translateY(.6px); } 16% { transform: translateY(-1.2px); } 25.92% { transform: translateY(.6px); } 32% { transform: translateY(-1.2px); } 41.92% { transform: translateY(.6px); } 48% { transform: translateY(0); } 86% { transform: translateY(0); } 100% { transform: translateY(-1.2px); } }
 @keyframes ghFx { from { transform: translateX(calc(var(--dx) * -.5)); } to { transform: translateX(calc(var(--dx) * .5)); } }
 @keyframes ghFy { from { transform: translateY(calc(var(--dy) * -.5)); } to { transform: translateY(calc(var(--dy) * .5)); } }
 @keyframes ghFt { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-@keyframes ghHum { from { transform: rotate(-30deg); } to { transform: rotate(32deg); } }
-@keyframes ghBeeL { from { transform: rotate(-28deg); } to { transform: rotate(18deg); } }
-@keyframes ghBeeR { from { transform: rotate(28deg); } to { transform: rotate(-18deg); } }
-@keyframes ghDf { from { transform: scaleY(1) rotate(-6deg); } to { transform: scaleY(.55) rotate(6deg); } }
+@keyframes ghHum { 0% { transform: translateY(0px) rotate(-40deg) scaleX(0.2); } 12% { transform: translateY(-1.5px) rotate(-22deg) scaleX(1); } 26% { transform: translateY(0px) rotate(0deg) scaleX(1); } 40% { transform: translateY(1.5px) rotate(22deg) scaleX(1); } 52% { transform: translateY(0px) rotate(40deg) scaleX(0.2); } 58% { transform: translateY(-0.5px) rotate(34deg) scaleX(-1); } 64% { transform: translateY(-1.5px) rotate(22deg) scaleX(-1); } 76% { transform: translateY(0px) rotate(0deg) scaleX(-1); } 88% { transform: translateY(1.5px) rotate(-22deg) scaleX(-1); } 94% { transform: translateY(0.5px) rotate(-34deg) scaleX(-1); } 100% { transform: translateY(0px) rotate(-40deg) scaleX(0.2); } }
+@keyframes ghBeeL { 0%, 100% { transform: translateY(-.6px) rotate(-12deg); } 25% { transform: translateY(.6px) rotate(9deg); } 50% { transform: translateY(-.6px) rotate(30deg); } 75% { transform: translateY(.6px) rotate(9deg); } }
+@keyframes ghBeeR { 0%, 100% { transform: translateY(-.6px) rotate(12deg); } 25% { transform: translateY(.6px) rotate(-9deg); } 50% { transform: translateY(-.6px) rotate(-30deg); } 75% { transform: translateY(.6px) rotate(-9deg); } }
+@keyframes ghDf { 0%, 100% { transform: translateX(-1px) scaleY(.7); } 28% { transform: translateX(0) scaleY(1); } 56% { transform: translateX(1px) scaleY(.8); } 78% { transform: translateX(0) scaleY(1); } }
 @keyframes ghBob { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-8deg); } }
 @keyframes ghFrog { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(1.12); } }
 .gh-calm .gh-critters { opacity: calc(var(--gh-op) * .5); }
