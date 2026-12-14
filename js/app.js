@@ -16,7 +16,7 @@ const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain
 const lazyDone = {};
 const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
-import { mountGreenhouse, syncCritters, animalAt, playWithAnimal, animalsMoving, hasAnimals } from './greenhouse.js';
+import { mountGreenhouse, syncCritters, animalAt, playWithAnimal, animalsMoving } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
@@ -1166,25 +1166,9 @@ document.getElementById('motionBtn')?.addEventListener('click', () => {
   if (still) app.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); else if (homeFx.on) homeTick();
 });
 syncMotionBtn();
-// play with the animals: when on, a click on an animal in the background makes it react (greenhouse.js)
 const PET_SKIP = 'a,button,input,textarea,select,label,summary,dialog,[contenteditable],.card,.topbar,.fbbar,table,p,h1,h2,h3,h4,li,img,svg:not(.gh-critters)';
-const petOn = () => document.documentElement.classList.contains('ghpet');
-function syncPetBtn() {
-  const b = document.getElementById('petBtn'); if (!b) return;
-  b.setAttribute('aria-pressed', petOn() ? 'true' : 'false');
-  b.title = petOn() ? 'Playing with the animals is on. Click to turn it off' : 'Play with the animals: click one in the background';
-}
-document.getElementById('petBtn')?.addEventListener('click', () => {
-  const on = !petOn();
-  document.documentElement.classList.toggle('ghpet', on);
-  try { localStorage.setItem('rfl-pet', on ? 'on' : 'off'); } catch (_) {}
-  syncPetBtn();
-  if (!on) { document.documentElement.classList.remove('ghpet-hover'); toast('Playing with the animals is off'); }
-  else if (!hasAnimals()) toast('No animals in this greenhouse. Reload the page for a new one.');
-  else if (document.documentElement.classList.contains('nomotion')) toast('Turn the animations on (▶) to play with the animals.');
-  else toast('Click an animal in the background and see what it does.');
-});
-syncPetBtn();
+// always on (Filip): a click on an animal in the background makes it react
+const petOn = () => true;
 const petTarget = (ev) => (petOn() && !ev.target.closest?.(PET_SKIP) ? animalAt(ev.clientX, ev.clientY) : null);
 let petHoverQ = false;
 document.addEventListener('pointermove', (ev) => {
