@@ -277,6 +277,12 @@ body.hasbar .foot { display: none; }
 .exsplit::after { content: ""; position: absolute; left: 6px; top: 40px; width: 4px; height: 56px; border-radius: 4px; background: var(--line); transition: background .15s, height .15s; }
 .exsplit:hover::after, .exsplit:focus-visible::after, html.dragsplit .exsplit::after { background: var(--sage); height: 96px; }
 .exsplit:focus-visible { outline: none; }
+/* corner grip of the spreadsheet: drag to resize in width and height */
+.sheetgrip { position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; border-radius: 7px; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: nwse-resize; z-index: 3; touch-action: none; }
+.sheetgrip::before { content: ""; position: absolute; inset: 5px; background: linear-gradient(135deg, transparent 0 45%, var(--muted) 45% 52%, transparent 52% 64%, var(--muted) 64% 71%, transparent 71%); }
+.sheetgrip:hover, html.draggrip .sheetgrip { border-color: var(--sage); background: var(--sage2); }
+html.draggrip, html.draggrip * { cursor: nwse-resize !important; user-select: none !important; }
+@media (max-width: 980px) { .sheetgrip { cursor: ns-resize; } }
 html.dragsplit, html.dragsplit * { cursor: col-resize !important; user-select: none !important; }
 @media (max-width: 980px) { .exsplit { display: none; } }
 .problem { font-size: 1.02rem; }
@@ -371,7 +377,7 @@ table.data th { font-weight: 600; color: var(--muted); font-size: .82rem; }
 .fx { padding: 0 8px; color: var(--clay); font-style: italic; font-family: Georgia, serif; }
 .fwrap { flex: 1; min-width: 0; position: relative; display: flex; }
 .finput { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; outline: none; }
-.gridwrap { overflow: auto; height: 560px; min-height: 180px; max-height: 1000px; resize: vertical; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--field); }
+.gridwrap { overflow: auto; height: 560px; min-height: 180px; max-height: 1400px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--field); }
 table.grid { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 820px; }
 table.grid th { position: sticky; top: 0; background: var(--head); font-weight: 500; font-size: .76rem; color: var(--muted); border: 1px solid var(--line2); padding: 3px; z-index: 1; }
 table.grid tr th:first-child { width: 38px; position: sticky; left: 0; }

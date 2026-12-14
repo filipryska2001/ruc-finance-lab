@@ -1,5 +1,7 @@
-// Resizable work area: drag the bar between the question and the spreadsheet to change their widths,
-// drag the bottom edge of the spreadsheet (or of My notes) to change its height. Sizes are remembered.
+// Resizable work area. Drag the bar between the question and the spreadsheet to share the width between them.
+// Drag the corner of the spreadsheet to make it wider and taller: the work area then grows out of the centred
+// page column, on both sides (the question slides towards the left edge of the screen), up to almost
+// the full screen. Drag the corner of My notes to change its height. Sizes are remembered.
 const LKEY = 'rfl-layout-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch (_) { return {}; } };
 const save = (v) => { try { localStorage.setItem(LKEY, JSON.stringify(v)); } catch (_) {} };
@@ -32,6 +34,29 @@ export function wireLayout(grid, kind = 'practice') {
   };
   if (lay[leftKey] && wide()) setLeft(lay[leftKey]);
 
+  // how far the work area reaches out of the page column (px in total, split over both sides)
+  const growKey = `${kind}Grow`;
+  let grow = lay[growKey] || 0;
+  const natural = () => {
+    const r = grid.getBoundingClientRect();
+    const gl = parseFloat(grid.style.marginLeft) || 0, gr = parseFloat(grid.style.marginRight) || 0;
+    return { left: r.left - gl, right: r.right - gr };
+  };
+  const applyGrow = (want) => {
+    grid.style.marginLeft = ''; grid.style.marginRight = '';
+    if (!wide()) return 0;
+    const n = natural();
+    const vw = document.documentElement.clientWidth - (document.body.classList.contains('drawer-open') && window.innerWidth >= 1200 ? 470 : 0);
+    const roomL = Math.max(0, n.left - 16), roomR = Math.max(0, vw - 16 - n.right);
+    const g = Math.max(0, Math.min(want, roomL + roomR));
+    // grow evenly on both sides (the question slides left, the sheet's right edge follows the mouse); when one side runs out of room, use the other
+    let gl = Math.min(g / 2, roomL); const gr = Math.min(g - gl, roomR); gl = Math.min(g - gr, roomL);
+    if (gl) grid.style.marginLeft = `${-gl}px`;
+    if (gr) grid.style.marginRight = `${-gr}px`;
+    return gl + gr;
+  };
+  applyGrow(grow);
+
   // the drag bar sits in the gap between the two columns
   const bar = document.createElement('div');
   bar.className = 'exsplit';
@@ -61,8 +86,45 @@ export function wireLayout(grid, kind = 'practice') {
     store(setLeft(left.offsetWidth + (ev.key === 'ArrowRight' ? 40 : -40))); place();
   });
 
-  // heights
-  rememberHeight(grid.querySelector('.gridwrap'), 'sheetH', 180, 1000);
+  // the corner grip of the spreadsheet: drag right to widen (the work area grows), down to make it taller
+  const gw = grid.querySelector('.gridwrap');
+  if (gw) {
+    if (lay.sheetH) gw.style.height = `${Math.max(180, Math.min(1400, lay.sheetH))}px`;
+    const grip = document.createElement('div');
+    grip.className = 'sheetgrip'; grip.title = 'Drag to make the spreadsheet bigger or smaller (wider and taller). Double-click to reset.';
+    grip.setAttribute('aria-hidden', 'true');
+    gw.parentElement.appendChild(grip);
+    grip.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); grip.setPointerCapture(ev.pointerId);
+      document.documentElement.classList.add('draggrip');
+      const x0 = ev.clientX, y0 = ev.clientY, g0 = grow, h0 = gw.offsetHeight;
+      const lw0 = grid.firstElementChild.offsetWidth;
+      const move = (e) => {
+        const dx = e.clientX - x0;
+        if (wide()) {
+          // the question keeps its width; the extra room all goes to the spreadsheet
+          const want = g0 + 2 * dx;
+          grow = applyGrow(want);
+          setLeft(want < 0 ? lw0 - want : lw0); // smaller than normal: the question gets the room
+        }
+        gw.style.height = `${Math.max(180, Math.min(1400, h0 + e.clientY - y0))}px`;
+        fit();
+      };
+      const up = () => {
+        grip.removeEventListener('pointermove', move); document.documentElement.classList.remove('draggrip');
+        const l = load(); l[growKey] = grow; l.sheetH = gw.offsetHeight;
+        if (grid.style.getPropertyValue('--exl')) l[leftKey] = grid.firstElementChild.offsetWidth;
+        save(l);
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up, { once: true });
+      grip.addEventListener('pointercancel', up, { once: true });
+    });
+    grip.addEventListener('dblclick', () => {
+      grow = applyGrow(0); setLeft(null); gw.style.height = '';
+      const l = load(); delete l[growKey]; delete l[leftKey]; delete l.sheetH; save(l); fit();
+    });
+  }
   rememberHeight(grid.querySelector('#noteText'), 'notesH', 80, 900);
 
   // the right column follows you down the page; if it is taller than the window, it scrolls until its bottom shows, then stays
@@ -74,6 +136,9 @@ export function wireLayout(grid, kind = 'practice') {
   };
   const ro = new ResizeObserver(fit);
   ro.observe(grid); if (sticky) ro.observe(sticky);
-  window.addEventListener('resize', fit);
+  const onResize = () => { if (!grid.isConnected) { window.removeEventListener('resize', onResize); return; } applyGrow(grow); fit(); };
+  window.addEventListener('resize', onResize);
+  // the formulas drawer changes the room on the right
+  new MutationObserver(() => { if (grid.isConnected) { applyGrow(grow); fit(); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   fit();
 }
