@@ -428,8 +428,8 @@ export function makeScene(L) {
     const lo = (sx) => `<path d="M0 0 C${f(sx * w * .7)} ${f(h * .05)} ${f(sx * w * .95)} ${f(h * .55)} ${f(sx * w * .55)} ${f(h * .85)} C${f(sx * w * .3)} ${f(h * .95)} ${f(sx * w * .05)} ${f(h * .5)} 0 0Z"`;
     // each wing turns on its hinge at the body: a slow upstroke that closes the wings above the back,
     // a quick downstroke that opens them, then a short glide (seen in slow-motion photos of flying butterflies)
-    // one cycle = three beats and a glide, like the flap-flap-flap-glide of real butterflies in slow-motion films
-    const d = R(1.6, 2.2);
+    // one beat about 0.6 s, as in Filip's reference video; each butterfly is seen from one of four slight side angles
+    const d = R(.55, .75), view = Math.floor(r() * 4);
     let g = `<g class="gh-bfb gh-pivot" style="--wd:${f(d)}s">`;
     for (const sx of [-1, 1]) {
       let fore = `${up(sx)} fill="${C[1]}"/><g transform="scale(.8) translate(${f(sx * w * .05)} ${f(-h * .05)})">${up(sx)} fill="${C[0]}"/></g>`;
@@ -438,7 +438,8 @@ export function makeScene(L) {
       for (let q = 0; q < 4; q++) fore += `<circle cx="${f(sx * w * (1.0 - q * .12))}" cy="${f(-h * (.2 + q * .2))}" r="${f(w * .05)}" fill="#fff"/>`;
       let hind = `${lo(sx)} fill="${C[1]}"/><g transform="scale(.78) translate(0 ${f(h * .04)})">${lo(sx)} fill="${C[0]}"/></g>`;
       if (sp === 'monarch') hind += `<path d="M0 0 L${f(sx * w * .6)} ${f(h * .6)}" stroke="${C[1]}" stroke-width="${f(w * .06)}"/>`;
-      g += `<g class="gh-bfw gh-pivot" style="animation-delay:-${f(d * .988)}s">${hind}</g><g class="gh-bfw gh-pivot">${fore}</g>`;
+      const cls = `gh-bfw gh-pivot bv${view}${sx > 0 ? 'r' : 'l'}`;
+      g += `<g class="${cls}" style="animation-delay:-${f(d * .97)}s">${hind}</g><g class="${cls}">${fore}</g>`;
     }
     return g;
   };
@@ -452,7 +453,7 @@ export function makeScene(L) {
     // smooth flight: a slow sway side to side, a faster rise and fall and a gentle lean, each on its own rhythm,
     // so the path keeps flowing and never stops at a corner
     const fd = R(16, 26), fd2 = fd * R(.33, .45);
-    const fly = `<g class="gh-fx" style="--dx:${f(R(140, 300) * (r() < .5 ? -1 : 1))}px;animation-duration:${f(fd)}s;animation-delay:${f(-R(0, fd))}s"><g class="gh-fy" style="--dy:${f(R(50, 110))}px;animation-duration:${f(fd2)}s;animation-delay:${f(-R(0, fd2))}s"><g class="gh-ft gh-pivot" style="animation-duration:${f(fd2 * 1.7)}s;animation-delay:${f(-R(0, fd2))}s"><g transform="rotate(${f(R(-20, 20))})">${wingPair(c, s, s)}${body}</g></g></g></g></g>`;
+    const fly = `<g class="gh-fx" style="--dx:${f(R(140, 300) * (r() < .5 ? -1 : 1))}px;animation-duration:${f(fd)}s;animation-delay:${f(-R(0, fd))}s"><g class="gh-fy" style="--dy:${f(R(50, 110))}px;animation-duration:${f(fd2)}s;animation-delay:${f(-R(0, fd2))}s"><g class="gh-ft gh-pivot" style="animation-duration:${f(fd2 * 1.7)}s;animation-delay:${f(-R(0, fd2))}s"><g transform="rotate(${f(R(-35, 35))}) scale(1 .86)">${wingPair(c, s, s)}${body}</g></g></g></g></g>`;
     cr.push(pet('butterfly', x, y, `<g transform="translate(${f(x)} ${f(y)})">${fly}</g>`));
   }
   if (an.includes('hummingbird')) {
