@@ -12,7 +12,7 @@ import L8 from './lectures/l8.js';
 import L9 from './lectures/l9.js';
 // Big parts that most visits never need (mock exam, "Explain my mistake", Excel download) load only when used,
 // so the first page has less to download. lazy() keeps one copy of each, and warmUp() fetches them in the background later.
-const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain.js'), export: () => import('./export.js') };
+const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain.js'), export: () => import('./export.js'), xlsximport: () => import('./xlsximport.js') };
 const lazyDone = {};
 const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
@@ -639,7 +639,7 @@ function renderLecture(l) {
 // ---------- Excel download of the student's work ----------
 function wireDownload(l) {
   app.querySelectorAll('.dlbtn').forEach((b) => b.onclick = async () => {
-    try { const { downloadLectureWorkbook } = await lazy('export'); downloadLectureWorkbook(l, { progress, state, tests }); }
+    try { const { downloadLectureWorkbook } = await lazy('export'); await downloadLectureWorkbook(l, { progress, state, tests }); }
     catch (err) { console.error(err); window.alert('Sorry, the Excel file could not be created.'); }
   });
 }
@@ -902,7 +902,7 @@ function renderExercise(l, e) {
     try {
       const { downloadExerciseWorkbook } = await lazy('export');
       const ta = document.getElementById('noteText');
-      downloadExerciseWorkbook(l, e, ex, state[k] || st, ta ? ta.value : (notes[k]?.t || ''));
+      await downloadExerciseWorkbook(l, e, ex, state[k] || st, ta ? ta.value : (notes[k]?.t || ''));
       toast('Downloaded. Open the file in Excel, Numbers or Google Sheets.');
     } catch (_) { toast('Sorry, the download did not work. Try again.'); }
   };
@@ -1083,7 +1083,8 @@ function openSettings() {
     } else if (b.dataset.x === 'reset') {
       if (!window.confirm('Delete all your progress, notes, tests, exams and streak in this browser? This cannot be undone. Save a backup first if you might want it back.')) return;
       STORE_KEYS.filter((k) => k !== 'rfl-theme' && k !== 'rfl-lb-v1').forEach((k) => localStorage.removeItem(k));
-      location.hash = '#/'; location.reload();
+      try { indexedDB.deleteDatabase('rfl-pics'); } catch (_) {} // pictures on the sheets
+      location.hash = '#/'; setTimeout(() => location.reload(), 150);
     }
   };
   d.querySelector('[data-x="import"]').onchange = async (ev) => {

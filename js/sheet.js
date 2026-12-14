@@ -2,6 +2,7 @@
 import * as F from './fin.js';
 import { buildRibbon } from './ribbon.js';
 import { wireContextMenu } from './sheetmenu.js';
+import { wirePics, cleanPics } from './sheetpics.js';
 
 // the engine knows columns A–Z and rows 1–200; the sheet on screen starts with A–H and 30 rows and can grow
 const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -410,7 +411,8 @@ export class SheetView {
     Object.entries(opts.fmt || {}).forEach(([k, v]) => { if (/^[A-Z]\d{1,3}$/.test(k) && v && typeof v === 'object') this.fmt[k] = cleanFmt(v); });
     this.merges = Array.isArray(opts.fmt?._m) ? opts.fmt._m.filter((g) => g && [g.c1, g.r1, g.c2, g.r2].every((x) => Number.isInteger(x) && x >= 0) && g.c2 < COLS.length && g.r2 < ROWS && (g.c2 > g.c1 || g.r2 > g.r1)).map((g) => ({ c1: g.c1, r1: g.r1, c2: g.c2, r2: g.r2 })) : [];
     const saveFmt = opts.onFmt || (() => {});
-    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges });
+    this.images = cleanPics(opts.fmt?._img); // pictures floating on the sheet
+    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges, _img: this.images.map((p) => ({ ...p })) });
     this.onFmt = () => { this.saveFmt(); this.record(); };
     // undo / redo: a list of snapshots of the cells, formats and merged cells
     this.hist = [this.snapshot()]; this.histAt = 0;
@@ -480,6 +482,8 @@ export class SheetView {
     wrap.append(this.ants, this.fillBox, this.fillH);
     this.el.appendChild(wrap);
     wireContextMenu(this);
+    wirePics(this);
+    this.wireDrop();
     this.applySizes();
     new ResizeObserver(() => this.placeOverlays()).observe(table);
     // like the status bar in Excel: sum, average and count of the selected cells
@@ -492,7 +496,10 @@ export class SheetView {
     this.stat = document.createElement('div');
     this.stat.className = 'selstat';
     this.stat.setAttribute('aria-live', 'polite');
-    foot.append(this.growC, this.growR, this.stat);
+    this.importB = mkBtn(() => this.pickImport()); this.importB.textContent = '⇪ Import Excel file'; this.importB.title = 'Open an Excel (.xlsx) or CSV file in this sheet';
+    this.picB = mkBtn(() => this.pickPicture()); this.picB.textContent = '+ Picture'; this.picB.title = 'Put a picture on the sheet (you can also paste or drag one in)';
+    this.msg = document.createElement('span'); this.msg.className = 'sheetmsg'; this.msg.setAttribute('role', 'status');
+    foot.append(this.growC, this.growR, this.importB, this.picB, this.msg, this.stat);
     this.el.appendChild(foot);
     this.updateGrowBtns();
     this.pop = document.createElement('div');
@@ -730,6 +737,7 @@ export class SheetView {
     const g = this.range || { c1: c, r1: r, c2: c, r2: r };
     const b = this.boxOf(g);
     this.fillH.style.left = `${b.left + b.width - 4}px`; this.fillH.style.top = `${b.top + b.height - 4}px`;
+    this.placePics?.();
   }
   showAnts(g) { this.ants.classList.remove('hidden'); this.setBox(this.ants, g); }
   clearAnts() { if (this.ants && !this.ants.classList.contains('hidden')) { this.ants.classList.add('hidden'); if (this.clip) this.clip.live = false; } }
@@ -886,6 +894,8 @@ export class SheetView {
   }
 
   pasteBlock(e) {
+    const img = [...(e.clipboardData?.files || [])].find((f) => /^image\//.test(f.type));
+    if (img && !this.dirty) { e.preventDefault(); this.insertPicture(img); return; }
     const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
     const own = this.clip && this.clip.text === text && (this.clip.live || !this.clip.cut);
     const multi = /[\t\n]/.test(text.replace(/\r?\n$/, ''));
@@ -1277,7 +1287,7 @@ export class SheetView {
     if (mode !== 'content') { refs.forEach((ref) => delete this.fmt[ref]); this.onFmt(); }
     this.refresh(); this.showStats(); this.refocus();
   }
-  resetFmt() { this.fmt = {}; this.merges = []; this.onFmt(); this.refresh(); }
+  resetFmt() { this.fmt = {}; this.merges = []; this.images = []; this.renderPics?.(); this.onFmt(); this.refresh(); }
   toggleShowFormulas() { this.showF = !this.showF; this.el.classList.toggle('showf', this.showF); this.refresh(); this.refocus(); this.onSelect?.(); }
 
   // AutoSum: adds up the numbers right above the cell (or to its left), like Excel. With a block selected, the result goes under it.
@@ -1367,7 +1377,7 @@ export class SheetView {
   }
 
   // ---------- undo and redo ----------
-  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges]); }
+  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges, this.images || []]); }
   record() {
     if (this.recordQueued) return;
     this.recordQueued = true;
@@ -1386,8 +1396,9 @@ export class SheetView {
     const at = this.histAt + step;
     if (at < 0 || at >= this.hist.length) return false;
     this.histAt = at;
-    const [raw, fmt, merges] = JSON.parse(this.hist[at]);
-    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges;
+    const [raw, fmt, merges, images] = JSON.parse(this.hist[at]);
+    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges; this.images = images || [];
+    this.renderPics?.();
     let c = 0, r = 0;
     Object.keys(raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
     this.ensure(c, r);
@@ -1463,11 +1474,82 @@ export class SheetView {
   }
   // copy / cut / paste for the ribbon and the right-click menu (the system clipboard when the browser allows it)
   clipCopy(cut) { const t = this.copySel(cut); try { navigator.clipboard?.writeText(t).catch(() => {}); } catch (_) {} this.refocus(); }
-  clipPaste() {
+  async clipPaste() {
+    // a picture on the clipboard goes onto the sheet
+    try {
+      if (navigator.clipboard?.read) {
+        const items = await navigator.clipboard.read();
+        for (const it of items) { const t = it.types.find((x) => /^image\//.test(x)); if (t && !it.types.includes('text/plain')) { const b = await it.getType(t); return this.insertPicture(new File([b], 'pasted', { type: t })); } }
+      }
+    } catch (_) {}
     const own = this.clip && (this.clip.live || !this.clip.cut) ? this.clip.text : null;
     const go = (t) => { if (t != null && t !== '') this.pasteText(t); this.refocus(); };
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then((t) => go(t || own), () => go(own)); else go(own);
   }
+  toast(t) { if (!this.msg) return; this.msg.textContent = t; clearTimeout(this.msgT); this.msgT = setTimeout(() => { this.msg.textContent = ''; }, 6000); }
+  pickImport() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xlsm,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+    inp.addEventListener('change', () => { if (inp.files[0]) this.importFile(inp.files[0]); });
+    inp.click();
+  }
+  // Import an Excel or CSV file: it replaces the cells of this sheet (Ctrl+Z brings the old ones back)
+  async importFile(file) {
+    if (this.activeInput() === this.inputs[this.sel] && this.dirty) this.commit(this.sel);
+    let data;
+    try {
+      const { readSpreadsheetFile } = await import('./xlsximport.js');
+      data = await readSpreadsheetFile(file, (names) => this.pickSheet(names));
+    } catch (err) {
+      this.toast(err && err.message === 'old-xls' ? 'This is an old .xls file. Save it as .xlsx in Excel first, then import it.' : 'Sorry, this file could not be read. Use an Excel .xlsx file or a .csv file.');
+      return false;
+    }
+    if (!data) return false;
+    const hasData = Object.keys(this.model.raw).length > 0;
+    if (hasData && !window.confirm('Importing replaces what is in this sheet now. You can undo it with Ctrl+Z. Import the file?')) return false;
+    this.model.raw = {}; this.model.cache = {};
+    Object.entries(data.raw).forEach(([ref, v]) => this.model.set(ref, v));
+    this.fmt = {}; Object.entries(data.fmt).forEach(([ref, f]) => { const c = cleanFmt(f); if (Object.keys(c).length) this.fmt[ref] = c; });
+    this.merges = data.merges;
+    if (data.sheet !== 'CSV') { this.sizes.cols = { ...data.sizes.cols }; this.sizes.rows = { ...data.sizes.rows }; } // a CSV file has no sizes: keep the ones you have
+    let c = data.maxC, r = data.maxR;
+    Object.keys(this.fmt).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
+    this.merges.forEach((g) => { c = Math.max(c, g.c2); r = Math.max(r, g.r2); });
+    this.clip = null; this.clearAnts(); this.clearRange();
+    this.ensure(c, r);
+    this.sizes.nc = this.nc; this.sizes.nr = this.nr;
+    this.onChange(this.model.raw); this.onFmt(); this.onSizes(this.sizes);
+    this.editing = null; this.applySizes(); this.refresh();
+    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel); this.editing = this.sel;
+    const n = Object.keys(data.raw).length;
+    this.toast(`Imported ${n} cell${n === 1 ? '' : 's'}${data.sheets > 1 ? ` from the sheet “${data.sheet}”` : ''}.${data.skipped ? ` ${data.skipped === 1 ? '1 cell was' : `${data.skipped} cells were`} outside A–Z or rows 1–200, so ${data.skipped === 1 ? 'it was' : 'they were'} left out.` : ''}`);
+    return true;
+  }
+  // a file with more sheets: the student picks one
+  pickSheet(names) {
+    return new Promise((res) => {
+      const d = document.createElement('dialog'); d.className = 'smalldlg';
+      d.innerHTML = '<div class="dlghead"><b>Which sheet do you want to import?</b><button class="btn small ghost" type="button" data-x>Cancel</button></div><div class="sheetpick"></div>';
+      const box = d.querySelector('.sheetpick');
+      names.forEach((nm, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = nm; b.addEventListener('click', () => { res(i); d.close(); }); box.appendChild(b); });
+      d.querySelector('[data-x]').addEventListener('click', () => d.close());
+      d.addEventListener('close', () => { res(-1); d.remove(); });
+      document.body.appendChild(d); d.showModal();
+    });
+  }
+  // drag a picture or an Excel / CSV file onto the sheet
+  wireDrop() {
+    const w = this.wrap;
+    w.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); w.classList.add('dropping'); } });
+    w.addEventListener('dragleave', (e) => { if (!w.contains(e.relatedTarget)) w.classList.remove('dropping'); });
+    w.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0]; w.classList.remove('dropping');
+      if (!f) return;
+      e.preventDefault();
+      if (/^image\//.test(f.type)) { const ref = document.elementFromPoint(e.clientX, e.clientY)?.closest('td')?.querySelector('input')?.dataset.ref; this.insertPicture(f, ref); }
+      else this.importFile(f);
+    });
+  }
+
   // Ctrl++ and Ctrl+-: whole rows or columns when they are selected, otherwise ask which one
   insertKey(del) {
     if (this.fullRows()) return del ? this.deleteAt('row') : this.insertAt('row');
