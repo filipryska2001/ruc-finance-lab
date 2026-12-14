@@ -245,7 +245,7 @@ function questionHTML(ex, inputs, extra = '') {
           </div>
         </div>
         <div id="sheet"></div>
-        <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference. Drag the corner ⤡ at the bottom right to make the spreadsheet bigger.</p>
+        <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference. Drag any corner ⤡ of this card to make the spreadsheet bigger, and the edges of the column letters or row numbers to resize them.</p>
       </div>
       ${extra}
       </div>
@@ -265,7 +265,7 @@ function wireQuestion(ex, st, persist) {
   // the sheet starts empty: finding the numbers in the text is part of the exercise (Paste the data fills them in on request)
   if (!st.sheet) { st.sheet = {}; persist(); }
   const model = new SheetModel(st.sheet);
-  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); });
+  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); }, { sizes: st.sizes, onSizes: (sz) => { st.sizes = JSON.parse(JSON.stringify(sz)); persist(); } });
   wireLayout(app.querySelector('.exgrid'));
   document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
   document.getElementById('clearBtn').onclick = () => { view.setAll({}); st.sheet = {}; persist(); };
@@ -279,7 +279,7 @@ function wireQuestion(ex, st, persist) {
 
   const resolve = (txt) => {
     const t = txt.trim();
-    const m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
+    const m = t.match(/^=?\$?([A-Za-z])\$?(\d{1,3})$/);
     if (m) {
       const v = view.valueOf(m[1] + m[2]);
       if (typeof v === 'number') return { v, pct: false };
@@ -802,7 +802,7 @@ function notesHTML(k) {
   return `<details class="panel notes" id="notes" ${t ? 'open' : ''}>
     <summary><span class="notesico" aria-hidden="true">✎</span> My notes <span class="muted small notestate" id="noteState">${t ? 'Saved' : 'Only you can see these'}</span></summary>
     <textarea id="noteText" rows="5" maxlength="${NOTE_MAX}" spellcheck="true" aria-label="My notes for this exercise" placeholder="Write anything that helps you. For example: which formula to use, a trick to remember, or where you went wrong last time.">${esc(t)}</textarea>
-    <p class="muted small notehelp">Saves by itself in this browser and stays when you get new numbers. Use <b>Save backup</b> in Settings to take your notes to another device. Drag the bottom corner to make the box bigger.</p>
+    <p class="muted small notehelp">Saves by itself in this browser and stays when you get new numbers. Use <b>Save backup</b> in Settings to take your notes to another device. Drag any corner ⤡ of this card to make the box bigger.</p>
   </details>`;
 }
 function wireNotes(k) {

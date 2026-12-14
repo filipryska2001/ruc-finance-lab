@@ -201,7 +201,7 @@ export function renderExam(app, opts) {
           ${useNotes ? '<div class="rightcol">' : ''}<div class="panel right">
             <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
             <div id="sheet"></div>
-            <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference. Drag the corner ⤡ at the bottom right to make the spreadsheet bigger.</p>
+            <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference. Drag any corner ⤡ of this card to make the spreadsheet bigger, and the edges of the column letters or row numbers to resize them.</p>
           </div>${useNotes ? `<div id="notesSlot">${notesHTML(noteKey(cur.slide))}</div></div>` : ''}
         </div>
       </div>
@@ -209,7 +209,7 @@ export function renderExam(app, opts) {
 
     // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
-    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); });
+    const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); }, { sizes: cur.sizes, onSizes: (sz) => { cur.sizes = JSON.parse(JSON.stringify(sz)); persist(); } });
     wireLayout(app.querySelector('.examgrid'), 'exam');
     document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; snapRefs(); persist(); };
     app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`${NAME} (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
@@ -225,7 +225,7 @@ export function renderExam(app, opts) {
 
     const resolve = (txt) => {
       const t = String(txt || '').trim();
-      const m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
+      const m = t.match(/^=?\$?([A-Za-z])\$?(\d{1,3})$/);
       if (m) {
         const v = view.valueOf(m[1] + m[2]);
         if (typeof v === 'number') return { v, pct: false };
@@ -236,7 +236,7 @@ export function renderExam(app, opts) {
     // One sheet serves the whole exam, so "Paste the data" on a later problem can wipe the cells an earlier answer
     // points to (like C4). An answer given as a cell keeps the value the cell had while its own problem was on screen.
     cur.refv = cur.refv || {};
-    const isRef = (t) => /^=?\$?[A-Ha-h]\$?\d{1,2}$/.test(String(t || '').trim());
+    const isRef = (t) => /^=?\$?[A-Za-z]\$?\d{1,3}$/.test(String(t || '').trim());
     function snapRefs() {
       if (done) return;
       Object.keys(cur.inputs).forEach((id) => {

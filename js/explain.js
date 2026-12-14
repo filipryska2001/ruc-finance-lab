@@ -151,7 +151,7 @@ export function explain(ex, ai, model, typed, dataRaw) {
   const isOk = (c) => c.isGiven || trusted.has(c.ref) || (typeof c.v === 'number' && (!!matchAny(c.v) || isSoft(c.v)));
 
   // 3. which cell is the student's answer?
-  const t = String(typed || '').trim(), m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
+  const t = String(typed || '').trim(), m = t.match(/^=?\$?([A-Za-z])\$?(\d{1,3})$/);
   let ansCell = m ? cells[(m[1] + m[2]).toUpperCase()] || null : null, typedC = [];
   if (!m) { typedC = candidates(parseAnswer(t), a.kind); ansCell = work.find((c) => typedC.some((u) => near(c.v, u, 0.006) && Math.abs(c.v - u) <= 0.006 * Math.max(1, Math.abs(u)))) || null; }
   const myValue = ansCell && typeof ansCell.v === 'number' ? ansCell.v : typedC.length ? typedC[typedC.length - 1] : null;
