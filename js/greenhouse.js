@@ -416,6 +416,8 @@ export function makeScene(L) {
   // ---------- animals (only in some layouts) ----------
   const an = L.animals || [];
   const cr = [];
+  // every animal sits in its own .gh-pet group, so a click can make it react (see playWithAnimal below)
+  const pet = (kind, x, y, html, extra = '') => `<g class="gh-pet" data-kind="${kind}" data-x="${f(x)}" data-y="${f(y)}"${extra} style="transform-origin:${f(x)}px ${f(y)}px">${html}</g>`;
   const BF = ['#f29b38', '#4aa3e0', '#f5d040', '#f7f3ea', '#e86f8a'];
   const hasPond = L.feature === 'pond' || T === 'carnivore';
   const pondY = fy + 30;
@@ -451,7 +453,7 @@ export function makeScene(L) {
     // so the path keeps flowing and never stops at a corner
     const fd = R(16, 26), fd2 = fd * R(.33, .45);
     const fly = `<g class="gh-fx" style="--dx:${f(R(140, 300) * (r() < .5 ? -1 : 1))}px;animation-duration:${f(fd)}s;animation-delay:${f(-R(0, fd))}s"><g class="gh-fy" style="--dy:${f(R(50, 110))}px;animation-duration:${f(fd2)}s;animation-delay:${f(-R(0, fd2))}s"><g class="gh-ft gh-pivot" style="animation-duration:${f(fd2 * 1.7)}s;animation-delay:${f(-R(0, fd2))}s"><g transform="rotate(${f(R(-20, 20))})">${wingPair(c, s, s)}${body}</g></g></g></g></g>`;
-    cr.push(`<g transform="translate(${f(x)} ${f(y)})">${fly}</g>`);
+    cr.push(pet('butterfly', x, y, `<g transform="translate(${f(x)} ${f(y)})">${fly}</g>`));
   }
   if (an.includes('hummingbird')) {
     const x = W / 2 + (r() < .5 ? -1 : 1) * R(560, 720), y = R(vy + 80, vy + 260);
@@ -460,39 +462,40 @@ export function makeScene(L) {
     const bird = `<g transform="scale(${L.vp < .5 ? 1 : -1} 1) rotate(-38)"><path d="M-14 4 L-30 10 L-27 0 L-30 -6Z" fill="#256b5a"/><ellipse cx="0" cy="0" rx="15" ry="7.5" fill="#2fa38a"/><ellipse cx="3" cy="3.5" rx="9" ry="3.6" fill="#e9f2df"/><circle cx="13" cy="-3" r="6" fill="#2f8f7a"/><path d="M12 1 Q16 3 9 4" fill="#d9465a"/><circle cx="15" cy="-4.5" r="1.3" fill="#1d2a26"/><path d="M18 -4 L40 -6" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M2 -4 L-20 -34 Q4 -46 24 -30Z" fill="#e6f5ef" opacity=".28"/>
       <g transform="translate(2 -4)"><g class="gh-hum gh-pivot" opacity=".7">${wing}</g></g></g>`;
-    cr.push(mover(x, y, bird, 3.2, 8, -10, 'gh-hover'));
+    cr.push(pet('hummingbird', x, y, mover(x, y, bird, 3.2, 8, -10, 'gh-hover'), ` data-dir="${L.vp < .5 ? 1 : -1}"`));
   }
   if (an.includes('parrot')) {
     const side = r() < .5 ? -1 : 1, x = W / 2 + side * R(640, 760), y = R(90, Math.max(120, vy - 160));
     const pr = `<g transform="scale(${-side} 1)"><path d="M-30 -4 H34" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/><path d="M4 0 L-2 70 L8 70Z" fill="#d93a2f"/><path d="M6 0 L4 64 L10 60Z" fill="#3a6fd0"/><ellipse cx="4" cy="-22" rx="12" ry="22" fill="#e0412f"/><path d="M-6 -24 C-12 -10 -8 6 4 10 C0 -4 0 -14 -6 -24Z" fill="#f2c335"/><path d="M-8 -14 C-11 -6 -8 2 0 6 C-2 0 -4 -6 -8 -14Z" fill="#5aa04a"/><path d="M-6 -12 C-10 0 -4 10 6 12 C2 4 -2 -4 -6 -12Z" fill="#3a6fd0"/><circle cx="8" cy="-42" r="10" fill="#e0412f"/><ellipse cx="11" cy="-42" rx="5" ry="6" fill="#f7f0ea"/><circle cx="11" cy="-44" r="1.7" fill="#1d1d1d"/><path d="M15 -46 C26 -46 26 -34 19 -31 C19 -36 17 -39 15 -39Z" fill="#efe6d6"/><path d="M15 -39 C18 -38 19 -35 18 -33 L15 -35Z" fill="#2a2a2a"/></g>`;
-    cr.push(`<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`);
+    cr.push(pet('parrot', x, y, `<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`));
   }
   if (an.includes('koi') && hasPond) {
     // koi drifting slowly from side to side inside the pond
     for (let k = 0; k < 5; k++) { const dir = r() < .5 ? 1 : -1; const [c, c2] = pick([['#f7f3ea', '#e2452a'], ['#f08a2a', '#f7f3ea'], ['#f7f3ea', '#1d1d1d'], ['#f6b04a', '#e2452a']]);
-      cr.push(mover(fx + R(-pw * .5, pw * .5), pondY + R(-pw * .1, pw * .1), `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide')); }
+      const kx = fx + R(-pw * .5, pw * .5), ky = pondY + R(-pw * .1, pw * .1);
+      cr.push(pet('koi', kx, ky, mover(kx, ky, `<g transform="rotate(${dir > 0 ? 90 : -90}) scale(1 .8)"><g transform="scale(1.6)"><path d="M-5 -6 L-11 -2 L-5 -1Z M5 -6 L11 -2 L5 -1Z" fill="${c}" opacity=".8"/><path d="M0 -16 C8 -12 8 8 0 14 C-8 8 -8 -12 0 -16Z" fill="${c}"/><path d="M0 12 C-4 18 -8 22 -7 26 C-3 23 -1 20 0 18 C1 20 3 23 7 26 C8 22 4 18 0 12Z" fill="${c}"/><path d="M-3 -12 C2 -13 5 -9 3 -5 C0 -3 -4 -6 -3 -12Z M2 0 C5 1 5 6 1 7 C-2 5 -1 1 2 0Z" fill="${c2}"/></g></g>`, R(16, 28), dir * R(30, 70), R(-4, 4), 'gh-glide'), ` data-dir="${dir}"`)); }
   }
   if (an.includes('frog')) {
     const x = hasPond ? fx + R(-pw * .5, pw * .5) : W / 2 + R(-300, 300), y = hasPond ? pondY + R(-6, 6) : vy + 200;
-    cr.push(`<g transform="translate(${f(x)} ${f(y)})"><ellipse cx="0" cy="4" rx="26" ry="8" fill="#7fb06a"/><g class="gh-frog"><path d="M-12 2 C-20 4 -22 -2 -16 -4 M12 2 C20 4 22 -2 16 -4" stroke="#f08a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-4" rx="14" ry="9" fill="#6cc04a"/><path d="M-12 -2 C-8 2 8 2 12 -2 C8 5 -8 5 -12 -2Z" fill="#3a7fd0"/><path d="M-11 0 l2 2 M-6 1.5 l1 2 M6 1.5 l-1 2 M11 0 l-2 2" stroke="#f2d23a" stroke-width="1"/><circle cx="-7" cy="-12" r="5" fill="#6cc04a"/><circle cx="7" cy="-12" r="5" fill="#6cc04a"/><circle cx="-7" cy="-12.5" r="3.4" fill="#e2302a"/><circle cx="7" cy="-12.5" r="3.4" fill="#e2302a"/><ellipse cx="-7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><ellipse cx="7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><path d="M-6 -3 Q0 0 6 -3" stroke="#2f6a26" stroke-width="1" fill="none"/><path d="M-9 4 l-4 4 M9 4 l4 4" stroke="#f08a2a" stroke-width="2.4" stroke-linecap="round"/></g></g>`);
+    cr.push(pet('frog', x, y, `<g transform="translate(${f(x)} ${f(y)})"><ellipse cx="0" cy="4" rx="26" ry="8" fill="#7fb06a"/><g class="gh-frog"><path d="M-12 2 C-20 4 -22 -2 -16 -4 M12 2 C20 4 22 -2 16 -4" stroke="#f08a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-4" rx="14" ry="9" fill="#6cc04a"/><path d="M-12 -2 C-8 2 8 2 12 -2 C8 5 -8 5 -12 -2Z" fill="#3a7fd0"/><path d="M-11 0 l2 2 M-6 1.5 l1 2 M6 1.5 l-1 2 M11 0 l-2 2" stroke="#f2d23a" stroke-width="1"/><circle cx="-7" cy="-12" r="5" fill="#6cc04a"/><circle cx="7" cy="-12" r="5" fill="#6cc04a"/><circle cx="-7" cy="-12.5" r="3.4" fill="#e2302a"/><circle cx="7" cy="-12.5" r="3.4" fill="#e2302a"/><ellipse cx="-7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><ellipse cx="7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><path d="M-6 -3 Q0 0 6 -3" stroke="#2f6a26" stroke-width="1" fill="none"/><path d="M-9 4 l-4 4 M9 4 l4 4" stroke="#f08a2a" stroke-width="2.4" stroke-linecap="round"/></g></g>`));
   }
   if (an.includes('gecko')) {
     const x = W / 2 + (r() < .5 ? -1 : 1) * R(300, 600), y = R(vy * .25, vy * .7), a = R(0, 360);
-    cr.push(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M0 0 C6 10 2 22 -6 34 C-10 40 -4 44 0 38" stroke="#8fc246" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-8" rx="6" ry="13" fill="#8fc246"/><ellipse cx="0" cy="-24" rx="5.5" ry="6.5" fill="#8fc246"/><path d="M-5 -14 l-9 -6 M5 -14 l9 -6 M-5 0 l-9 6 M5 0 l9 6" stroke="#8fc246" stroke-width="3" stroke-linecap="round"/><circle cx="-3" cy="-27" r="1.4" fill="#2a2a2a"/><circle cx="3" cy="-27" r="1.4" fill="#2a2a2a"/></g>`);
+    cr.push(pet('gecko', x, y, `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M0 0 C6 10 2 22 -6 34 C-10 40 -4 44 0 38" stroke="#8fc246" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-8" rx="6" ry="13" fill="#8fc246"/><ellipse cx="0" cy="-24" rx="5.5" ry="6.5" fill="#8fc246"/><path d="M-5 -14 l-9 -6 M5 -14 l9 -6 M-5 0 l-9 6 M5 0 l9 6" stroke="#8fc246" stroke-width="3" stroke-linecap="round"/><circle cx="-3" cy="-27" r="1.4" fill="#2a2a2a"/><circle cx="3" cy="-27" r="1.4" fill="#2a2a2a"/></g>`, ` data-a="${f(a)}"`));
   }
   if (an.includes('bees')) for (let k = 0; k < 5; k++) {
     const x = W / 2 + (k % 2 ? 1 : -1) * R(520, 760), y = R(vy + 60, H * .85);
     const bee = `<path d="M0 -3 L-9 -12 Q0 -17 9 -12Z" fill="#ffffff" opacity=".25"/><g transform="translate(-1 -3)"><g class="gh-beew gh-pivot"><ellipse cx="-2" cy="-5" rx="3" ry="5.5" transform="rotate(-15 -2 -5)" fill="#ffffff" opacity=".8"/></g></g><g transform="translate(1 -3)"><g class="gh-beew gh-pivot r"><ellipse cx="2" cy="-5" rx="3" ry="5.5" transform="rotate(15 2 -5)" fill="#ffffff" opacity=".8"/></g></g><ellipse cx="0" cy="0" rx="7" ry="5" fill="#f2c335"/><path d="M-2 -4.6 V4.6 M2.5 -4 V4" stroke="#2a2420" stroke-width="2"/>`;
-    cr.push(mover(x, y, bee, R(6, 10), R(-60, 60), R(-30, 30), 'gh-zip'));
+    cr.push(pet('bee', x, y, mover(x, y, bee, R(6, 10), R(-60, 60), R(-30, 30), 'gh-zip')));
   }
   if (an.includes('dragonfly')) for (let k = 0; k < 2; k++) {
     const x = hasPond ? fx + R(-pw, pw) : W / 2 + R(-500, 500), y = (hasPond ? pondY : vy + 150) - R(40, 120);
     const df = `<g transform="rotate(${f(R(-30, 30))})"><path d="M-22 0 H18" stroke="#3a7fc4" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="0" r="3.5" fill="#2f6aa6"/><g transform="translate(6 0)"><g class="gh-dfw gh-pivot"><ellipse cx="0" cy="-12" rx="3.6" ry="12" transform="rotate(-12)" fill="#dff1ff" opacity=".75"/><ellipse cx="0" cy="12" rx="3.6" ry="12" transform="rotate(12)" fill="#dff1ff" opacity=".75"/></g></g><g transform="translate(-1 0)"><g class="gh-dfw gh-pivot h"><ellipse cx="-2" cy="-11" rx="3.4" ry="11" transform="rotate(14)" fill="#dff1ff" opacity=".75"/><ellipse cx="-2" cy="11" rx="3.4" ry="11" transform="rotate(-14)" fill="#dff1ff" opacity=".75"/></g></g></g></g>`;
-    cr.push(mover(x, y, df, R(10, 16), R(-200, 200), R(-40, 40)));
+    cr.push(pet('dragonfly', x, y, mover(x, y, df, R(10, 16), R(-200, 200), R(-40, 40))));
   }
   if (an.includes('lizard')) {
     const x = W / 2 + R(-120, 120), y = vy + R(220, 320);
-    cr.push(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><path d="M-4 4 l-6 8 M10 4 l6 8 M-4 -4 l-6 -8 M10 -4 l6 -8" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g>`);
+    cr.push(pet('lizard', x, y, `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><path d="M-4 4 l-6 8 M10 4 l6 8 M-4 -4 l-6 -8 M10 -4 l6 -8" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g>`));
   }
   const critters = cr.length ? `<svg class="gh-critters" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
@@ -549,3 +552,67 @@ export function mountGreenhouse(host, forced) {
 export const LAYOUT_COUNT = LAYOUTS.length;
 export const layoutName = (i) => LAYOUTS[i]?.name;
 export const LAYOUT_LIST = LAYOUTS;
+
+// ---------- playing with the animals ----------
+// When the student turns on "Play with the animals" (top bar), a click on an animal makes it react the way the
+// real animal does: butterflies flee in a zigzag climb, the hummingbird flies backwards and swings in a U-shaped
+// shuttle display, bees circle, dragonflies dart off and come back, koi make a C-shaped escape start, the frog jumps,
+// the gecko scurries and freezes, the lizard does push-ups and the parrot bobs its head.
+export function animalAt(x, y) {
+  let best = null, bd = Infinity;
+  document.querySelectorAll('.gh-critters .gh-pet').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const pad = Math.max(10, (44 - Math.min(r.width, r.height)) / 2);
+    if (x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad) return;
+    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+    if (d < bd) { bd = d; best = el; }
+  });
+  return best;
+}
+export const animalsMoving = motionWanted;
+export const hasAnimals = () => !!document.querySelector('.gh-critters .gh-pet');
+
+const T = (dx, dy, rot = 0, sx = 1, sy = sx) => `translate(${f(dx)}px, ${f(dy)}px) rotate(${f(rot)}deg) scale(${f(sx)}, ${f(sy)})`;
+const frames = (pts) => pts.map(([o, ...v]) => ({ offset: o, transform: T(...v) }));
+function ripple(svg, x, y, n = 2) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('rx', 4); c.setAttribute('ry', 1.6);
+    c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#eaf6ff'); c.setAttribute('stroke-width', '2');
+    c.style.transformBox = 'view-box'; c.style.transformOrigin = `${x}px ${y}px`;
+    svg.appendChild(c);
+    c.animate([{ transform: 'scale(1)', opacity: .8 }, { transform: 'scale(12)', opacity: 0 }], { duration: 1100, delay: i * 260, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }).onfinish = () => c.remove();
+  }
+}
+const REACT = {
+  butterfly: (s) => ({ dur: 4200, wings: 3, burst: 1700, k: frames([[0, 0, 0], [.07, 16 * s, -30, 12 * s], [.14, -6 * s, -62, -10 * s], [.22, 32 * s, -96, 14 * s], [.3, 12 * s, -128, -8 * s], [.4, 50 * s, -150, 6 * s], [.6, 40 * s, -118, 0], [.8, 18 * s, -60, -4 * s], [1, 0, 0, 0]]) }),
+  hummingbird: (s, el) => { const d = +el.dataset.dir || 1, cx = -44 * d, cy = -10;
+    return { dur: 2800, wings: 1.8, burst: 2800, k: frames([[0, 0, 0], [.12, cx, cy], [.22, cx - 28, cy - 6], [.32, cx, cy + 14], [.42, cx + 28, cy - 6], [.52, cx, cy + 14], [.62, cx - 28, cy - 6], [.74, cx, cy], [1, 0, 0]]) }; },
+  bee: (s) => { const pts = [[0, 0, 0]]; for (let i = 1; i <= 16; i++) { const a = Math.PI / 2 + s * i * Math.PI * 2 / 8; pts.push([i / 17, 26 * Math.cos(a), -26 + 26 * Math.sin(a)]); } pts.push([1, 0, 0]); return { dur: 1700, wings: 2, burst: 1700, k: frames(pts) }; },
+  dragonfly: (s) => ({ dur: 2400, wings: 1.6, burst: 2400, k: frames([[0, 0, 0], [.1, 110 * s, -22], [.4, 112 * s, -26], [.5, 70 * s, -64], [.62, 66 * s, -62], [1, 0, 0]]) }),
+  parrot: () => ({ dur: 1700, k: frames([[0, 0, 0], [.1, 0, -3, -8], [.2, 0, 0, 6], [.3, 0, -3, -8], [.4, 0, 0, 6], [.55, 0, -14, 0, .96, 1.06], [.68, 0, 0, 0, 1.04, .96], [.8, 0, -2, -4], [1, 0, 0, 0]]) }),
+  koi: (s, el) => { const d = +el.dataset.dir || 1; return { dur: 3200, ripple: true, k: frames([[0, 0, 0], [.04, 0, 0, 28 * d], [.08, 6 * d, 0, -10 * d], [.25, 96 * d, 0, 0], [1, 0, 0, 0]]) }; },
+  frog: (s) => ({ dur: 2600, ripple: true, k: frames([[0, 0, 0], [.08, 0, 2, 0, 1.06, .86], [.22, 22 * s, -42, -14 * s, .94, 1.1], [.36, 44 * s, 0, 0, 1.1, .86], [.44, 44 * s, 0, 0], [.7, 44 * s, 0, 0], [.82, 22 * s, -26, 10 * s], [.94, 0, 0, 0, 1.06, .9], [1, 0, 0, 0]]) }),
+  gecko: (s, el) => { const a = (+el.dataset.a || 0) * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+    return { dur: 2800, k: frames([[0, 0, 0], [.12, 60 * ux, 60 * uy], [.55, 60 * ux, 60 * uy], [1, 0, 0]]) }; },
+  lizard: () => ({ dur: 1700, k: frames([[0, 0, 0], [.12, 0, -5, -4], [.24, 0, 0, 0], [.36, 0, -5, -4], [.48, 0, 0, 0], [.6, 0, -5, -4], [.72, 0, 0, 0], [1, 0, 0, 0]]) }),
+};
+export function playWithAnimal(el, px) {
+  if (!el || el.dataset.busy || !motionWanted()) return false;
+  const r = el.getBoundingClientRect();
+  const s = px < r.left + r.width / 2 ? 1 : -1; // flee away from the pointer
+  const R2 = REACT[el.dataset.kind]; if (!R2) return false;
+  const p = R2(s, el);
+  el.dataset.busy = '1';
+  // the frog jumps off its lily pad, so only the frog moves, not the leaf
+  const mov = (el.dataset.kind === 'frog' && el.querySelector('.gh-frog')) || el;
+  const a = mov.animate(p.k, { duration: p.dur, easing: 'ease-in-out' });
+  if (p.wings) {
+    const w = el.getAnimations({ subtree: true }).filter((x) => /ghBf|ghHum|ghBee|ghDf/.test(x.animationName || ''));
+    w.forEach((x) => { x.playbackRate = p.wings; });
+    setTimeout(() => w.forEach((x) => { if (x.playState !== 'paused') x.playbackRate = critRate; }), p.burst);
+  }
+  if (p.ripple && el.ownerSVGElement) ripple(el.ownerSVGElement, +el.dataset.x, +el.dataset.y + 4);
+  a.onfinish = a.oncancel = () => { delete el.dataset.busy; };
+  return true;
+}
