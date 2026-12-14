@@ -478,7 +478,10 @@ export function makeScene(L) {
   }
   if (an.includes('parrot')) {
     const side = r() < .5 ? -1 : 1, x = W / 2 + side * R(640, 760), y = R(90, Math.max(120, vy - 160));
-    const pr = `<g transform="scale(${-side} 1)"><path d="M-30 -4 H34" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/><path d="M4 0 L-2 70 L8 70Z" fill="#d93a2f"/><path d="M6 0 L4 64 L10 60Z" fill="#3a6fd0"/><ellipse cx="4" cy="-22" rx="12" ry="22" fill="#e0412f"/><path d="M-6 -24 C-12 -10 -8 6 4 10 C0 -4 0 -14 -6 -24Z" fill="#f2c335"/><path d="M-8 -14 C-11 -6 -8 2 0 6 C-2 0 -4 -6 -8 -14Z" fill="#5aa04a"/><path d="M-6 -12 C-10 0 -4 10 6 12 C2 4 -2 -4 -6 -12Z" fill="#3a6fd0"/><circle cx="8" cy="-42" r="10" fill="#e0412f"/><ellipse cx="11" cy="-42" rx="5" ry="6" fill="#f7f0ea"/><circle cx="11" cy="-44" r="1.7" fill="#1d1d1d"/><path d="M15 -46 C26 -46 26 -34 19 -31 C19 -36 17 -39 15 -39Z" fill="#efe6d6"/><path d="M15 -39 C18 -38 19 -35 18 -33 L15 -35Z" fill="#2a2a2a"/></g>`;
+    // scarlet macaw on a perch; the perch is two pieces so it can snap, and the open wings (red, yellow band,
+    // blue flight feathers, like photos of macaws in flight) only show when the bird flies off
+    const wing = (k) => `<g transform="translate(4 -26)"><g class="gh-pflap gh-pivot${k ? ' far' : ''}"><path d="M-6 0 C-14 -16 -14 -40 -4 -66 C2 -44 8 -22 7 0Z" fill="#3a6fd0"/><path d="M-6 0 C-12 -12 -12 -26 -6 -40 C0 -28 6 -14 7 0Z" fill="#f2c335"/><path d="M-5 0 C-9 -8 -8 -16 -4 -22 C1 -14 5 -6 6 0Z" fill="#e0412f"/></g></g>`;
+    const pr = `<g transform="scale(${-side} 1)"><g class="gh-perch" data-p="l"><path d="M-30 -4 H3" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/></g><g class="gh-perch" data-p="r"><path d="M3 -4 H34" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/></g><g class="gh-bird"><g class="gh-pwings" opacity="0">${wing(1)}</g><path d="M4 0 L-2 70 L8 70Z" fill="#d93a2f"/><path d="M6 0 L4 64 L10 60Z" fill="#3a6fd0"/><ellipse cx="4" cy="-22" rx="12" ry="22" fill="#e0412f"/><path d="M-6 -24 C-12 -10 -8 6 4 10 C0 -4 0 -14 -6 -24Z" fill="#f2c335"/><path d="M-8 -14 C-11 -6 -8 2 0 6 C-2 0 -4 -6 -8 -14Z" fill="#5aa04a"/><path d="M-6 -12 C-10 0 -4 10 6 12 C2 4 -2 -4 -6 -12Z" fill="#3a6fd0"/><circle cx="8" cy="-42" r="10" fill="#e0412f"/><ellipse cx="11" cy="-42" rx="5" ry="6" fill="#f7f0ea"/><circle cx="11" cy="-44" r="1.7" fill="#1d1d1d"/><path d="M15 -46 C26 -46 26 -34 19 -31 C19 -36 17 -39 15 -39Z" fill="#efe6d6"/><path d="M15 -39 C18 -38 19 -35 18 -33 L15 -35Z" fill="#2a2a2a"/><g class="gh-pwings" opacity="0">${wing(0)}</g></g></g>`;
     cr.push(pet('parrot', x, y, `<g transform="translate(${f(x)} ${f(y)})"><g class="gh-bob">${pr}</g></g>`));
   }
   if (an.includes('koi') && hasPond) {
@@ -510,7 +513,10 @@ export function makeScene(L) {
   }
   if (an.includes('lizard')) {
     const x = W / 2 + R(-120, 120), y = vy + R(220, 320);
-    cr.push(pet('lizard', x, y, `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><path d="M-4 4 l-6 8 M10 4 l6 8 M-4 -4 l-6 -8 M10 -4 l6 -8" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g>`));
+    // seen from above: legs in diagonal pairs (front left with back right) so it can run with a trot, tail on its own
+    const leg = (hx, hy, dx, dy, pair) => `<g transform="translate(${hx} ${hy})"><g class="gh-lzleg gh-pivot ${pair}"><path d="M0 0 l${dx} ${dy}" stroke="#c49a5a" stroke-width="3" stroke-linecap="round"/></g></g>`;
+    const lz = `<g class="gh-lzrun"><g class="gh-lzyaw gh-pivot"><g class="gh-lztail gh-pivot"><path d="M-10 0 C-30 2 -46 -6 -60 4" stroke="#c49a5a" stroke-width="5" fill="none" stroke-linecap="round"/></g>${leg(-4, 4, -6, 8, 'b')}${leg(10, 4, 6, 8, 'a')}${leg(-4, -4, -6, -8, 'a')}${leg(10, -4, 6, -8, 'b')}<ellipse cx="4" cy="0" rx="16" ry="6" fill="#c49a5a"/><ellipse cx="24" cy="-1" rx="8" ry="5" fill="#c49a5a"/><circle cx="27" cy="-3" r="1.4" fill="#2a2a2a"/></g></g>`;
+    cr.push(pet('lizard', x, y, `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(R(-20, 20))})">${lz}</g>`));
   }
   const critters = cr.length ? `<svg class="gh-critters" style="${VARS(L.mood)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${cr.join('')}</svg>` : '';
   const sky = `<defs><linearGradient id="ghsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh-sky1)"/><stop offset="1" style="stop-color:var(--gh-sky2)"/></linearGradient></defs>`;
@@ -612,7 +618,103 @@ const REACT = {
     return { dur: 2800, k: frames([[0, 0, 0], [.12, 60 * ux, 60 * uy], [.55, 60 * ux, 60 * uy], [1, 0, 0]]) }; },
   lizard: () => ({ dur: 1700, k: frames([[0, 0, 0], [.12, 0, -5, -4], [.24, 0, 0, 0], [.36, 0, -5, -4], [.48, 0, 0, 0], [.6, 0, -5, -4], [.72, 0, 0, 0], [1, 0, 0, 0]]) }),
 };
-export function playWithAnimal(el, px) {
+// Parrot: one or two clicks make the perch creak and bend and the bird grips and bobs; the third click in a row
+// snaps the perch. The broken end drops, the rest hangs down, and the macaw crouches, opens its wings and flies off
+// (take-off seen in slow-motion films: a crouch and a jump first, then big full downstrokes as it climbs away).
+// It comes back on a new perch a few seconds later.
+function parrotClick(el) {
+  if (el.dataset.gone) return true;
+  const now = performance.now();
+  el._n = now - (el._t || 0) < 1800 ? (el._n || 0) + 1 : 1; el._t = now;
+  const [pl, pr] = el.querySelectorAll('.gh-perch'), bird = el.querySelector('.gh-bird');
+  const at = (g, x, y) => { g.style.transformBox = 'view-box'; g.style.transformOrigin = `${x}px ${y}px`; };
+  at(pl, -30, -4); at(pr, 34, -4); at(bird, 4, 0);
+  const keep = { fill: 'forwards', easing: 'ease-out' };
+  if (el._n < 3) {
+    const sag = el._n === 1 ? 5 : 11, was = el._n === 1 ? 0 : 5;
+    // the perch bends a bit more each time and springs back a little; the bird bobs and grips
+    pl.animate([{ transform: `rotate(${was}deg)` }, { transform: `rotate(${sag + 3}deg)` }, { transform: `rotate(${sag}deg)` }], { duration: 420, ...keep });
+    pr.animate([{ transform: `rotate(${-was}deg)` }, { transform: `rotate(${-sag - 3}deg)` }, { transform: `rotate(${-sag}deg)` }], { duration: 420, ...keep });
+    const dy = sag * .55, dy0 = was * .55;
+    bird.animate(frames([[0, 0, dy0], [.25, 0, dy + 2, -8], [.5, 0, dy, 6], [.75, 0, dy + 1, -5], [1, 0, dy]]), { duration: 700, ...keep });
+    return true;
+  }
+  el.dataset.gone = '1';
+  // snap: the outer piece breaks off and falls, the inner piece swings down and wobbles
+  pl.animate([{ transform: 'rotate(11deg)' }, { transform: 'rotate(52deg)', offset: .45 }, { transform: 'rotate(36deg)', offset: .7 }, { transform: 'rotate(42deg)' }], { duration: 900, fill: 'forwards', easing: 'ease-out' });
+  pr.animate([{ transform: 'translate(0, 0) rotate(-11deg)', opacity: 1 }, { transform: 'translate(-6px, 60px) rotate(-60deg)', opacity: 1, offset: .35 }, { transform: 'translate(-14px, 520px) rotate(-150deg)', opacity: 0 }], { duration: 1500, fill: 'forwards', easing: 'cubic-bezier(.45,0,.9,.6)' });
+  // take-off: a short drop and crouch, then the bird leans forward (it faces away from the page), opens its wings and climbs off
+  el.classList.add('flying');
+  el.querySelectorAll('.gh-pwings').forEach((w) => w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 260, fill: 'forwards' }));
+  bird.animate(frames([[0, 0, 6], [.08, 0, 16, 0, 1.04, .9], [.14, -10, 6, -30, 1, 1], [.3, -60, -60, -55, 1, 1], [.55, -170, -150, -60, 1, 1], [.8, -310, -250, -62, .9, .9], [1, -470, -360, -64, .8, .8]]).map((k, i, a) => (i === a.length - 1 ? { ...k, opacity: 0 } : { ...k, opacity: 1 })), { duration: 2600, fill: 'forwards', easing: 'linear' });
+  // back on a new perch after a while
+  setTimeout(() => {
+    el.getAnimations({ subtree: true }).forEach((a) => { if (!a.animationName) a.cancel(); });
+    el.classList.remove('flying'); delete el.dataset.gone; el._n = 0;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+  }, 9000);
+  return true;
+}
+// Lizard: one or two clicks give the push-up display; the third click in a row and it runs off. Real lizards run
+// with a trot (front leg and the opposite back leg together) while the body and tail bend from side to side.
+function lizardClick(el) {
+  if (el.dataset.gone) return true;
+  const now = performance.now();
+  el._n = now - (el._t || 0) < 1800 ? (el._n || 0) + 1 : 1; el._t = now;
+  if (el._n < 3) { if (!el.dataset.busy) { el.dataset.busy = '1'; el.animate(REACT.lizard().k, { duration: 1700, easing: 'ease-in-out' }).onfinish = () => { delete el.dataset.busy; }; } return true; }
+  el.dataset.gone = '1';
+  el.getAnimations().forEach((a) => a.cancel()); delete el.dataset.busy;
+  const run = el.querySelector('.gh-lzrun');
+  el.classList.add('running');
+  // a quick start, then a straight dash forward (the way it is facing) until it is gone
+  run.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(40px)', opacity: 1, offset: .15 }, { transform: 'translateX(520px)', opacity: 1, offset: .85 }, { transform: 'translateX(640px)', opacity: 0 }], { duration: 1500, fill: 'forwards', easing: 'cubic-bezier(.5,0,.8,.8)' });
+  setTimeout(() => {
+    run.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); });
+    el.classList.remove('running'); delete el.dataset.gone; el._n = 0;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+  }, 8000);
+  return true;
+}
+
+// Bee: it flies straight at the pointer and stings it. The pointer swells up with a red, puffy spot at the tip
+// and slowly goes back to its normal size.
+let stung = null;
+function sting(px, py, touch) {
+  if (stung) return;
+  const H = document.documentElement;
+  const box = document.createElement('div');
+  box.className = 'gh-sting' + (touch ? ' touch' : '');
+  box.innerHTML = `<div class="gh-stingin"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 2 L3 19 L7.5 14.8 L10.4 21.4 L13.2 20.2 L10.4 13.8 L16.5 13.8Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg><span class="gh-welt"></span></div>`;
+  box.style.transform = `translate(${px}px, ${py}px)`;
+  document.body.appendChild(box);
+  if (!touch) H.classList.add('gh-stung');
+  const move = (e) => { box.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; };
+  window.addEventListener('pointermove', move, { passive: true });
+  const inner = box.firstElementChild, welt = inner.querySelector('.gh-welt');
+  // ouch: a quick jolt, swell up over half a second, stay puffy for a while, then slowly shrink back
+  inner.animate([{ transform: 'scale(1)' }, { transform: 'scale(.85) rotate(-8deg)', offset: .04 }, { transform: 'scale(2.3) rotate(3deg)', offset: .14 }, { transform: 'scale(2.1)', offset: .22 }, { transform: 'scale(2.2)', offset: .45 }, { transform: 'scale(1)' }], { duration: 5200, easing: 'ease-in-out', fill: 'forwards' });
+  welt.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: .14 }, { opacity: .95, transform: 'scale(1.1)', offset: .45 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 5200, easing: 'ease-in-out', fill: 'forwards' });
+  stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung'); stung = null; }, 5300);
+}
+function beeClick(el, px, py, touch) {
+  if (el.dataset.busy) return true;
+  const svg = el.ownerSVGElement, m = svg?.getScreenCTM?.();
+  if (!m || stung) return false;
+  const r = el.getBoundingClientRect();
+  const k = 1 / m.a, dx = (px - (r.left + r.width / 2)) * k, dy = (py - (r.top + r.height / 2)) * k;
+  el.dataset.busy = '1';
+  const wings = el.getAnimations({ subtree: true }).filter((x) => /ghBee/.test(x.animationName || ''));
+  wings.forEach((x) => { x.playbackRate = 2; });
+  // a short rise, a straight dive at the pointer, a little jab (the sting), then back home
+  const a = el.animate(frames([[0, 0, 0], [.12, -dx * .1, -dy * .1 - 14], [.3, dx, dy], [.36, dx * .96, dy * .96 - 3, 12], [.42, dx, dy, -6], [.5, dx * .9, dy * .9 - 10], [1, 0, 0]]), { duration: 1800, easing: 'ease-in-out' });
+  setTimeout(() => sting(px, py, touch), 1800 * .32);
+  a.onfinish = a.oncancel = () => { delete el.dataset.busy; wings.forEach((x) => { if (x.playState !== 'paused') x.playbackRate = critRate; }); };
+  return true;
+}
+export function playWithAnimal(el, px, py = 0, touch = false) {
+  if (el?.dataset.kind === 'parrot' && motionWanted()) return parrotClick(el);
+  if (el?.dataset.kind === 'lizard' && motionWanted()) return lizardClick(el);
+  if (el?.dataset.kind === 'bee' && motionWanted()) return beeClick(el, px, py, touch);
   if (!el || el.dataset.busy || !motionWanted()) return false;
   const r = el.getBoundingClientRect();
   const s = px < r.left + r.width / 2 ? 1 : -1; // flee away from the pointer
