@@ -4,6 +4,7 @@
 // If that does not work, the student can open a prefilled GitHub issue instead.
 import { LEADERBOARD } from './config.js';
 import { esc } from './core.js';
+import { humanToken } from './captcha.js';
 
 const REPO = 'https://github.com/filipryska2001/study-greenhouse';
 const KINDS = [
@@ -19,15 +20,16 @@ const issueUrl = (place, seed, kind, text) => {
   return `${REPO}/issues/new?title=${encodeURIComponent(`Mistake: ${place}`)}&body=${encodeURIComponent(body)}`;
 };
 
-async function send(place, seed, kind, text) {
+async function send(place, seed, kind, text, host) {
   if (!LEADERBOARD.url || !LEADERBOARD.key) throw new Error('off');
+  const captcha = await humanToken(host);
   const headers = { 'Content-Type': 'application/json', apikey: LEADERBOARD.key };
   if (LEADERBOARD.key.startsWith('eyJ')) headers.Authorization = `Bearer ${LEADERBOARD.key}`;
   const res = await fetch(`${LEADERBOARD.url.replace(/\/$/, '')}/rest/v1/rpc/rfl_report`, {
     method: 'POST', headers, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-    body: JSON.stringify({ p_place: place, p_seed: Number.isFinite(seed) ? seed : null, p_kind: kind, p_message: text, p_page: location.hash.slice(0, 200) }),
+    body: JSON.stringify({ p_place: place, p_seed: Number.isFinite(seed) ? seed : null, p_kind: kind, p_message: text, p_page: location.hash.slice(0, 200), ...(captcha ? { p_captcha: captcha } : {}) }),
   });
-  if (!res.ok) throw new Error('send');
+  if (!res.ok) { const b = await res.json().catch(() => null); throw Object.assign(new Error('send'), { code: b && b.message }); }
 }
 
 // place: e.g. "Lecture 3 · Bond price (bond-price)"; seed: the random seed behind the numbers
@@ -60,12 +62,16 @@ export function openReport(place, seed) {
     const btn = form.querySelector('button[type=submit]');
     btn.disabled = true; status.textContent = 'Sending…';
     try {
-      await send(place, seed, kind(), text());
+      await send(place, seed, kind(), text(), form);
       form.innerHTML = '<p><b>Sent. Thank you!</b> The mistake will be checked and fixed.</p><div class="rbtns"><span></span><button class="btn primary" type="button" data-x>Close</button></div>';
       form.querySelector('[data-x]').onclick = () => d.close();
-    } catch (_) {
+    } catch (e) {
       btn.disabled = false;
-      status.innerHTML = 'Could not send the report right now. You can try again, or use <b>Or report it on GitHub</b> below.';
+      status.innerHTML = ({
+        slow_down: 'You have sent a lot of reports in the last hour. Thank you! Please wait a while, or use <b>Or report it on GitHub</b> below.',
+        captcha: 'The "I am human" check did not work. Please try again.',
+        captcha_load: 'The "I am human" check could not load. Turn off a blocker for this site and try again, or use <b>Or report it on GitHub</b> below.',
+      })[e.code] || 'Could not send the report right now. You can try again, or use <b>Or report it on GitHub</b> below.';
     }
   });
   d.showModal();

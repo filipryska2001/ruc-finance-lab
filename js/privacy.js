@@ -20,7 +20,7 @@ export function renderPrivacy(app, { setTitle }) {
       <p>Your progress, answers, tests, mock exams, streak, daily goal and theme are saved in your browser's local storage. They never leave your device unless you save a backup file yourself. This storage is needed for the site to work, so there is no cookie banner. To delete it, use <b>Settings → Reset everything</b> or clear your browser's site data.</p>
 
       <h2>Hosting</h2>
-      <p>The site is hosted on GitHub Pages. Like every web host, GitHub receives your IP address when your browser loads the pages, to deliver them and keep the service secure. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub's privacy statement</a>. The font and all other files are served from this site itself. No requests go to Google or to advertising or tracking services. The only other server the site talks to is the leaderboard database described below.</p>
+      <p>The site is hosted on GitHub Pages. Like every web host, GitHub receives your IP address when your browser loads the pages, to deliver them and keep the service secure. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub's privacy statement</a>. The font and all other files are served from this site itself. No requests go to Google or to advertising or tracking services. The only other servers the site talks to are the leaderboard database and, only when you join or send a report, the spam check. Both are described below.</p>
 
       <h2>The leaderboard (optional)</h2>
       ${lbEnabled() ? '' : '<p><i>The leaderboard is not switched on yet. This section explains how it will work.</i></p>'}
@@ -36,6 +36,14 @@ export function renderPrivacy(app, { setTitle }) {
 
       <h2>Reporting a mistake (optional)</h2>
       <p>If you press <b>Report a mistake</b> and send the form, the site saves where you were (lecture, exercise or exam problem and the code behind its numbers), the kind of problem you picked and the text you typed. Nothing else: no name, no email, no login. It is stored in the same Supabase database in Frankfurt. A copy is also sent by email to the person who looks after the site, through the email service Resend. It is only read to fix the site. Please do not type personal details in the text. Reports are deleted once the mistake is dealt with.</p>
+
+      <h2>Spam protection (only when you join or send a report)</h2>
+      <p>To stop one person from flooding the leaderboard or the reports, two things happen when you press <b>Join</b> or <b>Send report</b>, and only then:</p>
+      <ul>
+        <li><b>Limit per visitor:</b> the database turns your IP address into a scrambled code that cannot be turned back, counts how often that code joined or reported in the last hour, and deletes the code after one hour. Your IP address itself is not saved.</li>
+        <li><b>"I am human" check:</b> a small check from Cloudflare Turnstile loads at that moment. Most people see nothing, or a box that ticks itself. Cloudflare sees your IP address and some details about your browser for this check, and does not use them for ads. See <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener">Cloudflare's Turnstile privacy note</a>.</li>
+        <li><b>Why (legal basis):</b> the site's legitimate interest in keeping the leaderboard and the reports free of spam (GDPR art. 6(1)(f)).</li>
+      </ul>
 
       <h2>Your rights</h2>
       <p>You can ask to see, correct or delete your data, and you can complain to a data protection authority. In Denmark that is <a href="https://www.datatilsynet.dk" rel="noopener">Datatilsynet</a>.</p>

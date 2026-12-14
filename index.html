@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="img/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=2">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://eeialvxfooyefeimxgsg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://eeialvxfooyefeimxgsg.supabase.co; worker-src 'self'; frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="preload" href="fonts/dm-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Start downloading every script at once, instead of one after the other as each file names the next -->
@@ -29,6 +29,7 @@
   <link rel="modulepreload" href="js/greenhouse.js">
   <link rel="modulepreload" href="js/leaderboard.js">
   <link rel="modulepreload" href="js/report.js">
+  <link rel="modulepreload" href="js/captcha.js">
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/site.js">
   <link rel="modulepreload" href="js/rivals.js">
@@ -37,7 +38,7 @@
   <link rel="modulepreload" href="js/courses.js">
   <link rel="modulepreload" href="js/layout.js">
   <script src="js/boot.js?v=1"></script>
-  <link rel="stylesheet" href="css/style.css?v=56">
+  <link rel="stylesheet" href="css/style.css?v=57">
 </head>
 <body>
   <div class="greenhouse" id="greenhouse" aria-hidden="true"></div>
@@ -60,6 +61,6 @@
   <main id="app"><p>Loading…</p></main>
   <footer class="foot">Unofficial study tool made by students. Built on the course's exercise lists; always check your course's official material. <a href="#/privacy">Privacy</a> · no cookies, no tracking.</footer>
   <noscript>This site needs JavaScript.</noscript>
-  <script type="module" src="js/app.js?v=54"></script>
+  <script type="module" src="js/app.js?v=55"></script>
 </body>
 </html>
