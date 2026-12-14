@@ -816,6 +816,20 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .linkbtn { background: none; border: 0; padding: 4px 0; font: inherit; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .linkbtn:hover, .linkbtn:focus-visible { color: var(--clay); text-decoration-color: currentColor; }
 .reportrow { margin: 6px 0 0; text-align: right; font-size: .88rem; }
+
+/* My notes */
+.notes { margin-top: 16px; padding: 0; }
+.notes summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 22px; font-weight: 600; border-radius: var(--radius); }
+.notes summary::-webkit-details-marker { display: none; }
+.notes summary::after { content: "+"; margin-left: 10px; color: var(--muted); font-weight: 400; font-size: 1.1rem; }
+.notes[open] summary::after { content: "−"; }
+.notes summary:hover { color: var(--sage); }
+.notes .notestate { margin-left: auto; font-weight: 400; }
+.notesico, .exnote { color: var(--clay); }
+.notes textarea { display: block; width: calc(100% - 44px); margin: 0 22px; box-sizing: border-box; font: inherit; line-height: 1.5; min-height: 110px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); resize: vertical; }
+.notes textarea:focus { outline: none; border-color: var(--sage); box-shadow: 0 0 0 3px var(--sage2); }
+.notes .notehelp { margin: 8px 22px 16px; }
+.exnote { font-size: .95rem; }
 .reportform fieldset { border: 0; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
 .reportform legend { font-weight: 600; margin-bottom: 6px; }
 .reportform .rkind { display: flex; gap: 8px; align-items: flex-start; }
