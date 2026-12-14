@@ -90,39 +90,46 @@ export function wireLayout(grid, kind = 'practice') {
   const gw = grid.querySelector('.gridwrap');
   if (gw) {
     if (lay.sheetH) gw.style.height = `${Math.max(180, Math.min(1400, lay.sheetH))}px`;
-    const grip = document.createElement('div');
-    grip.className = 'sheetgrip'; grip.title = 'Drag to make the spreadsheet bigger or smaller (wider and taller). Double-click to reset.';
-    grip.setAttribute('aria-hidden', 'true');
-    gw.parentElement.appendChild(grip);
-    grip.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault(); grip.setPointerCapture(ev.pointerId);
-      document.documentElement.classList.add('draggrip');
-      const x0 = ev.clientX, y0 = ev.clientY, g0 = grow, h0 = gw.offsetHeight;
-      const lw0 = grid.firstElementChild.offsetWidth;
-      const move = (e) => {
-        const dx = e.clientX - x0;
-        if (wide()) {
-          // the question keeps its width; the extra room all goes to the spreadsheet
-          const want = g0 + 2 * dx;
-          grow = applyGrow(want);
-          setLeft(want < 0 ? lw0 - want : lw0); // smaller than normal: the question gets the room
-        }
-        gw.style.height = `${Math.max(180, Math.min(1400, h0 + e.clientY - y0))}px`;
-        fit();
-      };
-      const up = () => {
-        grip.removeEventListener('pointermove', move); document.documentElement.classList.remove('draggrip');
-        const l = load(); l[growKey] = grow; l.sheetH = gw.offsetHeight;
-        if (grid.style.getPropertyValue('--exl')) l[leftKey] = grid.firstElementChild.offsetWidth;
-        save(l);
-      };
-      grip.addEventListener('pointermove', move);
-      grip.addEventListener('pointerup', up, { once: true });
-      grip.addEventListener('pointercancel', up, { once: true });
-    });
-    grip.addEventListener('dblclick', () => {
+    // a grip on each corner of the spreadsheet card; each one grows the sheet away from its own corner
+    const card = gw.closest('.panel') || gw.parentElement;
+    const reset = () => {
       grow = applyGrow(0); setLeft(null); gw.style.height = '';
       const l = load(); delete l[growKey]; delete l[leftKey]; delete l.sheetH; save(l); fit();
+    };
+    ['br', 'bl', 'tr', 'tl'].forEach((corner) => {
+      const sx = corner[1] === 'r' ? 1 : -1, sy = corner[0] === 'b' ? 1 : -1;
+      const grip = document.createElement('div');
+      grip.className = `sheetgrip g-${corner}`;
+      grip.title = 'Drag to make the spreadsheet bigger or smaller (wider and taller). Double-click to reset.';
+      grip.setAttribute('aria-hidden', 'true');
+      card.appendChild(grip);
+      grip.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault(); grip.setPointerCapture(ev.pointerId);
+        document.documentElement.classList.add('draggrip', `drag-${corner}`);
+        const x0 = ev.clientX, y0 = ev.clientY, g0 = grow, h0 = gw.offsetHeight;
+        const lw0 = grid.firstElementChild.offsetWidth;
+        const move = (e) => {
+          const dx = (e.clientX - x0) * sx;
+          if (wide()) {
+            // the question keeps its width; the extra room all goes to the spreadsheet
+            const want = g0 + 2 * dx;
+            grow = applyGrow(want);
+            setLeft(want < 0 ? lw0 - want : lw0); // smaller than normal: the question gets the room
+          }
+          gw.style.height = `${Math.max(180, Math.min(1400, h0 + (e.clientY - y0) * sy))}px`;
+          fit();
+        };
+        const up = () => {
+          grip.removeEventListener('pointermove', move); document.documentElement.classList.remove('draggrip', `drag-${corner}`);
+          const l = load(); l[growKey] = grow; l.sheetH = gw.offsetHeight;
+          if (grid.style.getPropertyValue('--exl')) l[leftKey] = grid.firstElementChild.offsetWidth;
+          save(l);
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up, { once: true });
+        grip.addEventListener('pointercancel', up, { once: true });
+      });
+      grip.addEventListener('dblclick', reset);
     });
   }
   rememberHeight(grid.querySelector('#noteText'), 'notesH', 80, 900);
