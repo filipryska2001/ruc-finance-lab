@@ -447,6 +447,15 @@ function renderHome() {
         <div class="herobtns">
           <a class="btn primary big" href="${esc(cont.href)}">${last ? 'Continue' : 'Start practising'} →</a>
           <a class="btn mockbtn big" href="#/exam"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12l2 2 4-4M8.5 17h7"/></svg>Try a mock exam</a>
+          <span class="studywrap">
+            <a class="btn mockbtn studybtn big" href="#/exam/study"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>${examStats.study ? 'Continue study exam' : 'Try a study exam'}</a>
+            <button type="button" class="qmark" id="examDiffBtn" aria-expanded="false" aria-controls="examDiff" title="What is the difference?" aria-label="What is the difference between the mock exam and the study exam?">?</button>
+          </span>
+        </div>
+        <div class="panel examdiff" id="examDiff" hidden>
+          <button type="button" class="examdiffx" id="examDiffX" aria-label="Close">×</button>
+          <div><b>Mock exam</b><p>Like the real exam. A clock runs, and you get no help until you hand in. Then you see your score and all the solutions.</p></div>
+          <div><b>Study exam</b><p>The same kind of exam, but no clock. You can check each problem, open hints and formulas, see where you went wrong, look at the solution and write notes. Good for learning.</p></div>
         </div>
         <p class="muted small">Progress is saved in this browser only. No account needed.</p>
       </div>
@@ -481,7 +490,6 @@ function renderHome() {
       </div>
       <span class="btn big examstart">${examStats.cur ? 'Continue your exam' : 'Start a mock exam'} →</span>
     </a>
-    <p class="studylink reveal">Want the same kind of exam with hints, formulas, Check and solutions, and no clock? <a href="#/exam/study">${examStats.study ? 'Continue your study exam' : 'Try a study exam'} →</a></p>
     <section class="cards lecgrid">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
@@ -523,6 +531,11 @@ function renderHome() {
 
     <section class="lbhome reveal" aria-label="Leaderboard"><div class="lbin"></div></section>
   `));
+  // the ? next to the study exam button opens a short note on mock exam vs study exam
+  const diff = document.getElementById('examDiff'), diffBtn = document.getElementById('examDiffBtn');
+  const setDiff = (on) => { diff.hidden = !on; diffBtn.setAttribute('aria-expanded', String(on)); diffBtn.classList.toggle('on', on); };
+  diffBtn.onclick = () => setDiff(diff.hidden);
+  document.getElementById('examDiffX').onclick = () => { setDiff(false); diffBtn.focus(); };
   wireHomeMotion();
 }
 

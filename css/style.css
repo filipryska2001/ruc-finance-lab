@@ -1129,8 +1129,21 @@ html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
 .studyoffer > div { flex: 1 1 360px; }
 .studyoffer h2 { margin: 0 0 6px; font-size: 1.2rem; }
 .studyoffer p { margin: 0; }
-.studylink { margin: 12px 4px 0; text-align: right; font-size: .95rem; }
-.studylink a { font-weight: 600; color: var(--sage-ink); }
+/* home: study exam button with a small ? in its top corner that explains mock vs study exam */
+.studywrap { position: relative; display: inline-flex; }
+.herobtns .btn.studybtn::after { background-image: url(../img/sprouts/fern.svg); right: auto; left: 16px; }
+.qmark { position: absolute; top: -9px; right: -9px; z-index: 2; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid var(--sage); background: var(--paper); color: var(--sage-ink); font: 700 .8rem/1 inherit; cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 18%, transparent); transition: background .15s, color .15s, transform .15s; }
+.qmark:hover, .qmark.on { background: var(--sage); color: var(--paper); }
+.qmark:hover { transform: scale(1.08); }
+.qmark:focus-visible { outline: 3px solid var(--sage2); outline-offset: 2px; }
+.examdiff { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; max-width: 640px; margin: 4px 0 14px; padding: 18px 44px 16px 20px; font-size: .92rem; animation: diffIn .25s ease-out; }
+.examdiff[hidden] { display: none; }
+.examdiff b { color: var(--sage-ink); }
+.examdiff p { margin: 4px 0 0; line-height: 1.45; }
+.examdiffx { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 4px; }
+.examdiffx:hover { color: var(--ink); }
+@keyframes diffIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 620px) { .examdiff { grid-template-columns: 1fr; } }
 .recapbody h2.recaplec { margin: 1.2em 0 .2em; font-size: 1.15rem; color: var(--ink); border-bottom: 1px solid var(--line2); padding-bottom: 4px; }
 .recapbody h2.recaplec:first-of-type { margin-top: .4em; }
 
