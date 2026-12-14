@@ -427,7 +427,7 @@ function renderHome() {
   const last = activity.last;
   const review = reviewQueue();
   const examStore = load('rfl-exam-v1');
-  const examStats = { n: (examStore.history || []).length, best: Math.round(Math.max(0, ...(examStore.history || []).map((x) => +x.score || 0))), cur: !!examStore.cur && !examStore.cur.done };
+  const examStats = { n: (examStore.history || []).length, best: Math.round(Math.max(0, ...(examStore.history || []).map((x) => +x.score || 0))), cur: !!examStore.cur && !examStore.cur.done, study: !!examStore.study && !examStore.study.done };
   // last 7 days for the streak strip
   const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { on: !!activity.days[dayKey(d)], today: i === 6, l: 'SMTWTFS'[d.getDay()] }; });
   const firstNew = (l) => l.exercises.find((e) => !progress[key(l, e)]?.solved) || l.exercises[0];
@@ -476,6 +476,7 @@ function renderHome() {
       </div>
       <span class="btn big examstart">${examStats.cur ? 'Continue your exam' : 'Start a mock exam'} →</span>
     </a>
+    <p class="studylink reveal">Want the same kind of exam with hints, formulas, Check and solutions, and no clock? <a href="#/exam/study">${examStats.study ? 'Continue your study exam' : 'Try a study exam'} →</a></p>
     <section class="cards lecgrid">
       ${LECTURES.map((l) => {
         const st = lectureStats(l);
@@ -938,6 +939,7 @@ function openSearch() {
   if (document.getElementById('palette')) return;
   const items = [
     { t: 'Mock exam', s: 'A full random exam with a score', href: '#/exam', g: 'Go to' },
+    { t: 'Study exam', s: 'A full exam with hints, formulas, Check and solutions', href: '#/exam/study', g: 'Go to' },
     { t: 'Surprise me', s: 'A random exercise, weak spots first', href: null, act: () => { location.hash = surprise(); }, g: 'Go to' },
     { t: 'All courses', s: 'The start page: choose a course', href: '#/', g: 'Go to' },
     { t: 'Finance home', s: 'Your path and today’s goal', href: '#/finance', g: 'Go to' },
@@ -1100,8 +1102,10 @@ function route() {
   }
   if (parts[0] === 'exam') {
     const want = location.hash;
-    if (!lazyDone.exam) app.innerHTML = '<p>Loading the mock exam…</p>';
-    return lazy('exam').then(({ renderExam }) => { if (location.hash === want) renderExam(app, { gradeOne, setTitle }); })
+    const study = parts[1] === 'study';
+    if (!lazyDone.exam) app.innerHTML = `<p>Loading the ${study ? 'study' : 'mock'} exam…</p>`;
+    const recaps = Object.fromEntries(LECTURES.map((l) => [l.n, l.recap]));
+    return lazy('exam').then(({ renderExam }) => { if (location.hash === want) renderExam(app, { gradeOne, setTitle, study, recaps, notesHTML, wireNotes }); })
       .catch(() => { app.innerHTML = '<p>Sorry, the mock exam could not load. Check your internet and reload the page.</p>'; });
   }
   if (parts[0] === 'leaderboard') return renderLeaderboard(app, { setTitle, toast, openSettings });

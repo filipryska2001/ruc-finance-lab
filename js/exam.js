@@ -21,12 +21,18 @@ let timer = null;
 const HINT_KIND = ['Where to start', 'How to set it up', 'The last step'];
 const hintList = (x) => (Array.isArray(x && x.hints) ? x.hints.filter(Boolean).slice(0, 3) : []);
 
-export function renderExam(app, { gradeOne, setTitle }) {
+// Two kinds: the mock exam (#/exam: clock, no help until you hand in) and the study exam (#/exam/study: the same kind
+// of exam, but with all the help of the practice exercises: hints, formulas, Check, Explain my mistake, solutions, notes).
+// They are saved apart (store.cur / store.study), so a student can have one of each going.
+export function renderExam(app, opts) {
+  const { gradeOne, setTitle, study = false, recaps = {}, notesHTML, wireNotes } = opts;
   clearInterval(timer);
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
-  const cur = store.cur;
-  const again = () => { renderExam(app, { gradeOne, setTitle }); window.scrollTo(0, 0); };
-  setTitle('Mock exam');
+  const S = study ? 'study' : 'cur', HK = study ? 'studyHistory' : 'history';
+  const NAME = study ? 'Study exam' : 'Mock exam';
+  const cur = store[S];
+  const again = () => { renderExam(app, opts); window.scrollTo(0, 0); };
+  setTitle(NAME);
   if (!cur) return renderStart();
   // exams saved by an older version only have a start time
   if (typeof cur.elapsed !== 'number') cur.elapsed = Math.max(0, Date.now() - (cur.start || Date.now()));
@@ -35,8 +41,36 @@ export function renderExam(app, { gradeOne, setTitle }) {
 
   // ---------------------------------------------------------------- start screen
   function renderStart() {
-    const hist = store.history || [];
+    const hist = store[HK] || [];
     app.innerHTML = '';
+    if (study) {
+      app.appendChild(h(`
+      <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span><a href="#/exam">Mock exam</a><span>›</span>Study exam</nav>
+      <section class="hero">
+        <p class="eyebrow">Study exam</p>
+        <h1>A full exam, with all the help switched on.</h1>
+        <p class="lead">The same kind of exam as the mock exam, with new stories and numbers each time. But here you get all the help you know from the exercises, so you can learn while you go.</p>
+      </section>
+      <section class="panel howto">
+        <h2>How it works</h2>
+        <ol>
+          <li>There is <b>no clock</b>. Take as long as you need.</li>
+          <li>You see <b>one problem at a time</b>. Use <b>Back</b> and <b>Next</b>, or the numbers at the top, to move between them.</li>
+          <li>Press <b>Check</b> under a problem at any time. You see right away which answers are right. If one is wrong, press <b>Explain my mistake</b> and it looks at your spreadsheet to find where it went wrong.</li>
+          <li>Each question has up to <b>3 hints</b>. Open them one at a time. <b>Formulas</b> at the top shows the formulas you need for the problem on screen.</li>
+          <li><b>Show solution</b> shows the full steps of a problem, and the key points for the "explain in your own words" parts.</li>
+          <li>Write your own notes under the spreadsheet. They are saved for that type of problem, so you see them again next time.</li>
+          <li>When you are done, press <b>Finish</b> on the last problem to see your score. Your score here is just for you. It is kept apart from your mock exam results.</li>
+        </ol>
+        <p><button class="btn primary" id="startBtn">Start study exam</button></p>
+        <p class="muted small">Your study exam is saved in this browser, so you can close the page and continue later. Want the real feeling, with a clock and no help? Try the <a href="#/exam">mock exam</a>.</p>
+      </section>
+      ${hist.length ? `<section class="panel result examhist"><h3>Your earlier study exams</h3>
+        ${hist.slice(0, 8).map((x) => `<div class="histrow hist4"><span>${esc(new Date(x.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span class="muted">${typeof x.hints === 'number' ? `${x.hints} hint${x.hints === 1 ? '' : 's'} used` : ''}</span><span class="muted">${typeof x.checks === 'number' ? `${x.checks} check${x.checks === 1 ? '' : 's'}` : ''}</span><b>${pts(x.score)} / 100</b></div>`).join('')}</section>` : ''}
+      `));
+      document.getElementById('startBtn').onclick = () => { store.study = { seed: newSeed(), start: Date.now(), elapsed: 0, slide: 0, hintsOpen: {}, inputs: {}, mc: {}, texts: {}, marks: {}, sheet: {}, checks: 0, shown: {} }; persist(); again(); };
+      return;
+    }
     app.appendChild(h(`
       <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span>Mock exam</nav>
       <section class="hero">
@@ -58,6 +92,11 @@ export function renderExam(app, { gradeOne, setTitle }) {
         <p><button class="btn primary" id="startBtn">Start exam</button></p>
         <p class="muted small">Your exam is saved in this browser, so you can close the page and continue later.</p>
       </section>
+      <section class="panel studyoffer">
+        <div><h2>Want to practise with help first?</h2>
+        <p>Try a <b>study exam</b>. It is the same kind of exam, but without a clock and with all the help from the exercises: hints, formulas, Check, Explain my mistake, solutions and your own notes.</p></div>
+        <a class="btn" href="#/exam/study">Start a study exam →</a>
+      </section>
       ${hist.length ? `<section class="panel result examhist"><h3>Your earlier exams</h3>
         ${hist.slice(0, 8).map((x) => `<div class="histrow hist4"><span>${esc(new Date(x.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span class="muted">${clock(x.elapsed || 0)}</span><span class="muted">${typeof x.hints === 'number' ? `${x.hints} hint${x.hints === 1 ? '' : 's'} used` : ''}</span><b>${pts(x.score)} / 100</b></div>`).join('')}</section>` : ''}
     `));
@@ -67,6 +106,8 @@ export function renderExam(app, { gradeOne, setTitle }) {
   // ---------------------------------------------------------------- the paper (slides) and the result (one page)
   function renderPaper() {
     const exam = buildExam(cur.seed), done = !!cur.done, N = exam.problems.length;
+    cur.shown = cur.shown || {};
+    const shownSol = (pi) => !done && study && !!cur.shown[pi];
     cur.slide = Math.min(Math.max(0, cur.slide | 0), N - 1);
 
     // hints: every question that has hints, with its key
@@ -92,6 +133,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
         return `<div class="qpart" data-part="${id2}">${head}
           <textarea class="expl" data-id="${id2}" rows="5" placeholder="Write your explanation here" ${done ? 'readonly' : ''}>${esc(cur.texts[id2] || '')}</textarea>
           ${hintsHTML(id2)}
+          ${!done && study ? `<div class="model studymodel" data-model="${pi}" ${shownSol(pi) ? '' : 'hidden'}><h3>Key points of a good answer</h3>${part.model}</div>` : ''}
           ${done ? `<div class="model"><h3>Key points of a good answer</h3>${part.model}
             <div class="selfmark" data-id="${id2}"><span>How much of this did you cover?</span>${[['1', 'All of it'], ['0.5', 'About half'], ['0', 'Little or nothing']].map(([v, l]) => `<label><input type="radio" name="sm${id2}" value="${v}" ${String(cur.marks[id2] ?? 0) === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>` : ''}
         </div>`;
@@ -105,6 +147,14 @@ export function renderExam(app, { gradeOne, setTitle }) {
           <div class="fb"></div></div>`;
       }).join('')}${hintsHTML(id2)}</div>`;
     };
+    const solList = (pr) => `<ol>${pr.steps.map((st) => `<li><div>${st.t}</div>${st.x ? `<code class="xl">${esc(st.x)}</code>` : ''}${st.v ? `<div class="sv">= <b>${st.v}</b></div>` : ''}</li>`).join('')}</ol>`;
+    const hasExplain = (pr) => !pr.mc && pr.parts.some((p) => p.explain);
+    const studyBar = (pi) => {
+      const pr = exam.problems[pi];
+      return `<div class="studybar" data-pi="${pi}"><button type="button" class="btn primary checkp" data-pi="${pi}">Check ${pr.mc ? 'my answers' : 'this problem'}</button>
+        ${pr.mc ? '' : `<button type="button" class="btn ghost solp" data-pi="${pi}">${shownSol(pi) ? 'Hide solution' : hasExplain(pr) ? 'Show solution and key points' : 'Show solution'}</button>`}
+        <span class="studymsg muted small" id="sm${pi}"></span></div>`;
+    };
     const problemHTML = (pr, pi) => `
       <section class="panel exprob${done ? '' : ' exslide'}${!done && pi === cur.slide ? ' cur' : ''}" id="prob${pi}" data-slide="${pi}">
         <div class="probhead"><h2>Problem ${pi + 1} <span class="muted">[max ${pr.points} points]</span></h2><span class="probscore" id="ps${pi}"></span></div>
@@ -114,21 +164,25 @@ export function renderExam(app, { gradeOne, setTitle }) {
         ${pr.mc ? pr.questions.map((q, qi) => `<div class="qpart mcq" data-mc="${pi}-${qi}">
             <div class="qhead"><span class="ql">${pi + 1}.${qi + 1}</span><div class="qt">${esc(q.q)}</div><span class="qp">${pts(q.points)} p</span></div>
             ${q.opts.map((o, oi) => `<label class="mcopt"><input type="radio" name="mc${pi}-${qi}" value="${oi}" ${cur.mc[`${pi}-${qi}`] === oi ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${LETTERS[oi]}) ${esc(o)}</span></label>`).join('')}
-            <div class="fb"></div>${hintsHTML(`${pi}-${qi}`)}</div>`).join('')
+            <div class="fb"></div>${hintsHTML(`${pi}-${qi}`)}</div>`).join('') + (!done && study ? studyBar(pi) : '')
         : `${done ? '' : `<p><button class="btn small ghost loadData" data-pi="${pi}" title="Replaces everything in the spreadsheet with the numbers of this problem">Paste the data</button></p>`}
           ${pr.parts.map((part, qi) => partHTML(pr, pi, part, qi)).join('')}
-          ${done ? `<details class="examsol" open><summary>Step-by-step solution</summary><ol>${pr.steps.map((st) => `<li><div>${st.t}</div>${st.x ? `<code class="xl">${esc(st.x)}</code>` : ''}${st.v ? `<div class="sv">= <b>${st.v}</b></div>` : ''}</li>`).join('')}</ol></details>` : ''}`}
+          ${!done && study ? `<div class="examsol studysol" data-sol="${pi}" ${shownSol(pi) ? '' : 'hidden'}><h3>Step-by-step solution</h3>${solList(pr)}</div>${studyBar(pi)}` : ''}
+          ${done ? `<details class="examsol" open><summary>Step-by-step solution</summary>${solList(pr)}</details>` : ''}`}
       </section>`;
 
+    // study exam: my notes under the spreadsheet, one note per kind of problem (it comes back with new numbers)
+    const useNotes = study && !done && typeof notesHTML === 'function';
+    const noteKey = (pi) => `exam/${exam.problems[pi].pool || 'problem'}`;
     app.innerHTML = '';
     app.appendChild(h(`
-      <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span>Mock exam</nav>
+      <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span>${study ? '<a href="#/exam">Mock exam</a><span>›</span>Study exam' : 'Mock exam'}</nav>
       <div class="exhead">
-        <div><p class="eyebrow">Mock exam · ${exam.problems[0].mc ? `multiple choice + ${N - 1} problems` : `${N} problems`}</p><h1>${done ? 'Your result' : 'Corporate Finance, 4 hours, open book'}</h1></div>
-        <div class="exbtns"><span class="examclock" title="Time used, breaks not counted. The real exam lasts 4 hours."><b id="clock">0:00:00</b> <span class="muted">/ 4:00:00</span></span>
-          ${done ? '<button class="btn primary" id="newExam">New exam</button>' : '<button class="btn" id="pauseBtn">Pause</button> <button class="btn ghost" id="quitExam">Give up this exam</button>'}</div>
+        <div><p class="eyebrow">${NAME} · ${exam.problems[0].mc ? `multiple choice + ${N - 1} problems` : `${N} problems`}</p><h1>${done ? 'Your result' : study ? 'Corporate Finance, with all the help switched on' : 'Corporate Finance, 4 hours, open book'}</h1></div>
+        <div class="exbtns">${study ? '' : `<span class="examclock" title="Time used, breaks not counted. The real exam lasts 4 hours."><b id="clock">0:00:00</b> <span class="muted">/ 4:00:00</span></span>`}
+          ${study && !done ? '<button class="btn ghost" id="recapBtn" title="The formulas for the problem on screen">Formulas</button> ' : ''}${done ? `<button class="btn primary" id="newExam">New ${study ? 'study exam' : 'exam'}</button>` : `${study ? '' : '<button class="btn" id="pauseBtn">Pause</button> '}<button class="btn ghost" id="quitExam">Give up this exam</button>`}</div>
       </div>
-      ${done ? '<section class="panel result examresult" id="scorebox"></section>' : `
+      ${done ? '<section class="panel result examresult" id="scorebox"></section>' : study ? '' : `
       <section class="panel expause" id="pausePanel" hidden>
         <h2>Exam paused</h2>
         <p>The clock has stopped. Your answers and your spreadsheet are saved. The questions are hidden until you continue.</p>
@@ -139,25 +193,26 @@ export function renderExam(app, { gradeOne, setTitle }) {
         <div class="exgrid examgrid">
           <div class="left">
             ${exam.problems.map(problemHTML).join('')}
-            ${done ? '<p><button class="btn primary" id="newExam2">New exam</button></p>' : `<section class="panel handin exnav">
-              <div class="exnavrow"><button class="btn" id="prevBtn">← Back</button><span class="muted" id="navTxt"></span><button class="btn primary" id="nextBtn">Next →</button><button class="btn primary" id="handIn" hidden>Hand in exam</button></div>
-              <p class="muted small" id="handNote" hidden>This is the last problem. When you hand in, the exam is graded and you can no longer change your answers.</p>
+            ${done ? `<p><button class="btn primary" id="newExam2">New ${study ? 'study exam' : 'exam'}</button></p>` : `<section class="panel handin exnav">
+              <div class="exnavrow"><button class="btn" id="prevBtn">← Back</button><span class="muted" id="navTxt"></span><button class="btn primary" id="nextBtn">Next →</button><button class="btn primary" id="handIn" hidden>${study ? 'Finish' : 'Hand in exam'}</button></div>
+              <p class="muted small" id="handNote" hidden>${study ? 'This is the last problem. When you finish, you see your score and all the solutions on one page, and you can no longer change your answers.' : 'This is the last problem. When you hand in, the exam is graded and you can no longer change your answers.'}</p>
               <p class="muted small" id="leftTxt"></p></section>`}
           </div>
-          <div class="panel right">
+          ${useNotes ? '<div class="rightcol">' : ''}<div class="panel right">
             <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
             <div id="sheet"></div>
             <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference. Drag the corner ⤡ at the bottom right to make the spreadsheet bigger.</p>
-          </div>
+          </div>${useNotes ? `<div id="notesSlot">${notesHTML(noteKey(cur.slide))}</div></div>` : ''}
         </div>
-      </div>`));
+      </div>
+      ${study && !done ? '<dialog id="recapDlg" class="drawer" aria-label="Formulas"><div class="dlghead"><b id="recapTitle">Formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody" id="recapBody"></div></dialog>' : ''}`));
 
     // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
     const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); });
     wireLayout(app.querySelector('.examgrid'), 'exam');
     document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; snapRefs(); persist(); };
-    app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`Mock exam (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
+    app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`${NAME} (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
     app.querySelectorAll('.loadData').forEach((b) => b.onclick = () => {
       const raw = {};
       exam.problems[+b.dataset.pi].data.forEach((row, i) => row.forEach((v, c) => { if (v !== '' && v !== null && v !== undefined) raw['ABCDEFGH'[c] + (i + 1)] = String(v); }));
@@ -165,7 +220,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
     });
 
     const clockEl = document.getElementById('clock');
-    const showClock = () => { clockEl.textContent = clock(cur.elapsed); };
+    const showClock = () => { if (clockEl) clockEl.textContent = clock(cur.elapsed); };
     showClock();
 
     const resolve = (txt) => {
@@ -194,22 +249,24 @@ export function renderExam(app, { gradeOne, setTitle }) {
 
     if (!done) {
       // ---- clock: add up the time the exam is open and not paused
+      // (the study exam has no clock and no pause: there is no time limit)
       let last = Date.now();
       const tick = () => {
-        if (!document.body.contains(clockEl) || store.cur !== cur) return clearInterval(timer);
+        if (!clockEl || !document.body.contains(clockEl) || store[S] !== cur) return clearInterval(timer);
         const now = Date.now();
         if (!cur.paused) { cur.elapsed += Math.min(now - last, 120000); persist(); showClock(); }
         last = now;
       };
-      timer = setInterval(tick, 1000);
-
-      // ---- pause
-      const work = document.getElementById('exwork'), pp = document.getElementById('pausePanel'), pb = document.getElementById('pauseBtn');
-      const showPause = () => { work.hidden = !!cur.paused; pp.hidden = !cur.paused; pb.textContent = cur.paused ? 'Resume' : 'Pause'; clockEl.parentElement.classList.toggle('stopped', !!cur.paused); };
-      const setPause = (on) => { tick(); cur.paused = on; last = Date.now(); persist(); showPause(); };
-      pb.onclick = () => setPause(!cur.paused);
-      document.getElementById('resumeBtn').onclick = () => setPause(false);
-      showPause();
+      if (!study) {
+        timer = setInterval(tick, 1000);
+        // ---- pause
+        const work = document.getElementById('exwork'), pp = document.getElementById('pausePanel'), pb = document.getElementById('pauseBtn');
+        const showPause = () => { work.hidden = !!cur.paused; pp.hidden = !cur.paused; pb.textContent = cur.paused ? 'Resume' : 'Pause'; clockEl.parentElement.classList.toggle('stopped', !!cur.paused); };
+        const setPause = (on) => { tick(); cur.paused = on; last = Date.now(); persist(); showPause(); };
+        pb.onclick = () => setPause(!cur.paused);
+        document.getElementById('resumeBtn').onclick = () => setPause(false);
+        showPause();
+      }
 
       // ---- what is filled in
       const fillOf = (pr, pi) => {
@@ -233,6 +290,93 @@ export function renderExam(app, { gradeOne, setTitle }) {
         return open;
       };
 
+      // ---- study exam: formulas, notes, Check, Explain my mistake and solutions
+      const studySlide = (i) => {
+        const pr = exam.problems[i];
+        if (useNotes) { document.getElementById('notesSlot').innerHTML = notesHTML(noteKey(i)); if (wireNotes) wireNotes(noteKey(i)); }
+        const body = document.getElementById('recapBody');
+        if (body) {
+          const lecs = (pr.lectures || []).filter((n) => recaps[n]);
+          document.getElementById('recapTitle').textContent = lecs.length ? `Formulas for problem ${i + 1}` : 'Formulas';
+          body.innerHTML = lecs.length
+            ? `<p class="muted small">From ${lecs.length === 1 ? 'lecture' : 'lectures'} ${lecs.join(' and ')}, the ones this problem is about.</p>` + lecs.map((n) => `<h2 class="recaplec">Lecture ${n}</h2>${recaps[n]}`).join('')
+            : '<p>This problem uses ideas from several lectures. Open the lecture pages for their formulas.</p>';
+          body.parentElement.scrollTop = 0;
+        }
+      };
+      if (study) {
+        const dlg = document.getElementById('recapDlg');
+        const toggleF = (quiet) => { if (dlg.open) dlg.close(); else { dlg.show(); dlg.scrollTop = 0; document.body.classList.add('drawer-open'); if (quiet !== true) document.getElementById('closeDlg').focus({ preventScroll: true }); } };
+        dlg.addEventListener('close', () => document.body.classList.remove('drawer-open'));
+        dlg.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dlg.close(); });
+        document.getElementById('recapBtn').onclick = toggleF;
+        document.getElementById('closeDlg').onclick = () => dlg.close();
+        if (window.matchMedia('(min-width: 1200px)').matches) toggleF(true);
+
+        const dataOf = (pi) => { const raw = {}; (exam.problems[pi].data || []).forEach((row, i) => row.forEach((v, c) => { if (v !== '' && v !== null && v !== undefined) raw['ABCDEFGH'[c] + (i + 1)] = String(v); })); return raw; };
+        const checkProblem = (pi) => {
+          const pr = exam.problems[pi];
+          let right = 0, all = 0, empty = 0;
+          if (pr.mc) {
+            pr.questions.forEach((q, qi) => {
+              const box = app.querySelector(`[data-mc="${pi}-${qi}"]`), pick = cur.mc[`${pi}-${qi}`];
+              box.classList.remove('ok', 'bad'); box.querySelectorAll('.mcopt').forEach((l) => l.classList.remove('right', 'wrong'));
+              all++;
+              if (pick === undefined) { empty++; box.querySelector('.fb').innerHTML = 'Choose an answer first.'; return; }
+              const ok = pick === q.correct;
+              box.querySelectorAll('.mcopt').forEach((l, oi) => { if (oi === pick) l.classList.add(ok ? 'right' : 'wrong'); });
+              box.classList.add(ok ? 'ok' : 'bad');
+              // a wrong pick does not give the answer away: the student can try again, and see the reason after
+              box.querySelector('.fb').innerHTML = ok ? `Correct. ${esc(q.why)}` : 'Not this one. Read the question again and try another answer. A hint can help.';
+              if (ok) right++;
+            });
+          } else {
+            const raw = dataOf(pi);
+            pr.parts.forEach((part, qi) => {
+              if (part.explain) return;
+              part.answers.forEach((a, ai) => {
+                const id = `${pi}-${qi}-${ai}`, row = app.querySelector(`[data-a="${id}"]`), typed = cur.inputs[id];
+                row.classList.remove('ok', 'bad', 'near'); row.querySelectorAll('.xpbtn, .xpbox').forEach((el) => el.remove());
+                all++;
+                if (!(typed || '').trim()) { empty++; row.querySelector('.fb').innerHTML = ''; return; }
+                const res = gradeOne(a, answerOf(id, typed));
+                row.classList.add(res.ok ? 'ok' : 'bad'); if (res.near) row.classList.add('near');
+                row.querySelector('.fb').innerHTML = res.msg;
+                if (res.ok) { right++; return; }
+                if (res.empty) return;
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'btn small ghost xpbtn'; btn.textContent = 'Explain my mistake';
+                btn.onclick = async () => {
+                  const old = row.querySelector('.xpbox');
+                  if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
+                  const box = document.createElement('div'); box.className = 'xpbox';
+                  try { const { explain } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, typed, raw); }
+                  catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+                  row.appendChild(box); btn.textContent = 'Hide explanation';
+                };
+                row.appendChild(btn);
+              });
+            });
+          }
+          cur.checks = (cur.checks || 0) + 1; persist();
+          const msg = document.getElementById('sm' + pi);
+          const filled = all - empty;
+          msg.textContent = !filled ? 'Fill in an answer first, then check.'
+            : right === all ? (pr.mc ? 'All correct. Well done!' : `All ${all} calculated answers are correct. Well done!${hasExplain(pr) ? ' Compare your written answer with the key points under Show solution.' : ''}`)
+            : `${right} of ${all} correct${empty ? `, ${empty} still empty` : ''}. ${pr.mc ? 'Try the red ones again.' : 'Fix the red ones. Explain my mistake shows where it goes wrong.'}`;
+          msg.classList.toggle('good', !!filled && right === all);
+        };
+        app.querySelectorAll('.checkp').forEach((b) => b.onclick = () => checkProblem(+b.dataset.pi));
+        app.querySelectorAll('.solp').forEach((b) => b.onclick = () => {
+          const pi = +b.dataset.pi, on = !cur.shown[pi];
+          if (on) cur.shown[pi] = true; else delete cur.shown[pi];
+          persist();
+          app.querySelectorAll(`[data-sol="${pi}"], [data-model="${pi}"]`).forEach((el) => { el.hidden = !on; });
+          b.textContent = on ? 'Hide solution' : hasExplain(exam.problems[pi]) ? 'Show solution and key points' : 'Show solution';
+          if (on) app.querySelector(`[data-sol="${pi}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+
       // ---- slides
       const slides = [...app.querySelectorAll('.exslide')];
       const showSlide = (i, dir) => {
@@ -244,8 +388,9 @@ export function renderExam(app, { gradeOne, setTitle }) {
         document.getElementById('nextBtn').hidden = i === N - 1;
         hb.hidden = i !== N - 1; document.getElementById('handNote').hidden = i !== N - 1;
         document.getElementById('navTxt').textContent = `Problem ${i + 1} of ${N}`;
-        armed = false; hb.textContent = 'Hand in exam';
+        armed = false; hb.textContent = study ? 'Finish' : 'Hand in exam';
         countLeft();
+        if (study) studySlide(i);
       };
       const go = (i) => {
         if (i < 0 || i >= N || i === cur.slide) return;
@@ -278,13 +423,13 @@ export function renderExam(app, { gradeOne, setTitle }) {
 
       hb.onclick = () => {
         const open = countLeft();
-        if (open && !armed) { armed = true; hb.textContent = 'Hand in anyway'; document.getElementById('leftTxt').textContent = `${open} answer${open === 1 ? ' is' : 's are'} still empty in the whole exam. Press again to hand in anyway.`; return; }
+        if (open && !armed) { armed = true; hb.textContent = study ? 'Finish anyway' : 'Hand in anyway'; document.getElementById('leftTxt').textContent = `${open} answer${open === 1 ? ' is' : 's are'} still empty in the whole exam. Press again to hand in anyway.`; return; }
         tick(); cur.done = true; cur.paused = false; persist();
         again();
       };
       let quitArmed = false;
       const qb = document.getElementById('quitExam');
-      qb.onclick = () => { if (!quitArmed) { quitArmed = true; qb.textContent = 'Press again to delete this exam'; return; } delete store.cur; persist(); again(); };
+      qb.onclick = () => { if (!quitArmed) { quitArmed = true; qb.textContent = 'Press again to delete this exam'; return; } delete store[S]; persist(); again(); };
       return;
     }
 
@@ -324,21 +469,21 @@ export function renderExam(app, { gradeOne, setTitle }) {
         <div class="scoreside">
           <div class="bar"><span style="width:${Math.min(100, total)}%"></span></div>
           <div class="scorerows">${exam.problems.map((pr, pi) => `<a href="#prob${pi}" class="scorerow" data-pi="${pi}"><span>Problem ${pi + 1}: ${esc(pr.title)}</span><b>${pts(per[pi])} / ${pr.points}</b></a>`).join('')}</div>
-          <div class="exfacts"><span id="timeUsed">Time used: <b>${clock(cur.elapsed)}</b> (breaks not counted)</span>${hintsMax ? `<span id="hintsUsed">Hints used: <b>${used} of ${hintsMax}</b></span>` : ''}</div>
+          <div class="exfacts">${study ? `<span>Study exam, with help. Checks used: <b>${cur.checks || 0}</b></span>` : `<span id="timeUsed">Time used: <b>${clock(cur.elapsed)}</b> (breaks not counted)</span>`}${hintsMax ? `<span id="hintsUsed">Hints used: <b>${used} of ${hintsMax}</b></span>` : ''}</div>
           <p class="muted small">All problems are shown below on one page, with your answers, the correct values, the hints and the solutions. The calculations and multiple-choice answers are graded automatically. The ${explMax} points for the written explanations count only when you mark them yourself below, next to each model answer.</p>
         </div>`;
       document.querySelectorAll('.scorerow').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); document.getElementById('prob' + a.dataset.pi).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       // keep the history entry of this exam up to date
-      store.history = store.history || [];
-      const entry = store.history.find((x) => x.seed === cur.seed && x.start === cur.start);
+      const hist = store[HK] = store[HK] || [];
+      const entry = hist.find((x) => x.seed === cur.seed && x.start === cur.start);
       if (entry) { entry.score = total; entry.hints = used; entry.hintsMax = hintsMax; }
-      else store.history.unshift({ seed: cur.seed, start: cur.start, date: Date.now(), score: total, elapsed: cur.elapsed, style: exam.style, hints: used, hintsMax });
-      store.history = store.history.slice(0, 20);
+      else hist.unshift({ seed: cur.seed, start: cur.start, date: Date.now(), score: total, elapsed: cur.elapsed, style: exam.style, hints: used, hintsMax, ...(study ? { checks: cur.checks || 0 } : {}) });
+      store[HK] = hist.slice(0, 20);
       persist();
     };
     app.querySelectorAll('.selfmark input').forEach((rb) => rb.addEventListener('change', () => { cur.marks[rb.closest('.selfmark').dataset.id] = +rb.value; showScore(); }));
     showScore();
-    const fresh = () => { delete store.cur; persist(); again(); };
+    const fresh = () => { delete store[S]; persist(); again(); };
     document.getElementById('newExam').onclick = fresh; document.getElementById('newExam2').onclick = fresh;
   }
 }

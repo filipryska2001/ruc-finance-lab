@@ -1117,3 +1117,19 @@ html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
 .card.course.s-monstera::after { background-image: url(../img/sprouts/monstera.svg); }
 .card.course.s-fern::after { background-image: url(../img/sprouts/fern.svg); transform: none; }
 .coursecont { max-width: 520px; margin-top: 26px; }
+
+/* ---- study exam: the mock exam with all the help of the exercises ---- */
+.studybar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.studybar .studymsg { flex: 1 1 220px; font-size: .92rem; }
+.studybar .studymsg.good { color: var(--ok); font-weight: 600; }
+.studysol { margin-top: 16px; }
+.studysol h3 { margin: 0 0 8px; color: var(--sage-ink); }
+.studysol[hidden], .studymodel[hidden] { display: none; }
+.studyoffer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 18px; }
+.studyoffer > div { flex: 1 1 360px; }
+.studyoffer h2 { margin: 0 0 6px; font-size: 1.2rem; }
+.studyoffer p { margin: 0; }
+.studylink { margin: 12px 4px 0; text-align: right; font-size: .95rem; }
+.studylink a { font-weight: 600; color: var(--sage-ink); }
+.recapbody h2.recaplec { margin: 1.2em 0 .2em; font-size: 1.15rem; color: var(--ink); border-bottom: 1px solid var(--line2); padding-bottom: 4px; }
+.recapbody h2.recaplec:first-of-type { margin-top: .4em; }
