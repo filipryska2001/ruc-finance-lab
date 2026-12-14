@@ -37,7 +37,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
     const hist = store.history || [];
     app.innerHTML = '';
     app.appendChild(h(`
-      <nav class="crumbs"><a href="#/">Home</a><span>›</span>Mock exam</nav>
+      <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span>Mock exam</nav>
       <section class="hero">
         <p class="eyebrow">Mock exam</p>
         <h1>A full exam, new every time.</h1>
@@ -121,7 +121,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
 
     app.innerHTML = '';
     app.appendChild(h(`
-      <nav class="crumbs"><a href="#/">Home</a><span>›</span>Mock exam</nav>
+      <nav class="crumbs"><a href="#/finance">Finance</a><span>›</span>Mock exam</nav>
       <div class="exhead">
         <div><p class="eyebrow">Mock exam · ${exam.problems[0].mc ? `multiple choice + ${N - 1} problems` : `${N} problems`}</p><h1>${done ? 'Your result' : 'Corporate Finance, 4 hours, open book'}</h1></div>
         <div class="exbtns"><span class="examclock" title="Time used, breaks not counted. The real exam lasts 4 hours."><b id="clock">0:00:00</b> <span class="muted">/ 4:00:00</span></span>
