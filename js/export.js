@@ -124,7 +124,7 @@ const toExcelFormula = (raw) => raw.slice(1).toUpperCase().replace(/(\d),(\d)/g,
 function resolveAnswer(txt, model) {
   const t = String(txt ?? '').trim();
   if (!t) return null;
-  const m = t.match(/^=?\$?([A-Ha-h])\$?(\d{1,2})$/);
+  const m = t.match(/^=?\$?([A-Za-z])\$?(\d{1,3})$/);
   if (m) { let v; try { v = model.value((m[1] + m[2]).toUpperCase()); } catch (_) { v = null; } return typeof v === 'number' ? { v, pct: false } : null; }
   return parseAnswer(t);
 }
@@ -136,7 +136,7 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
   const raw = st?.sheet || {};
   const model = new SheetModel(raw);
   for (const ref in raw) {
-    const m = ref.match(/^([A-H])(\d+)$/); if (!m) continue;
+    const m = ref.match(/^([A-Z])(\d+)$/); if (!m) continue;
     const col = m[1].charCodeAt(0) - 65, row = +m[2] - 1, r = closeBrackets(raw[ref]);
     let v; try { v = model.value(ref); } catch (_) { v = ''; }
     // a formula our sheet cannot read (like "=PV(") would make Excel refuse the file, so it goes in as text
@@ -149,13 +149,15 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
       else ws.set(col, row, lit, col === 0 ? 0 : 0);
     }
   }
-  ws.width(0, 26); for (let c = 1; c < 8; c++) ws.width(c, 14);
-  ws.width(8, 3); ws.width(9, 34); ws.width(10, 18); ws.width(11, 18); ws.width(12, 12);
-
-  const J = 9; let r = 0;
+  // the student's own column widths (px / 7 ≈ Excel width units); the question etc. go right of the last used column
+  let lastCol = 7;
+  for (const ref in raw) { const m = ref.match(/^([A-Z])\d+$/); if (m) lastCol = Math.max(lastCol, m[1].charCodeAt(0) - 65); }
+  for (let c = 0; c <= lastCol; c++) { const px = st?.sizes?.cols?.[c]; ws.width(c, px ? Math.max(4, Math.round(px / 7)) : c === 0 ? 26 : 14); }
+  const J = lastCol + 2; let r = 0;
+  ws.width(J - 1, 3); ws.width(J, 34); ws.width(J + 1, 18); ws.width(J + 2, 18); ws.width(J + 3, 12);
   ws.set(J, r++, title, S.title);
   if (extra) ws.set(J, r++, extra, S.muted);
-  ws.set(J, r++, 'Your own spreadsheet is on the left (columns A to H), with your formulas.', S.muted);
+  ws.set(J, r++, `Your own spreadsheet is on the left (columns A to ${String.fromCharCode(65 + lastCol)}), with your formulas.`, S.muted);
   r++;
   if (notes && notes.trim()) {
     ws.set(J, r++, 'My notes', S.section);

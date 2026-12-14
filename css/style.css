@@ -254,7 +254,7 @@ body.hasbar .foot { display: none; }
 .lecpath a:hover { transform: scaleY(1.25); }
 .lecpath a.cur { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 .exgrid > * { min-width: 0; }
-.exgrid { position: relative; display: grid; grid-template-columns: var(--exl, clamp(300px, 36%, 470px)) minmax(0, 1fr); gap: 20px; margin-top: 18px; align-items: start; }
+.exgrid { position: relative; display: grid; grid-template-columns: min(450px, 34vw) minmax(0, 1fr); gap: 20px; margin-top: 18px; align-items: start; }
 @media (max-width: 980px) { .exgrid { grid-template-columns: 1fr; } }
 .problem, .answers, .solution, .right, .hints { padding: 20px 22px; }
 .qtag { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--clay); margin-bottom: 8px; }
@@ -397,7 +397,34 @@ table.grid td.sel input { text-align: left; }
 table.grid td.insel { background: color-mix(in srgb, var(--sage) 26%, var(--field)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sage) 35%, transparent); }
 table.grid td.insel.sel { background: var(--field); }
 html.sheetdrag table.grid input { user-select: none; cursor: cell; }
-.selstat { display: flex; justify-content: flex-end; gap: 18px; min-height: 1.4em; margin-top: 6px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.selstat { display: flex; justify-content: flex-end; gap: 18px; min-height: 1.4em; margin-left: auto; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sheetfoot { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.growbtn { font: inherit; font-size: .78rem; color: var(--muted); background: transparent; border: 1px dashed var(--line); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+.growbtn:hover:not([disabled]) { color: var(--sage); border-color: var(--sage); }
+.growbtn[disabled] { opacity: .5; cursor: default; }
+/* Excel look: resizable headers, marching ants, fill handle */
+.gridwrap { position: relative; }
+table.grid th { z-index: 3; user-select: none; }
+table.grid th.colhead, table.grid th.rowhead, table.grid th.corner { cursor: default; position: sticky; }
+table.grid th.colhead:hover, table.grid th.rowhead:hover { color: var(--ink); background: color-mix(in srgb, var(--sage) 12%, var(--head)); }
+table.grid th.rowhead { left: 0; z-index: 2; }
+table.grid th.corner { left: 0; z-index: 4; }
+.colrs { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
+.rowrs { position: absolute; left: 0; bottom: 0; height: 6px; width: 100%; cursor: row-resize; z-index: 5; }
+.colrs:hover, .rowrs:hover { background: color-mix(in srgb, var(--sage) 45%, transparent); }
+html.colresize, html.colresize * { cursor: col-resize !important; user-select: none !important; }
+html.rowresize, html.rowresize * { cursor: row-resize !important; user-select: none !important; }
+table.grid td input { box-sizing: border-box; }
+.ants { position: absolute; z-index: 2; pointer-events: none; margin: -1px 0 0 -1px; padding: 1px;
+  background: linear-gradient(90deg, var(--sage) 50%, transparent 0) repeat-x top / 8px 2px, linear-gradient(90deg, var(--sage) 50%, transparent 0) repeat-x bottom / 8px 2px,
+    linear-gradient(0deg, var(--sage) 50%, transparent 0) repeat-y left / 2px 8px, linear-gradient(0deg, var(--sage) 50%, transparent 0) repeat-y right / 2px 8px;
+  animation: ants .5s linear infinite; }
+@keyframes ants { to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; } }
+html.nomotion .ants, html.still .ants { animation: none; }
+.fillbox { position: absolute; z-index: 2; pointer-events: none; border: 2px dashed var(--muted); margin: -1px 0 0 -1px; }
+.fillh { position: absolute; z-index: 2; width: 8px; height: 8px; background: var(--sage); border: 1px solid var(--field); cursor: crosshair; touch-action: none; }
+html.filldrag, html.filldrag * { cursor: crosshair !important; user-select: none !important; }
+.hidden.ants, .hidden.fillbox { display: none; }
 .selstat b { color: var(--ink); font-weight: 600; }
 
 .suggest { position: absolute; z-index: 20; min-width: 280px; max-width: 360px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,42,42,.14); padding: 4px; font-size: .85rem; }
@@ -437,7 +464,7 @@ table.grid td.refhl input { cursor: cell; }
 .examcard .cardnum { color: #fff !important; font-size: 1.5rem; font-weight: 500; }
 .examcard .cardmeta { color: #d5e2d8; }
 .examcard:hover { border-color: #2f5d50 !important; }
-.examgrid { grid-template-columns: var(--exl, clamp(340px, 46%, 620px)) minmax(0, 1fr); }
+.examgrid { grid-template-columns: min(560px, 40vw) minmax(0, 1fr); }
 @media (max-width: 980px) { .examgrid { grid-template-columns: 1fr; } }
 .examclock { align-self: center; margin-right: 8px; font-variant-numeric: tabular-nums; font-size: 1.05rem; white-space: nowrap; }
 .exprob { padding: 22px 24px; margin-bottom: 16px; scroll-margin-top: 12px; }
@@ -842,7 +869,8 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .reportrow { margin: 6px 0 0; text-align: right; font-size: .88rem; }
 
 /* My notes */
-.notes { margin-top: 16px; padding: 0; }
+.notes { margin-top: 16px; padding: 0; position: relative; }
+.notes textarea { resize: none; }
 .rightcol > .notes { margin-top: 16px; }
 .notes summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 22px; font-weight: 600; border-radius: var(--radius); }
 .notes summary::-webkit-details-marker { display: none; }
