@@ -4,4 +4,5 @@ try {
   var t = localStorage.getItem('rfl-theme');
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   if (localStorage.getItem('rfl-motion') === 'off') document.documentElement.classList.add('nomotion');
+  if (localStorage.getItem('rfl-pet') === 'on') document.documentElement.classList.add('ghpet');
 } catch (e) {}

@@ -1236,6 +1236,10 @@ html.still .podsvg { animation: none !important; }
 #motionBtn .playi { display: none; }
 html.nomotion #motionBtn .pausei { display: none; }
 html.nomotion #motionBtn .playi { display: block; }
+#petBtn[aria-pressed="true"] { background: var(--sage2); border-color: var(--sage); color: var(--sage-ink); }
+html.ghpet-hover, html.ghpet-hover body { cursor: pointer; }
+.gh-critters .gh-pet { transform-box: view-box; }
+@media (max-width: 520px) { #petBtn { display: none; } }
 html.nomotion #motionBtn { background: var(--sage2); border-color: var(--sage); color: var(--sage-ink); }
 html.nomotion *:not(.gh-critters *), html.nomotion *::before, html.nomotion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 /* the background fades instead of jumping, and the animals glide to a stop (greenhouse.js) */
