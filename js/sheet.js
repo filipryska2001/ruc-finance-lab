@@ -325,6 +325,16 @@ export function formatCell(v, raw) {
   return String(+v.toPrecision(6));
 }
 
+// moves the references in a formula, like Excel does when you copy a cell ($ keeps a column or row fixed)
+function shiftFormula(raw, dc, dr) {
+  return raw.replace(/(^|[^A-Za-z0-9_.])(\$?)([A-Ha-h])(\$?)(\d{1,2})(?![A-Za-z0-9_(.])/g, (m, pre, dcol, col, drow, row) => {
+    const c = dcol ? col.toUpperCase().charCodeAt(0) - 65 : col.toUpperCase().charCodeAt(0) - 65 + dc;
+    const r = drow ? +row : +row + dr;
+    if (c < 0 || c >= COLS.length || r < 1 || r > ROWS) return pre + '#REF!';
+    return pre + dcol + COLS[c] + drow + r;
+  });
+}
+
 // ---------- UI ----------
 export class SheetView {
   constructor(container, model, onChange) {
@@ -354,7 +364,7 @@ export class SheetView {
     const syncScroll = (el, mir) => () => { mir.firstChild.style.transform = `translateX(${-el.scrollLeft}px)`; };
     this.fbar.addEventListener('scroll', syncScroll(this.fbar, this.mirrorF));
     this.fbar.addEventListener('focus', () => this.highlight());
-    this.onUp = () => { this.dragging = false; };
+    this.onUp = () => { this.dragging = false; this.selDragging = false; document.documentElement.classList.remove('sheetdrag'); };
     document.addEventListener('mouseup', this.onUp);
     this.fref = bar.querySelector('.fref');
 
@@ -375,10 +385,13 @@ export class SheetView {
         const inp = document.createElement('input');
         inp.dataset.ref = ref; inp.spellcheck = false; inp.autocomplete = 'off';
         inp.setAttribute('aria-label', 'Cell ' + ref);
-        inp.addEventListener('focus', () => { this.select(ref, true); this.highlight(); });
-        inp.addEventListener('mousedown', (e) => this.maybeInsertRef(e, ref));
-        inp.addEventListener('mouseenter', (e) => { if (e.buttons & 1) this.dragTo(ref); });
-        inp.addEventListener('input', () => { this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
+        inp.addEventListener('focus', () => { this.dirty = false; this.select(ref, true); this.highlight(); });
+        inp.addEventListener('mousedown', (e) => this.cellDown(e, ref));
+        inp.addEventListener('mouseenter', (e) => { if (!(e.buttons & 1)) return; if (this.dragging) this.dragTo(ref); else if (this.selDragging) this.setRange(this.anchor, ref); });
+        inp.addEventListener('input', () => { this.dirty = true; this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
+        inp.addEventListener('copy', (e) => this.copyRange(e, false));
+        inp.addEventListener('cut', (e) => this.copyRange(e, true));
+        inp.addEventListener('paste', (e) => this.pasteBlock(e));
         inp.addEventListener('scroll', () => { this.mirrorC.firstChild.style.transform = `translateX(${-inp.scrollLeft}px)`; });
         inp.addEventListener('blur', () => { this.point = null; this.clearHighlight(); this.hideSuggest(); this.commit(ref); });
         inp.addEventListener('keydown', (e) => this.key(e, ci, r));
@@ -389,6 +402,11 @@ export class SheetView {
     }
     wrap.appendChild(table);
     this.el.appendChild(wrap);
+    // like the status bar in Excel: sum, average and count of the selected cells
+    this.stat = document.createElement('div');
+    this.stat.className = 'selstat';
+    this.stat.setAttribute('aria-live', 'polite');
+    this.el.appendChild(this.stat);
     this.pop = document.createElement('div');
     this.pop.className = 'suggest hidden';
     this.el.appendChild(this.pop);
@@ -428,6 +446,134 @@ export class SheetView {
     this.point = { inp, start, end: pos, text: v.slice(start, pos), anchor: ref };
     this.putPoint(ref);
     this.dragging = true;
+    return true;
+  }
+
+  // ---- selecting a block of cells, like Excel: drag, Shift+click or Shift+arrows ----
+  cellDown(e, ref) {
+    if (e.button !== 0) return;
+    if (this.maybeInsertRef(e, ref)) return;
+    if (e.shiftKey) {
+      e.preventDefault(); // keep the first cell as the active one
+      this.setRange(this.anchor || this.sel, ref);
+      return;
+    }
+    this.clearRange();
+    this.anchor = ref; this.selDragging = true;
+    document.documentElement.classList.add('sheetdrag');
+  }
+
+  rangeRefs() {
+    const g = this.range; if (!g) return [];
+    const out = [];
+    for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) out.push(refName(c, r));
+    return out;
+  }
+
+  setRange(a, b) {
+    if (!a || !b || a === b) { this.clearRange(); this.anchor = a || this.sel; return; }
+    this.anchor = a; this.rangeEnd = b;
+    const [c1, r1] = splitRef(a), [c2, r2] = splitRef(b);
+    this.range = { c1: Math.min(c1, c2), r1: Math.min(r1, r2), c2: Math.max(c1, c2), r2: Math.max(r1, r2) };
+    const inside = new Set(this.rangeRefs());
+    for (const ref in this.inputs) this.inputs[ref].parentElement.classList.toggle('insel', inside.has(ref));
+    const g = this.range;
+    this.fref.textContent = `${refName(g.c1, g.r1)}:${refName(g.c2, g.r2)}`;
+    this.showStats();
+  }
+
+  clearRange() {
+    if (!this.range) return;
+    this.range = null; this.rangeEnd = null;
+    this.el.querySelectorAll('td.insel').forEach((td) => td.classList.remove('insel'));
+    this.fref.textContent = this.sel;
+    this.stat.textContent = '';
+  }
+
+  showStats() {
+    const nums = [];
+    let filled = 0;
+    this.rangeRefs().forEach((ref) => {
+      if (!this.model.get(ref)) return;
+      filled++;
+      let v; try { v = this.model.value(ref); } catch (_) { v = null; }
+      if (typeof v === 'number' && isFinite(v)) nums.push(v);
+    });
+    const f = (v) => formatCell(v, '');
+    const sum = nums.reduce((a, b) => a + b, 0);
+    this.stat.innerHTML = nums.length
+      ? `<span>Average: <b>${f(sum / nums.length)}</b></span><span>Count: <b>${filled}</b></span><span>Sum: <b>${f(sum)}</b></span>`
+      : filled ? `<span>Count: <b>${filled}</b></span>` : '';
+  }
+
+  // Shift+arrows grow the block from the first cell
+  extend(dc, dr) {
+    const [c, r] = splitRef(this.rangeEnd || this.sel);
+    const nc = Math.max(0, Math.min(COLS.length - 1, c + dc)), nr = Math.max(0, Math.min(ROWS - 1, r + dr));
+    if (!this.range) this.anchor = this.sel;
+    this.setRange(this.anchor, refName(nc, nr));
+  }
+
+  clearBlock() {
+    let changed = false;
+    this.rangeRefs().forEach((ref) => { if (this.model.get(ref)) { this.model.set(ref, ''); changed = true; } });
+    this.inputs[this.sel].value = ''; this.fbar.value = '';
+    if (changed) this.onChange(this.model.raw);
+    this.refresh(); this.showStats();
+  }
+
+  // copy a block: plain text with tabs (pastes into Excel or Google Sheets); inside this sheet formulas move along like in Excel
+  copyRange(e, cut) {
+    if (!this.range || this.dirty) return;
+    e.preventDefault();
+    const g = this.range, rows = [];
+    for (let r = g.r1; r <= g.r2; r++) {
+      const line = [];
+      for (let c = g.c1; c <= g.c2; c++) {
+        const ref = refName(c, r);
+        let v; try { v = this.model.value(ref); } catch (err) { v = { error: err.code || '#ERROR!' }; }
+        const raw = this.model.get(ref);
+        line.push(!raw ? '' : typeof v === 'number' ? String(v) : v && v.error ? v.error : String(v ?? ''));
+      }
+      rows.push(line.join('\t'));
+    }
+    const text = rows.join('\n');
+    e.clipboardData.setData('text/plain', text);
+    this.clip = { text, c: g.c1, r: g.r1, raw: this.rangeRefs().map((ref) => [ref, this.model.get(ref)]) };
+    if (cut) this.clearBlock();
+  }
+
+  pasteBlock(e) {
+    const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const own = this.clip && this.clip.text === text;
+    const multi = /[\t\n]/.test(text.replace(/\r?\n$/, ''));
+    if (!own && !multi) { if (this.range) this.clearRange(); return; } // one value: normal paste into the cell
+    e.preventDefault();
+    const [c0, r0] = this.range ? [this.range.c1, this.range.r1] : splitRef(this.sel);
+    let w = 0, h = 0;
+    if (own) {
+      const dc = c0 - this.clip.c, dr = r0 - this.clip.r;
+      this.clip.raw.forEach(([ref, raw]) => {
+        const [c, r] = splitRef(ref), nc = c + dc, nr = r + dr;
+        if (nc >= COLS.length || nr >= ROWS) return;
+        this.model.set(refName(nc, nr), raw.startsWith('=') ? shiftFormula(raw, dc, dr) : raw);
+        w = Math.max(w, nc - c0); h = Math.max(h, nr - r0);
+      });
+    } else {
+      text.replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach((line, i) => {
+        line.split('\t').forEach((cell, j) => {
+          const nc = c0 + j, nr = r0 + i;
+          if (nc >= COLS.length || nr >= ROWS) return;
+          this.model.set(refName(nc, nr), cell.trim());
+          w = Math.max(w, j); h = Math.max(h, i);
+        });
+      });
+    }
+    this.onChange(this.model.raw);
+    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.dirty = false;
+    this.refresh();
+    this.setRange(refName(c0, r0), refName(Math.min(COLS.length - 1, c0 + w), Math.min(ROWS - 1, r0 + h)));
   }
 
   dragTo(ref) {
@@ -495,10 +641,11 @@ export class SheetView {
 
   select(ref, focusCell) {
     this.sel = ref; this.editing = ref;
+    if (!this.range) this.anchor = ref;
     const inp = this.inputs[ref];
     inp.value = this.model.get(ref);
     this.fbar.value = inp.value;
-    this.fref.textContent = ref;
+    if (!this.range) this.fref.textContent = ref;
     Object.values(this.inputs).forEach((i) => i.parentElement.classList.remove('sel'));
     inp.parentElement.classList.add('sel');
     if (focusCell) requestAnimationFrame(() => { const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // caret to the end, also after fast typing
@@ -510,6 +657,7 @@ export class SheetView {
     const val = closeBrackets(inp.value.trim());
     if (val !== inp.value) inp.value = val;
     if (val !== before) { this.model.set(ref, val); this.onChange(this.model.raw); }
+    if (this.range) this.showStats();
     if (this.editing === ref) this.editing = null;
     this.refresh(keepDisplay ? null : undefined);
   }
@@ -566,6 +714,14 @@ export class SheetView {
 
   key(e, c, r) {
     if (this.suggestKey(e, this.inputs[this.sel])) return;
+    if (e.key === 'F2') { this.dirty = true; return; } // like Excel: F2 lets the arrows move inside the text
+    if (e.key === 'Escape') this.clearRange();
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    // while you are typing in a cell, left and right move the cursor in the text; otherwise they move between cells
+    if (arrows[e.key] && e.shiftKey && (!this.dirty || e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); this.extend(...arrows[e.key]); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && this.range && !this.dirty) { e.preventDefault(); this.clearBlock(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !this.dirty) { e.preventDefault(); this.setRange('A1', refName(COLS.length - 1, ROWS - 1)); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !this.dirty && !this.inputs[this.sel].value.startsWith('=')) { e.preventDefault(); this.move(arrows[e.key][0], 0); return; }
     if (e.key === 'Enter') { e.preventDefault(); this.move(0, e.shiftKey ? -1 : 1); }
     else if (e.key === 'Tab') { e.preventDefault(); this.move(e.shiftKey ? -1 : 1, 0); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); this.move(0, 1); }
@@ -574,6 +730,7 @@ export class SheetView {
   }
 
   move(dc, dr) {
+    this.clearRange();
     const [c, r] = splitRef(this.sel);
     const nc = Math.max(0, Math.min(COLS.length - 1, c + dc)), nr = Math.max(0, Math.min(ROWS - 1, r + dr));
     const to = this.inputs[refName(nc, nr)];
@@ -602,4 +759,4 @@ export class SheetView {
   }
 }
 
-export { COLS, ROWS };
+export { COLS, ROWS, shiftFormula };
