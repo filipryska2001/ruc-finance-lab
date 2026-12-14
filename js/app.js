@@ -240,7 +240,7 @@ function questionHTML(ex, inputs, extra = '') {
           </div>
         </div>
         <div id="sheet"></div>
-        <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference.</p>
+        <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference. Drag the bottom-right corner to make the spreadsheet bigger.</p>
       </div>
       ${extra}
       </div>

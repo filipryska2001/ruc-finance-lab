@@ -147,7 +147,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
           <div class="panel right">
             <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
             <div id="sheet"></div>
-            <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference.</p>
+            <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference. Drag the bottom-right corner to make the spreadsheet bigger.</p>
           </div>
         </div>
       </div>`));
