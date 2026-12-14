@@ -17,4 +17,4 @@ Plain HTML, CSS and JavaScript modules, hosted on GitHub Pages. To run locally: 
 
 Status: Lectures 1–9 and a mock exam generator are ready.
 
-Unofficial study tool. Always check the official course material on Moodle.
+Unofficial study tool. Always check your course's official material.
