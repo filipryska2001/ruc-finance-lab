@@ -962,6 +962,12 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 /* no plant is ever cut by a hard edge: every plant sits fully inside the window, and its edges fade out softly */
 .plant, .deco { -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; }
 main { isolation: isolate; }
+/* The centred page starts on a whole pixel. On a half pixel (odd window width) the text could move by a hair
+   every time the browser regrouped its layers, for example when a card is hovered or an animal animation starts. */
+@supports (width: round(down, 1px, 1px)) { @media (min-width: 1321px) {
+  main { margin-left: round(down, calc((100% - 1320px) / 2), 1px); }
+  .top { padding-left: round(down, calc((100% - 1240px) / 2), 1px); padding-right: round(up, calc((100% - 1240px) / 2), 1px); }
+} }
 .gallery, .bignums, .howto, .lbhome, .lecgrid, .review { position: relative; }
 .deco { position: absolute; z-index: -1; pointer-events: none; background: no-repeat center / contain; opacity: calc(var(--plant-op) * .9); }
 /* the hanging vines and corner plants only where there is room beside the content */
@@ -1042,7 +1048,9 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
   --gh-pitcher: #74443f; --gh-trap: #4d7040; --gh-tooth: #8e4a40; --gh-dew: #a8506a; --gh-orchid: #8a6a80; --gh-lily: #8a6a76;
   --gh-op: .9; --gh-veil: color-mix(in srgb, var(--bg) 55%, transparent); --gh-calm: color-mix(in srgb, var(--bg) 82%, transparent); --gh-sat: 1.25;
 } }
-.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+/* contain: strict tells the browser that nothing inside the greenhouse (an animal flying off, a falling perch, a ripple)
+   can ever change the size or place of anything outside it, so the animals can never move the page */
+.greenhouse { position: fixed; inset: 0; z-index: 0; pointer-events: none; contain: strict; isolation: isolate; }
 /* opacity and colour sit on each layer, so the moving animals never force the big scene to be painted again */
 .gh-scene, .gh-critters { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: var(--gh-op); filter: saturate(var(--gh-sat)) brightness(var(--gh-bri, 1)); transition: opacity .6s ease, filter .6s ease; }
 /* animals: slow drifting butterflies and dragonflies, a hovering hummingbird, buzzing bees, koi gliding in the pond */
@@ -1130,6 +1138,9 @@ html.gh-stung, html.gh-stung * { cursor: none !important; }
 @media (prefers-reduced-motion: reduce) { .gh-critters * { animation: none !important; } }
 /* browsing (home, lecture pages, leaderboard): the greenhouse is bright and clear, with a light veil behind the text.
    Working (an exercise, a test or the exam): html.gh-calm fades it back and a full veil keeps the work easy to read. */
+/* will-change keeps the veil on its own layer all the time. Without it the browser moved the veil to a new full-screen
+   layer every time an animal animation started or ended (parrot flying off and coming back), which made the page jump. */
+.gh-veil { will-change: opacity; }
 .gh-veil { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, transparent max(0px, calc(50% - 760px)), var(--gh-veil) max(0px, calc(50% - 650px)), var(--gh-veil) min(100%, calc(50% + 650px)), transparent min(100%, calc(50% + 760px))); }
 .gh-veil::after { content: ""; position: absolute; inset: 0; background: var(--gh-calm); opacity: 0; transition: opacity .6s ease; }
 .gh-calm .gh-scene { opacity: calc(var(--gh-op) * .6); filter: saturate(.85) brightness(var(--gh-bri, 1)); }
