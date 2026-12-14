@@ -623,6 +623,25 @@ const REACT = {
     return { dur: 2800, k: frames([[0, 0, 0], [.12, 60 * ux, 60 * uy], [.55, 60 * ux, 60 * uy], [1, 0, 0]]) }; },
   lizard: () => ({ dur: 1700, k: frames([[0, 0, 0], [.12, 0, -5, -4], [.24, 0, 0, 0], [.36, 0, -5, -4], [.48, 0, 0, 0], [.6, 0, -5, -4], [.72, 0, 0, 0], [1, 0, 0, 0]]) }),
 };
+// Moves an SVG group by its own transform attribute, frame by frame. Plain SVG transforms behave the same in every
+// browser; CSS transforms on nested SVG groups did not (the snapped perch flew off with the bird in Chrome).
+// Keyframes: [time 0..1, x, y, turn in degrees, scale x, scale y, opacity], turning and scaling around (ox, oy).
+function tween(g, keys, dur, ox, oy, ease = (u) => u, done) {
+  const t0 = performance.now();
+  g.style.transformBox = 'view-box'; g.style.transformOrigin = '0 0'; // or the browser turns it around a moving corner
+  const set = (k) => { g.setAttribute('transform', `translate(${f(k[1])} ${f(k[2])}) rotate(${f(k[3])} ${ox} ${oy}) translate(${ox} ${oy}) scale(${k[4] ?? 1} ${k[5] ?? k[4] ?? 1}) translate(${-ox} ${-oy})`); if (k[6] !== undefined) g.setAttribute('opacity', k[6]); };
+  const step = (now) => {
+    if (g._tw !== step) return; // a newer tween took over
+    if (!motionWanted()) { requestAnimationFrame(step); return; }
+    const u = Math.min(1, (now - t0) / dur), e = ease(u);
+    let i = 1; while (i < keys.length - 1 && keys[i][0] < e) i++;
+    const A = keys[i - 1], B = keys[i], w = (e - A[0]) / ((B[0] - A[0]) || 1);
+    set(A.map((v, j) => (j === 0 ? 0 : v === undefined ? B[j] : (B[j] === undefined ? v : v + (B[j] - v) * w))));
+    if (u < 1) requestAnimationFrame(step); else done?.();
+  };
+  g._tw = step; requestAnimationFrame(step);
+}
+const easeOut = (u) => 1 - (1 - u) * (1 - u), fall = (u) => u * u;
 // Parrot: one or two clicks make the perch creak and bend and the bird grips and bobs; the third click in a row
 // snaps the perch. The broken end drops, the rest hangs down, and the macaw crouches, opens its wings and flies off
 // (take-off seen in slow-motion films: a crouch and a jump first, then big full downstrokes as it climbs away).
@@ -632,28 +651,26 @@ function parrotClick(el) {
   const now = performance.now();
   el._n = now - (el._t || 0) < 1800 ? (el._n || 0) + 1 : 1; el._t = now;
   const [pl, pr] = el.querySelectorAll('.gh-perch'), bird = el.querySelector('.gh-bird');
-  const at = (g, x, y) => { g.style.transformBox = 'view-box'; g.style.transformOrigin = `${x}px ${y}px`; };
-  at(pl, -30, -4); at(pr, 34, -4); at(bird, 4, 0);
-  const keep = { fill: 'forwards', easing: 'ease-out' };
   if (el._n < 3) {
     const sag = el._n === 1 ? 5 : 11, was = el._n === 1 ? 0 : 5;
     // the perch bends a bit more each time and springs back a little; the bird bobs and grips
-    pl.animate([{ transform: `rotate(${was}deg)` }, { transform: `rotate(${sag + 3}deg)` }, { transform: `rotate(${sag}deg)` }], { duration: 420, ...keep });
-    pr.animate([{ transform: `rotate(${-was}deg)` }, { transform: `rotate(${-sag - 3}deg)` }, { transform: `rotate(${-sag}deg)` }], { duration: 420, ...keep });
+    tween(pl, [[0, 0, 0, was], [.6, 0, 0, sag + 3], [1, 0, 0, sag]], 420, -30, -4, easeOut);
+    tween(pr, [[0, 0, 0, -was], [.6, 0, 0, -sag - 3], [1, 0, 0, -sag]], 420, 34, -4, easeOut);
     const dy = sag * .55, dy0 = was * .55;
-    bird.animate(frames([[0, 0, dy0], [.25, 0, dy + 2, -8], [.5, 0, dy, 6], [.75, 0, dy + 1, -5], [1, 0, dy]]), { duration: 700, ...keep });
+    tween(bird, [[0, 0, dy0, 0], [.25, 0, dy + 2, -8], [.5, 0, dy, 6], [.75, 0, dy + 1, -5], [1, 0, dy, 0]], 700, 4, 0);
     return true;
   }
   el.dataset.gone = '1';
-  // snap: the outer piece breaks off and falls, the inner piece swings down and wobbles
-  pl.animate([{ transform: 'rotate(11deg)' }, { transform: 'rotate(52deg)', offset: .45 }, { transform: 'rotate(36deg)', offset: .7 }, { transform: 'rotate(42deg)' }], { duration: 900, fill: 'forwards', easing: 'ease-out' });
-  pr.animate([{ transform: 'translate(0, 0) rotate(-11deg)', opacity: 1 }, { transform: 'translate(-6px, 60px) rotate(-60deg)', opacity: 1, offset: .35 }, { transform: 'translate(-14px, 520px) rotate(-150deg)', opacity: 0 }], { duration: 1500, fill: 'forwards', easing: 'cubic-bezier(.45,0,.9,.6)' });
+  // snap: the outer piece breaks off and falls out of sight, the inner piece swings down and wobbles
+  tween(pl, [[0, 0, 0, 11], [.45, 0, 0, 52], [.7, 0, 0, 36], [1, 0, 0, 42]], 900, -30, -4, easeOut);
+  tween(pr, [[0, 0, 0, -11, 1, 1, 1], [.12, -6, 40, -50, 1, 1, 1], [.7, -12, 360, -130, 1, 1, 1], [1, -14, 560, -170, 1, 1, 0]], 1500, 34, -4, fall);
   // take-off: a short drop and crouch, then the bird leans forward (it faces away from the page), opens its wings and climbs off
   el.classList.add('flying');
   el.querySelectorAll('.gh-pwings').forEach((w) => w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 260, fill: 'forwards' }));
-  bird.animate(frames([[0, 0, 6], [.08, 0, 16, 0, 1.04, .9], [.14, -10, 6, -30, 1, 1], [.3, -60, -60, -55, 1, 1], [.55, -170, -150, -60, 1, 1], [.8, -310, -250, -62, .9, .9], [1, -470, -360, -64, .8, .8]]).map((k, i, a) => (i === a.length - 1 ? { ...k, opacity: 0 } : { ...k, opacity: 1 })), { duration: 2600, fill: 'forwards', easing: 'linear' });
+  tween(bird, [[0, 0, 6, 0, 1, 1, 1], [.08, 0, 16, 0, 1.04, .9, 1], [.14, -10, 6, -30, 1, 1, 1], [.3, -60, -60, -55, 1, 1, 1], [.55, -170, -150, -60, 1, 1, 1], [.8, -310, -250, -62, .9, .9, 1], [1, -470, -360, -64, .8, .8, 0]], 2600, 4, 0);
   // back on a new perch after a while
   setTimeout(() => {
+    [pl, pr, bird].forEach((g) => { g._tw = null; g.removeAttribute('transform'); g.removeAttribute('opacity'); });
     el.getAnimations({ subtree: true }).forEach((a) => { if (!a.animationName) a.cancel(); });
     el.classList.remove('flying'); delete el.dataset.gone; el._n = 0;
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
