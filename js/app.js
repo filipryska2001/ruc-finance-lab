@@ -463,7 +463,7 @@ function renderHome() {
       <div class="examtext">
         <p class="eyebrow">Ready to test yourself?</p>
         <h2>Mock exam</h2>
-        <p>A full random exam with new stories and numbers every time, built like the 2024 and 2025 papers. Get a score out of 100, feedback on every answer and full solutions.</p>
+        <p>A full random exam with new stories and numbers every time, built like the real exam papers from 2024, 2025 and spring 2026. Get a score out of 100, feedback on every answer and full solutions.</p>
         <div class="examfacts"><span>4 problems</span><span>100 points</span><span>4 hours, open book</span>${examStats.n ? `<span>Best so far: <b>${examStats.best} / 100</b></span>` : ''}</div>
       </div>
       <span class="btn big examstart">${examStats.cur ? 'Continue your exam' : 'Start a mock exam'} →</span>

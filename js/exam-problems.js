@@ -1,4 +1,4 @@
-// Random full exams in the style of the 2024 and 2025 papers: 4 problems, 100 points.
+// Random full exams in the style of the 2024, 2025 and spring 2026 papers: 4 problems, 100 points.
 // buildExam(seed) always gives the same exam for the same seed.
 import { rng, n, s, p, ps, esc } from './core.js';
 import * as F from './fin.js';
@@ -167,6 +167,26 @@ MC.forEach((q, i) => { q.lec = MCX[i][0]; q.hints = MCX[i].slice(1); });
     [`The buyer of an option can always walk away.`, `If the buyer walks away, which money is gone?`]],
   [9, 'All else equal, what happens to the value of a put option when the share price rises?', ['It falls', 'It rises', 'It does not change', 'It becomes equal to the value of a call'], 'A put is a right to sell at a fixed price. That right is worth less when the share can be sold for more in the market.',
     [`A put is a right to sell at a fixed price.`, `If the market price goes up, is a fixed selling price more or less attractive?`]],
+].forEach(([lec, q, opts, why, hints]) => { const x = [q, opts, why]; x.lec = lec; x.hints = hints; MC.push(x); });
+
+// Questions in the style of the spring 2026 paper (own wording).
+[
+  [1, 'What is the best way to describe the difference between net income and the cash flow from assets?', ['Net income follows accounting rules and can include costs that are not paid in cash; cash flow from assets counts the money that really comes in and goes out', 'They are the same number as long as the firm pays no dividends', 'Cash flow from assets leaves out money spent on new machines and buildings', 'Net income is only used by banks, cash flow only by other firms'], 'Net income is built on accrual accounting: depreciation and sales on credit count even when no cash moves. Cash flow from assets = operating cash flow − net capital spending − change in net working capital. It is the cash left for lenders and owners.',
+    [`Think of depreciation and of a sale where the customer pays later. Do they change net income? Do they move cash?`, `Rule out the options that call the two numbers the same, or that tie them to one kind of firm.`]],
+  [2, 'You will receive one payment in 8 years. Which change, on its own, makes it worth MORE today?', ['A lower discount rate', 'A higher discount rate', 'Receiving the money 2 years later', 'Higher inflation that pushes up the discount rate'], 'PV = FV / (1 + r)^t. A smaller r or a smaller t makes the bottom of the fraction smaller and the value today bigger.',
+    [`Write PV = FV / (1 + r)^t and look at what is on the bottom of the fraction.`, `What makes (1 + r)^t smaller: a lower r or a higher r?`]],
+  [3, 'Look at the dividend growth model P0 = D1 / (R − g). Which statement is correct?', ['With the same R and g, a higher expected dividend next year gives a higher share value', 'A higher growth rate g gives a lower share value, all else the same', 'The model works best when g is larger than R', 'The model assumes that dividends stop after some years'], 'D1 is on the top of the fraction, so a larger D1 gives a larger value. A larger g makes R − g smaller and the value larger. The model needs g below R and assumes growth for ever.',
+    [`Which numbers are on the top of the fraction and which on the bottom?`, `What happens to the fraction if g gets close to R, or bigger than R?`]],
+  [7, 'A firm takes on more debt. Which statement best describes what this means for its shareholders?', ['Their shares become riskier, and up to a point the tax saving on interest can raise the value of the firm', 'Their required return falls, because debt is cheaper than equity', 'Once the firm has some debt, more borrowing no longer changes the risk of bankruptcy', 'Nothing changes for shareholders as long as the firm picks good projects'], 'More debt means interest must be paid before shareholders get anything, so their return swings more (M&M proposition II). Interest is tax-deductible, which adds value, but too much debt raises the risk of financial distress (trade-off theory).',
+    [`Who is paid first, lenders or shareholders? What does that do to the risk of the shares?`, `Debt has one good side (tax) and one bad side. Which option mentions both?`]],
+  [8, 'A shipping company hedges its fuel costs with derivatives. Hedging does not raise its expected profit. Why can it still be good for the shareholders?', ['Steadier cash flows make financial trouble less likely and let the firm keep investing in good projects', 'Hedging always raises the expected cash flows', 'Hedging removes every kind of risk, also risk from the whole market', 'It lets the managers bet on fuel prices without adding any risk'], 'A hedge works like insurance. It removes some swings in cash flow, so the firm is less likely to run short of money in a bad year and does not have to drop good investments.',
+    [`Hedging works like insurance. What does insurance give you, if not more money on average?`, `Rule out the options that say "always" or "every kind of risk".`]],
+  [9, 'A share trades at 112 DKK. A call option on it has an exercise price of 100 DKK and expires in six months. Which statement is correct?', ['The call is in the money, and its price today is normally above 12 DKK', 'The call is out of the money', 'The call is at the money', 'The call is in the money, and its price today is exactly 12 DKK'], 'Using a call today would pay 112 − 100 = 12, so it is in the money. Before expiry the price is usually higher than 12, because the share can still rise (time value).',
+    [`A call pays share price minus exercise price. Is that positive here?`, `Before expiry, is there still a chance the share rises further? What is that chance worth?`]],
+  [9, 'All else equal, what happens to the price of a call option when the time to expiry is longer?', ['It rises, because the share has more time to move up and the exercise price is paid later', 'It falls, because the share may fall in the meantime', 'It does not change, only the share price matters', 'It falls to zero, because nobody waits that long'], 'More time gives more chances for a big rise, and the holder can still walk away from a fall. The exercise price is also paid later, so its value today is lower.',
+    [`The holder of a call can walk away. Does extra time help or hurt someone who can walk away?`, `The exercise price is paid at expiry. Is money paid later worth more or less today?`]],
+  [2, 'Two friends save the same amount each year at the same return until they are 65. One starts at 30, the other at 40. Why does the early starter end up with much more than just ten extra payments?', ['The early payments earn interest on interest for many more years', 'The early starter gets a higher interest rate', 'Late payments are taxed harder', 'The difference is only the ten extra payments'], 'Compounding: early money earns a return, and that return earns a return too. Over many years this grows much faster than the payments themselves.',
+    [`How many years does a krone paid in at 30 grow, compared with one paid in at 40?`, `The return of one year also earns a return the next year. What is that called?`]],
 ].forEach(([lec, q, opts, why, hints]) => { const x = [q, opts, why]; x.lec = lec; x.hints = hints; MC.push(x); });
 
 // Five questions from five different lectures. Lectures that the calculation problems do not cover come first.
@@ -831,6 +851,181 @@ function ytmWacc(r) {
 }
 
 // ---------------------------------------------------------------- short cases built from the lecture exercises
+// ---------------------------------------------------------------- in the style of the spring 2026 paper
+// A family with two goals: savings for the children's studies and a mortgage. Parts (d) and (e) are explanations, as in the paper.
+const COUPLES = [['Lars', 'Mette'], ['Jonas', 'Sofie'], ['Rasmus', 'Line'], ['Mads', 'Camilla'], ['Ahmed', 'Sara'], ['Peter', 'Louise'], ['Kasper', 'Julie'], ['Nikolaj', 'Emma']];
+function familyPlan(r) {
+  const [a, b] = r.pick(COUPLES), age = r.int(30, 40), kids = r.pick([[2, 5], [3, 6], [1, 4], [4, 7]]), town = r.pick(['Odense', 'Roskilde', 'Vejle', 'Silkeborg', 'Holbæk', 'Svendborg', 'Esbjerg']);
+  const G = r.step(200, 500, 25) * 1000, Y = r.int(12, 18), F0 = r.step(20, 100, 5) * 1000, r1 = r.step(0.04, 0.07, 0.005);
+  const M = r.step(600, 2400, 50) * 1000, N = r.pick([20, 25, 30]), mr = r.step(0.02, 0.05, 0.0025), X = r.step(10, 40, 5) * 1000, k = r.pick([3, 5]);
+  const pv = G / Math.pow(1 + r1, Y), grown = F0 * Math.pow(1 + r1, Y), c = -F.pmt(r1, Y, -F0, G), P = -F.pmt(mr, N, M);
+  // What the extra payments do: the debt left after k years, then how many more regular payments it takes.
+  let bal = M; for (let t = 0; t < k; t++) bal = bal * (1 + mr) - P - X;
+  const rest = F.nper(mr, -P, bal), yearsX = k + rest, intX = k * (P + X) + P * rest - M, int0 = P * N - M;
+  // Waiting five years: the fund still grows, but there are only Y − 5 contributions.
+  const late = -F.pmt(r1, Y - 5, -F0 * Math.pow(1 + r1, 5), G);
+  return {
+    title: 'A family saving plan and a mortgage', pool: 'family-plan', lectures: [2],
+    H: [
+      [`The ${n(G, 0)} DKK is one amount in the future. Its value today is a <b>present value of a single amount</b>: PV = FV / (1 + r)^t. In Excel: <code>=PV(rate, years, 0, -future amount)</code>.`,
+        `FV (amount in the future) = ${n(G, 0)} · r = ${ps(r1)} (the fund's return) · t = ${Y} years. The mortgage numbers are not used here.`, [0]],
+      [`Two things fill the pot: the ${n(F0, 0)} DKK already in the fund (it grows by itself) and equal yearly payments (an <b>annuity</b>). Solve for the payment: <code>=-PMT(rate, years, -money today, target)</code>.`,
+        `Rate = ${ps(r1)} · years = ${Y} · money today = ${n(F0, 0)} · target = ${n(G, 0)}. The money today goes in with a minus sign, because it is paid into the fund.`, [1, 2]],
+      [`A loan paid back with equal yearly payments is an <b>annuity</b>. The loan is its present value: payment = loan × r / (1 − (1 + r)^(−n)). In Excel: <code>=-PMT(rate, years, loan)</code>.`,
+        `Loan = ${n(M, 0)} · r = ${ps(mr)} (the mortgage rate, not the fund's return) · n = ${N} years.`, [3]],
+      [`Interest each year is charged on the debt that is left. What happens to next year's interest when the debt falls faster?`, `The regular payment stays the same. If the debt is smaller, does it take more or fewer payments to reach zero?`, `Use the words "interest on interest" (compounding) and "time value of money".`],
+      [`Compare a krone saved now with a krone saved in five years. For how many years does each one earn interest?`, `The money could also be used for something else. What is it called when you give up the return you could have earned?`, `Higher income later helps, but there are fewer years left. Which effect is stronger with compounding?`],
+    ],
+    intro: `<p>${a} and ${b} are both ${age} years old and live in ${town}. They have two children aged ${kids[0]} and ${kids[1]} and have just bought a house with a ${N}-year mortgage. They have two goals: help the children pay for their studies later, and get rid of some of the mortgage a bit faster.</p>
+<p>All cash flows come at the end of each year. Ignore taxes and inflation.</p>
+<ul><li>They want ${n(G, 0)} DKK in ${Y} years for the children's studies.</li><li>They already have ${n(F0, 0)} DKK in an investment fund, which stays invested for this goal.</li><li>The fund is expected to return ${ps(r1)} per year.</li><li>The mortgage is ${n(M, 0)} DKK at ${ps(mr)} per year, paid back with equal yearly payments over ${N} years.</li><li>They think about paying an extra ${n(X, 0)} DKK at the end of each of the next ${k} years, on top of the normal payment.</li></ul>`,
+    data: [['Study target', G], ['Years until needed', Y], ['Money in the fund today', F0], ['Fund return', ps(r1)], ['Mortgage', M], ['Mortgage rate', ps(mr)], ['Mortgage years', N], ['Extra payment per year', X], ['Years with extra payments', k]],
+    parts: [
+      { w: 5, text: `What is the value today of the ${n(G, 0)} DKK they want in ${Y} years, using ${ps(r1)} as the discount rate? Say in words what this number means.`, answers: [{ label: 'Present value of the target', value: pv, kind: 'money', mistakes: [
+        { value: G / (1 + r1 * Y), msg: 'You used simple interest. Interest is earned on interest every year, so divide by (1 + r)^t.' },
+        { value: G / Math.pow(1 + mr, Y), msg: 'You used the mortgage rate. The study money sits in the fund, so discount with the fund\'s return.' },
+        { value: G * Math.pow(1 + r1, Y), msg: 'You moved the amount forward in time. It is already in the future, so divide, do not multiply.' }] }] },
+      { w: 6, text: `The ${n(F0, 0)} DKK stays invested at ${ps(r1)}, and they pay the same amount into the fund at the end of each of the next ${Y} years. How much must they pay in each year to have ${n(G, 0)} DKK after ${Y} years?`, answers: [{ label: 'Yearly contribution', value: c, kind: 'money', mistakes: [
+        { value: -F.pmt(r1, Y, 0, G), msg: `You left out the ${n(F0, 0)} DKK already in the fund. It grows too and covers part of the target.` },
+        { value: -F.pmt(r1, Y, 0, G - F0), msg: `The money in the fund grows for ${Y} years. Subtract its future value, not today's amount.` },
+        { value: (G - grown) / Y, msg: 'You divided what is missing by the number of years. The payments earn interest too, so use the annuity formula (PMT).' }] }] },
+      { w: 5, text: `What is the normal yearly payment on the ${n(M, 0)} DKK mortgage over ${N} years at ${ps(mr)}? Show the formula and say in words what the payment covers.`, answers: [{ label: 'Yearly mortgage payment', value: P, kind: 'money', mistakes: [
+        { value: M / N, msg: 'That only pays back the loan itself. Each payment must also cover the interest on the debt that is left.' },
+        { value: M * (1 + mr * N) / N, msg: 'You used simple interest on the full loan. The debt falls every year, so use the annuity formula.' },
+        { value: -F.pmt(r1, N, M), msg: 'You used the fund\'s return. The mortgage has its own rate.' }] }] },
+      explain(5, `Without new detailed calculations: how do the extra payments of ${n(X, 0)} DKK in each of the next ${k} years change (i) the total interest paid on the mortgage and (ii) the number of years until it is paid off? Use time value of money and compounding in your answer.`, [
+        'Interest is charged every year on the debt that is left. An extra payment makes the debt smaller at once, so every later year has less interest.',
+        'Because interest is "interest on a balance", the saving grows over time: a krone paid back early saves interest in every remaining year (compounding works for you instead of against you).',
+        `(i) Total interest falls. (ii) The normal payment stays the same, but more of it now pays off debt, so the loan ends earlier.`,
+        `For example, with these numbers: without extra payments the interest is about ${n(int0, 0)} DKK over ${N} years. With them the loan is paid off after about ${s(yearsX, 1)} years and the interest is about ${n(intX, 0)} DKK.`,
+        `Time value of money: paying ${n(X, 0)} DKK now "earns" the mortgage rate of ${ps(mr)} without risk, because it removes debt that would cost that rate.`]),
+      explain(4, `Explain in a short paragraph why it is better to start the study savings now than in 5 years, even if their income will probably be higher later. Use compounding and the opportunity cost of capital.`, [
+        'Money paid in early earns a return for more years, and the return itself earns a return (compounding). So each early krone grows into much more than a late krone.',
+        `With these numbers, waiting 5 years raises the yearly payment from about ${n(c, 0)} DKK to about ${n(late, 0)} DKK, because there are only ${Y - 5} payments left and less time to grow.`,
+        'Opportunity cost of capital: money that is not invested misses the return it could have earned. Waiting means giving up five years of that return.',
+        'A higher income later makes saving easier, but it cannot win back the lost years of interest on interest. Starting now also spreads the effort over more years.']),
+    ],
+    steps: [
+      { t: `The value today of one amount in the future: ${n(G, 0)} / (1 + ${r1})^${Y}`, x: `=PV(${r1}, ${Y}, 0, -${G})`, v: n(pv) },
+      { t: `The money already in the fund grows by itself: ${n(F0, 0)} × (1 + ${r1})^${Y}`, x: `=FV(${r1}, ${Y}, 0, -${F0})`, v: n(grown) },
+      { t: `The yearly payments only have to cover the rest of the target (${n(G, 0)} − ${n(grown)}). Solve the annuity for the payment`, x: `=-PMT(${r1}, ${Y}, -${F0}, ${G})`, v: n(c) },
+      { t: `The mortgage is the present value of ${N} equal payments: payment = ${n(M, 0)} × ${mr} / (1 − (1 + ${mr})^(−${N}))`, x: `=-PMT(${mr}, ${N}, ${M})`, v: n(P) },
+    ],
+  };
+}
+
+// A bond issue and a share with two growth stages, then a fall in interest rates (spring 2026, problem 3).
+function bondTwoStage(r) {
+  const f = firm(r), T = r.int(5, 15), c = r.step(0.02, 0.06, 0.002), y = +(c + r.pick([-0.012, -0.008, -0.006, 0.006, 0.008, 0.012])).toFixed(4), y2 = +(y - r.pick([0.006, 0.008, 0.01])).toFixed(4);
+  const P1 = bond(c, y, T), P2 = bond(c, y2, T);
+  const D0 = r.step(2, 8, 0.25), g1 = r.step(0.05, 0.1, 0.005), k = r.pick([2, 3, 4]), g2 = r.step(0.015, 0.03, 0.005), R = r.step(0.07, 0.1, 0.005);
+  const divs = Array.from({ length: k }, (_, i) => D0 * Math.pow(1 + g1, i + 1)), Dn1 = divs[k - 1] * (1 + g2), Pk = Dn1 / (R - g2);
+  const pvDivs = sum(divs.map((d, i) => d / Math.pow(1 + R, i + 1))), V = pvDivs + Pk / Math.pow(1 + R, k), mkt = Math.round(V * r.pick([0.8, 0.88, 0.94, 1.07, 1.15, 1.25]));
+  const prem = P1 > 1000;
+  return {
+    title: 'A bond issue and a share with two growth stages', pool: 'bond-two-stage', lectures: [3],
+    H: [
+      [`A bond pays a coupon every year and the face value at the end. Its price is the value today of all these payments. In Excel: <code>=-PV(yield, years, coupon, face value)</code>. Then compare the price with 1,000.`,
+        `Coupon = ${ps(c)} × 1,000 = ${n(c * 1000)} · rate to discount with = the yield of ${ps(y)} · years = ${T} · face value = 1,000. The coupon rate sets the payment, the yield is the discount rate.`, [0]],
+      [`The growth changes after ${k} years, so this is <b>two-stage growth</b>. (1) Work out each dividend in the fast years. (2) At the end of year ${k}, use the growth model for the price then: P${k} = D${k + 1} / (R − g). (3) Discount everything back to today.`,
+        `D0 = ${n(D0)} (just paid, so it is not part of the value) · fast growth = ${ps(g1)} for years 1 to ${k} · slow growth = ${ps(g2)} after that · R = ${ps(R)}. The market price of ${n(mkt, 0)} is not used in the calculation.`, [1, 2, 3]],
+      [`Is your value above or below the market price? Which one is "right" depends on whose forecast you trust.`, `The model needs D0, g and R. Which of these are guesses about the future?`, `Name at least two reasons. Think of growth forecasts, the required return, and news the market may know.`],
+      [`The bond's coupons are fixed. What happens to the value today of fixed payments when the discount rate falls?`, `Shareholders' required return also depends on interest rates (think of Rf in the CAPM). What does a lower R do to P = D1 / (R − g)?`, `If borrowing is cheaper now, what does that mean for the choice between new debt and new shares?`],
+    ],
+    intro: `<p>${f} wants to expand and must choose between a new bond issue and selling new shares. Before the board meeting the finance manager wants to know how investors would price the bond and how the stock market values the shares today.</p>
+<ul><li>Bond: face value 1,000 DKK, fixed coupon of ${ps(c)} paid once a year, ${T} years to maturity.</li><li>Investors require a yield to maturity of ${ps(y)} on similar bonds.</li><li>The share has <b>just paid</b> a dividend of ${n(D0)} DKK.</li><li>Dividends are expected to grow by ${ps(g1)} per year for the next ${k} years and by ${ps(g2)} per year after that, for ever.</li><li>Shareholders require ${ps(R)} per year (from the CAPM).</li><li>The share trades at ${n(mkt, 0)} DKK today.</li></ul>`,
+    data: [['Face value', 1000], ['Coupon rate', ps(c)], ['Years to maturity', T], ['Required yield', ps(y)], ['Dividend just paid (D0)', D0], ['Fast growth', ps(g1)], ['Years of fast growth', k], ['Growth after that', ps(g2)], ['Required return on equity', ps(R)], ['Market price of the share', mkt]],
+    parts: [
+      { w: 7, text: `Calculate the price of the bond today. Is it trading at a discount, at par or at a premium? Explain why.`, answers: [{ label: 'Bond price', value: P1, kind: 'money', mistakes: [
+        { value: bond(y, c, T), msg: 'You swapped the coupon rate and the yield. The coupon rate decides the yearly payment. The yield is the rate you discount with.' },
+        { value: -F.pv(y, T, c * 1000, 0), msg: 'You valued only the coupons. The bond also pays back 1,000 at the end, so add its present value.' },
+        { value: 1000 / Math.pow(1 + y, T), msg: 'You valued only the 1,000 at the end. Add the present value of the coupons.' }] }] },
+      { w: 8, text: `Use a dividend model with two growth stages to value one share. Show clearly how you handle the two stages.`, answers: [{ label: 'Value of one share', value: V, kind: 'money', mistakes: [
+        { value: pvDivs + Pk, msg: `The price P${k} is a value at the end of year ${k}. Discount it ${k} years back to today.` },
+        { value: pvDivs + divs[k - 1] / (R - g2) / Math.pow(1 + R, k), msg: `The growth model needs the NEXT dividend: P${k} = D${k + 1} / (R − g), with D${k + 1} = D${k} × (1 + ${ps(g2)}).` },
+        { value: D0 * (1 + g2) / (R - g2), msg: 'You used the slow growth from the start. The first dividends grow at the higher rate, so value them one by one.' },
+        { value: pvDivs + Pk / Math.pow(1 + R, k) + D0, msg: 'D0 was just paid. A buyer today does not get it, so leave it out.' }] }] },
+      explain(5, `Compare your value with the market price of ${n(mkt, 0)} DKK. Does the share look undervalued, fairly valued or overvalued under the model? Give at least two reasons why the market price can differ from the model value.`, [
+        `Model value about ${n(V)} DKK against a market price of ${n(mkt, 0)} DKK: the share looks ${V > mkt * 1.02 ? 'undervalued (cheap)' : V < mkt * 0.98 ? 'overvalued (expensive)' : 'fairly valued'}.`,
+        'The model is only as good as its inputs. The market may expect other growth rates, for a longer or shorter time.',
+        'Investors may use another required return, for example because they see more or less risk, or because interest rates have changed.',
+        'The market may know things the model leaves out (new contracts, competition, management), or prices can move for a while on mood and trading.',
+        'A small change in R − g changes the terminal price a lot, so the model value itself is uncertain.']),
+      explain(5, `Interest rates fall, so investors now require only ${ps(y2)} on similar bonds. The firm's business risk and growth do not change. What happens to (i) the price of existing bonds and (ii) the value of the shares? Why does this matter when choosing between more debt and more equity?`, [
+        `(i) The coupons are fixed, so they are now discounted at a lower rate. Their value today rises: the bond price goes up, here from about ${n(P1)} to about ${n(P2)} DKK.`,
+        '(ii) A lower risk-free rate usually lowers the required return on equity too (CAPM: R = Rf + β × premium). With a smaller R − g, the share value rises.',
+        'For the firm, borrowing becomes cheaper: new bonds can be sold with a lower coupon, and interest is also tax-deductible.',
+        'A higher share price means fewer new shares must be sold to raise the same money, so equity also gets cheaper. The choice should compare the cost of both after the change, and keep in mind that more debt adds financial risk.']),
+    ],
+    steps: [
+      { t: `The bond price is the value today of a coupon of ${n(c * 1000)} for ${T} years plus 1,000 at the end, discounted at ${ps(y)}`, x: `=-PV(${y}, ${T}, ${xl(c * 1000)}, 1000)`, v: `${n(P1)} (${prem ? 'premium: the coupon is higher than the yield' : 'discount: the coupon is lower than the yield'})` },
+      { t: `Fast-growth years. Each dividend is the one before × (1 + ${g1}): ${divs.map((d, i) => `D${i + 1} = ${n(d, 4)}`).join(', ')}. Their value today: ${divs.map((d, i) => `${n(d, 4)}/${s(1 + R, 4)}^${i + 1}`).join(' + ')}`, v: n(pvDivs) },
+      { t: `After year ${k} the dividend grows by ${ps(g2)} for ever. D${k + 1} = ${n(divs[k - 1], 4)} × (1 + ${g2}) = ${n(Dn1, 4)}; price at the end of year ${k}: P${k} = D${k + 1} / (${R} − ${g2})`, v: n(Pk) },
+      { t: `Discount P${k} back ${k} years and add the dividends: value = ${n(pvDivs)} + ${n(Pk)} / ${s(1 + R, 4)}^${k}`, v: n(V) },
+    ],
+  };
+}
+
+// A call option on a listed share, priced with Black–Scholes from given d1, d2, N(d1) and N(d2) (spring 2026, problem 4).
+function callOption(r) {
+  const who = person(r), f = firm(r), S = r.step(60, 400, 5), K = Math.round(S * r.pick([0.9, 0.95, 1.05, 1.1]) / 5) * 5, T = r.pick([0.25, 0.5, 0.75, 1]), rf = r.step(0.01, 0.04, 0.005), sig = r.step(0.2, 0.45, 0.05);
+  const b = bs(S, K, rf, sig, T), d1 = +b.d1.toFixed(2), d2 = +b.d2.toFixed(2), N1 = +F.normsdist(d1).toFixed(4), N2 = +F.normsdist(d2).toFixed(4);
+  const disc = Math.exp(-rf * T), C = S * N1 - K * disc * N2, pay = Math.max(S - K, 0), months = Math.round(T * 12);
+  const where = S > K ? 'in the money' : S < K ? 'out of the money' : 'at the money', what = r.pick(['a new product launch', 'a big export order', 'a new marketing campaign', 'a cost-cutting plan']);
+  return {
+    title: 'Call options instead of shares', pool: 'call-option', lectures: [9, 8],
+    H: [
+      [`A European call on a share without dividends is priced with <b>Black–Scholes</b>: C = S × N(d1) − K × e^(−rT) × N(d2). Here d1, d2 and the N values are given, so you only have to put the numbers in.`,
+        `S (share price) = ${n(S, 0)} · K (exercise price) = ${n(K, 0)} · r = ${ps(rf)} · T = ${s(T, 2)} years · N(d1) = ${s(N1, 4)} · N(d2) = ${s(N2, 4)}. e^(−rT) is <code>=EXP(-r*T)</code> in Excel.`, [0, 1]],
+      [`A call pays the share price minus the exercise price if that is positive, and nothing if it is not: payoff = max(S − K, 0). Compare it with the option price from the part before.`,
+        `S today = ${n(S, 0)} · K = ${n(K, 0)}. In the money means using the option today would pay something.`, [2, 3]],
+      [`Count the money each strategy needs at the start: shares cost the share price each, call options cost the option price each.`,
+        `100 shares × ${n(S, 0)} · 100 calls × the call price you found.`, [4]],
+      [`With shares you own the whole price. With calls you only pay for the right to the upside. What is the most you can lose in each case?`, `Compare how many krone the investment moves when the share price moves by 10%.`, `Use the words initial investment, upside and risk of loss.`],
+      [`An option holder can walk away when things go badly. What do bigger swings do to the good outcomes and to the bad ones?`, `More time means more chances for the share price to move up. It also delays paying the exercise price.`],
+      [`Think of a firm that must buy oil or sell goods in dollars in a few months. Which price or rate could hurt it?`, `A call caps a price you must pay. A put sets a floor under a price you receive. Why do shareholders care about steadier cash flows?`],
+    ],
+    intro: `<p>${who} has followed ${f} for some time and thinks the share price may rise during the next year because of ${what}. ${who} does not want to put a large amount into the shares directly. A broker suggests buying call options instead.</p>
+<p>Use Black–Scholes with continuous compounding. The share pays no dividend before the option expires.</p>
+<ul><li>Share price today: S = ${n(S, 0)} DKK.</li><li>European call with exercise price K = ${n(K, 0)} DKK.</li><li>Time to expiry: T = ${s(T, 2)} years (${months} months).</li><li>Risk-free rate, continuously compounded: r = ${ps(rf)} per year.</li><li>Volatility of the share: σ = ${ps(sig)} per year.</li><li>For these inputs: d1 = ${s(d1, 2)} and d2 = ${s(d2, 2)}, so N(d1) = ${s(N1, 4)} and N(d2) = ${s(N2, 4)}.</li></ul>`,
+    data: [['Share price (S)', S], ['Exercise price (K)', K], ['Years to expiry (T)', T], ['Risk-free rate (r)', ps(rf)], ['Volatility (σ)', ps(sig)], ['d1', d1], ['d2', d2], ['N(d1)', N1], ['N(d2)', N2]],
+    parts: [
+      { w: 8, text: 'Use the Black–Scholes formula to find the price of one call option. Show the formula with the numbers put in.', answers: [{ label: 'Call price', value: C, kind: 'money', mistakes: [
+        { value: S * N1 - K * N2, msg: 'You did not discount the exercise price. It is paid at expiry, so use K × e^(−rT) × N(d2).' },
+        { value: S * N2 - K * disc * N1, msg: 'You swapped N(d1) and N(d2). N(d1) goes with the share price, N(d2) with the exercise price.' },
+        { value: S * d1 - K * disc * d2, msg: 'Use the probabilities N(d1) and N(d2), not d1 and d2 themselves.' },
+        { value: C + K * disc - S, msg: 'That is the value of a put (from put–call parity). The question asks for a call.' }] }] },
+      { w: 6, text: `Is the call in the money, at the money or out of the money? If it expired today, what would it pay per option? How much of the price is more than that payoff, and why does the option cost more?`, answers: [
+        { label: 'Payoff if it expired today', value: pay, kind: 'money', mistakes: [{ value: K - S, msg: 'A call pays share price minus exercise price (S − K), and never less than 0.' }, { value: S - K, msg: 'A call is a right, not a duty. If S − K is negative it is not used, so the payoff is 0.' }] },
+        { label: 'Option price minus that payoff', value: C - pay, kind: 'money', mistakes: [{ value: pay - C, msg: 'Take the option price minus the payoff.' }] }] },
+      { w: 3, text: `${who} compares (i) buying 100 shares today with (ii) buying 100 call options. How much money does each strategy need today?`, answers: [
+        { label: 'Cost of 100 shares', value: 100 * S, kind: 'money', mistakes: [] },
+        { label: 'Cost of 100 calls', value: 100 * C, kind: 'money', mistakes: [{ value: 100 * K, msg: 'You pay the option price now. The exercise price is only paid later, and only if the option is used.' }] }] },
+      explain(5, `Explain how the two strategies differ in (i) the money needed at the start, (ii) the possible gain and (iii) the risk of loss.`, [
+        `(i) The shares need about ${n(100 * S, 0)} DKK, the calls only about ${n(100 * C, 0)} DKK. That is why options are called a way to get exposure with less money (leverage).`,
+        '(ii) Both gain when the share price rises. Per krone invested the calls gain much more in percent, but a call only starts to pay when the share ends above the exercise price, and the price paid must be earned back first.',
+        '(iii) With shares you lose gradually when the price falls, and you keep the shares. With calls you can lose the whole price paid if the share ends below the exercise price, but never more than that.',
+        'So the calls are riskier per krone invested, even though the amount at risk is smaller.']),
+      explain(4, 'Explain how the call price changes when (i) the volatility σ rises and (ii) the time to expiry T gets longer, all else the same. Link your answer to the idea of "optionality" (a right, not a duty).', [
+        '(i) Higher volatility makes very high and very low share prices more likely. The holder gains from the high ones and walks away from the low ones, so the call is worth more.',
+        '(ii) A longer time gives the share more time to move up, and the exercise price is paid later (its value today is lower). Both make the call worth more.',
+        'Optionality: the holder has a right, not a duty. Losses are capped at the price paid, but gains are not capped. More uncertainty therefore helps the holder.']),
+      explain(4, 'Describe one way a company that is not a bank could use call or put options on a currency or a commodity to manage risk, and why that can be good for its shareholders.', [
+        'Example: an airline buys call options on jet fuel. If fuel gets expensive, the calls pay out and cap the cost. If fuel gets cheap, the airline lets the calls expire and buys cheaply.',
+        'Or: an exporter that will receive dollars buys put options on dollars, which set a lowest exchange rate it will get.',
+        'Steadier cash flows make financial trouble less likely and let the firm keep investing in good projects in bad years. That protects the value of the shares.',
+        'Hedging does not raise expected profit by itself, and the options cost a premium, so it is like buying insurance.']),
+    ],
+    steps: [
+      { t: `Discount factor for the exercise price: e^(−${rf} × ${s(T, 2)})`, x: `=EXP(-${rf}*${T})`, v: s(disc, 4) },
+      { t: `Put the numbers into C = S × N(d1) − K × e^(−rT) × N(d2) = ${n(S, 0)} × ${s(N1, 4)} − ${n(K, 0)} × ${s(disc, 4)} × ${s(N2, 4)}`, x: `=${S}*${N1}-${K}*EXP(-${rf}*${T})*${N2}`, v: n(C) },
+      { t: `S = ${n(S, 0)} and K = ${n(K, 0)}, so the call is ${where}. Payoff if it expired today = max(${n(S, 0)} − ${n(K, 0)}, 0)`, x: `=MAX(${S}-${K},0)`, v: n(pay) },
+      { t: `The rest of the price is time value: the chance that the share rises further before expiry. Option price − payoff today = ${n(C)} − ${n(pay)}`, v: n(C - pay) },
+      { t: `Money needed today: 100 shares × ${n(S, 0)} = ${n(100 * S, 0)}; 100 calls × ${n(C)}`, x: `=100*${xl(C)}`, v: n(100 * C) },
+    ],
+  };
+}
+
 const LEC = { 1: L1, 2: L2, 3: L3, 4: L4, 5: L5, 6: L6, 7: L7, 8: L8, 9: L9 };
 const ids = (lec, list) => list.split(' ').map((id) => [lec, id]);
 const CASES = {
@@ -936,12 +1131,12 @@ function shortCases(r, g) {
 // Six subject groups. An exam takes each group at most once, so its problems always come from different lectures.
 const byWeight = (r, list) => { let u = r.next() * sum(list.map((x) => x[0])); for (const x of list) { u -= x[0]; if (u < 0) return x[1]; } return list[list.length - 1][1]; };
 const GROUPS = {
-  T: (r) => byWeight(r, [[0.2, retirement], [0.2, loan], [0.25, pensionMonthly], [0.35, (q) => shortCases(q, 'T')]])(r),
-  V: (r) => byWeight(r, [[0.3, valuation], [0.25, capmGordon], [0.2, ytmWacc], [0.25, (q) => shortCases(q, 'V')]])(r),
+  T: (r) => byWeight(r, [[0.15, retirement], [0.15, loan], [0.2, pensionMonthly], [0.2, familyPlan], [0.3, (q) => shortCases(q, 'T')]])(r),
+  V: (r) => byWeight(r, [[0.2, valuation], [0.25, bondTwoStage], [0.2, capmGordon], [0.15, ytmWacc], [0.2, (q) => shortCases(q, 'V')]])(r),
   I: (r) => byWeight(r, [[0.3, capbud], [0.25, uncertainProject], [0.2, waccNpv], [0.25, (q) => shortCases(q, 'I')]])(r),
   R: (r) => byWeight(r, [[0.4, capmProblem], [0.6, (q) => shortCases(q, 'R')]])(r),
   S: (r) => byWeight(r, [[0.25, mmTax], [0.2, mmSwap], [0.25, betaWacc], [0.3, (q) => shortCases(q, 'S')]])(r),
-  O: (r) => byWeight(r, [[0.4, optionProblem], [0.6, (q) => shortCases(q, 'O')]])(r),
+  O: (r) => byWeight(r, [[0.3, optionProblem], [0.3, callOption], [0.4, (q) => shortCases(q, 'O')]])(r),
 };
 const GROUP_WEIGHT = { T: 1, V: 1, I: 1, R: 1, S: 0.9, O: 0.8 };
 
