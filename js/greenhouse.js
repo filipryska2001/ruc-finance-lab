@@ -18,7 +18,7 @@ const LAYOUTS = [
   { theme: 'jungle', seed: 41, roof: 'gable', vp: 0.5, hz: 0.48, feature: 'fountain', mood: 'dawn', fx: 'sun', front: .8, animals: ['butterflies'], name: 'Banana grove at dawn' },
   { theme: 'jungle', seed: 53, roof: 'brutal', vp: 0.44, hz: 0.47, feature: 'pond', mood: 'rain', fx: 'rain', front: .9, animals: ['frog'], name: 'Concrete jungle in the rain (after the Barbican)' },
   { theme: 'jungle', seed: 67, roof: 'dome', vp: 0.56, hz: 0.45, feature: 'spiral', mood: 'twilight', fx: 'lanterns', front: 1, name: 'Spiral stair dome at dusk (after the Copenhagen palm house)' },
-  { theme: 'jungle', seed: 71, roof: 'cube', vp: 0.44, hz: 0.44, feature: 'none', mood: 'emerald', fx: 'beams', front: .7, animals: ['parrot', 'butterflies'], name: 'Emerald glass box' },
+  { theme: 'jungle', seed: 71, roof: 'cube', vp: 0.44, hz: 0.44, feature: 'none', mood: 'emerald', fx: 'beams', front: .7, animals: ['parrot', 'butterflies'], parrots: 2, name: 'Emerald glass box' },
   { theme: 'jungle', seed: 83, roof: 'arch', vp: 0.66, hz: 0.47, feature: 'fountain', mood: 'sunset', fx: 'sun', front: 1, animals: ['hummingbird'], name: 'Tropical hall at sunset' },
   { theme: 'jungle', seed: 97, roof: 'tiers', vp: 0.52, hz: 0.46, feature: 'pond', mood: 'night', fx: 'lanterns', front: 1.1, name: 'Night palm house with lanterns' },
   { theme: 'jungle', seed: 101, roof: 'arch', vp: 0.5, hz: 0.42, feature: 'none', mood: 'calathea', fx: 'petals', front: 1.4, animals: ['butterflies'], name: 'Red leaf tunnel' },
@@ -477,8 +477,15 @@ export function makeScene(L) {
       <g transform="translate(2 -4)"><g class="gh-hum gh-pivot" opacity=".7">${wing}</g></g></g>`;
     cr.push(pet('hummingbird', x, y, mover(x, y, bird, 3.2, 8, -10, 'gh-hover'), ` data-dir="${L.vp < .5 ? 1 : -1}"`));
   }
-  if (an.includes('parrot')) {
-    const side = r() < .5 ? -1 : 1, x = W / 2 + side * R(640, 760), y = R(90, Math.max(120, vy - 160));
+  // Parrots sit where the whole bird is on screen: the scene is cut to fill the window (wide screens lose the top and
+  // bottom, narrow ones the sides), so the spot is worked out from the window's shape, just outside the text column.
+  const vw = (typeof innerWidth === 'number' && innerWidth) || 1600, vh = (typeof innerHeight === 'number' && innerHeight) || 1000;
+  const sc = Math.max(vw / W, vh / H), halfW = vw / 2 / sc, topY = (H - vh / sc) / 2, seenH = vh / sc;
+  let side0 = 1;
+  if (an.includes('parrot')) for (let pi = 0; pi < (L.parrots || 1); pi++) {
+    const side = pi ? -side0 : (side0 = r() < .5 ? -1 : 1);
+    const out = Math.min(Math.max(850 / sc, halfW * .62), halfW - 70); // past the text column, at least 70 from the edge
+    const x = W / 2 + side * R(out, Math.max(out, Math.min(out + 60, halfW - 70))), y = topY + R(seenH * .16, seenH * .4);
     // scarlet macaw on a perch; the perch is two pieces so it can snap, and the open wings (red, yellow band,
     // blue flight feathers, like photos of macaws in flight) only show when the bird flies off
     // flight wings drawn from a slow-motion film of a scarlet macaw flying past (side view): the arm (red coverts,
@@ -499,7 +506,7 @@ export function makeScene(L) {
   }
   if (an.includes('frog')) {
     const x = hasPond ? fx + R(-pw * .5, pw * .5) : W / 2 + R(-300, 300), y = hasPond ? pondY + R(-6, 6) : vy + 200;
-    cr.push(pet('frog', x, y, `<g transform="translate(${f(x)} ${f(y)})"><ellipse cx="0" cy="4" rx="26" ry="8" fill="#7fb06a"/><g class="gh-frog"><path d="M-12 2 C-20 4 -22 -2 -16 -4 M12 2 C20 4 22 -2 16 -4" stroke="#f08a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-4" rx="14" ry="9" fill="#6cc04a"/><path d="M-12 -2 C-8 2 8 2 12 -2 C8 5 -8 5 -12 -2Z" fill="#3a7fd0"/><path d="M-11 0 l2 2 M-6 1.5 l1 2 M6 1.5 l-1 2 M11 0 l-2 2" stroke="#f2d23a" stroke-width="1"/><circle cx="-7" cy="-12" r="5" fill="#6cc04a"/><circle cx="7" cy="-12" r="5" fill="#6cc04a"/><circle cx="-7" cy="-12.5" r="3.4" fill="#e2302a"/><circle cx="7" cy="-12.5" r="3.4" fill="#e2302a"/><ellipse cx="-7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><ellipse cx="7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><path d="M-6 -3 Q0 0 6 -3" stroke="#2f6a26" stroke-width="1" fill="none"/><path d="M-9 4 l-4 4 M9 4 l4 4" stroke="#f08a2a" stroke-width="2.4" stroke-linecap="round"/></g></g>`));
+    cr.push(pet('frog', x, y, `<g transform="translate(${f(x)} ${f(y)})"><ellipse cx="0" cy="4" rx="26" ry="8" fill="#7fb06a"/><g class="gh-frogwet"><g class="gh-frogdive"><g class="gh-frog"><path d="M-12 2 C-20 4 -22 -2 -16 -4 M12 2 C20 4 22 -2 16 -4" stroke="#f08a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-4" rx="14" ry="9" fill="#6cc04a"/><path d="M-12 -2 C-8 2 8 2 12 -2 C8 5 -8 5 -12 -2Z" fill="#3a7fd0"/><path d="M-11 0 l2 2 M-6 1.5 l1 2 M6 1.5 l-1 2 M11 0 l-2 2" stroke="#f2d23a" stroke-width="1"/><circle cx="-7" cy="-12" r="5" fill="#6cc04a"/><circle cx="7" cy="-12" r="5" fill="#6cc04a"/><circle cx="-7" cy="-12.5" r="3.4" fill="#e2302a"/><circle cx="7" cy="-12.5" r="3.4" fill="#e2302a"/><ellipse cx="-7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><ellipse cx="7" cy="-12.5" rx=".9" ry="2.4" fill="#111"/><path d="M-6 -3 Q0 0 6 -3" stroke="#2f6a26" stroke-width="1" fill="none"/><path d="M-9 4 l-4 4 M9 4 l4 4" stroke="#f08a2a" stroke-width="2.4" stroke-linecap="round"/></g></g></g></g>`));
   }
   if (an.includes('gecko')) {
     const x = W / 2 + (r() < .5 ? -1 : 1) * R(300, 600), y = R(vy * .25, vy * .7), a = R(0, 360);
@@ -603,14 +610,14 @@ export const hasAnimals = () => !!document.querySelector('.gh-critters .gh-pet')
 
 const T = (dx, dy, rot = 0, sx = 1, sy = sx) => `translate(${f(dx)}px, ${f(dy)}px) rotate(${f(rot)}deg) scale(${f(sx)}, ${f(sy)})`;
 const frames = (pts) => pts.map(([o, ...v]) => ({ offset: o, transform: T(...v) }));
-function ripple(svg, x, y, n = 2) {
+function ripple(svg, x, y, n = 2, dur = 1100, big = 12) {
   for (let i = 0; i < n; i++) {
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
     c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('rx', 4); c.setAttribute('ry', 1.6);
-    c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#eaf6ff'); c.setAttribute('stroke-width', '2');
+    c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#eaf6ff'); c.setAttribute('stroke-width', '1.6'); c.setAttribute('vector-effect', 'non-scaling-stroke'); // thin rings, like real ones
     c.style.transformBox = 'view-box'; c.style.transformOrigin = `${x}px ${y}px`;
     svg.appendChild(c);
-    c.animate([{ transform: 'scale(1)', opacity: .8 }, { transform: 'scale(12)', opacity: 0 }], { duration: 1100, delay: i * 260, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }).onfinish = () => c.remove();
+    c.animate([{ transform: 'scale(1)', opacity: .8 }, { transform: `scale(${big})`, opacity: 0 }], { duration: dur, delay: i * (dur / 4), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }).onfinish = () => c.remove();
   }
 }
 const REACT = {
@@ -702,6 +709,68 @@ function lizardClick(el) {
   return true;
 }
 
+// Frog: one or two clicks and it hops on its lily pad; the third click in a row and it dives into the pond. Drawn
+// after a slow-motion film of a frog leaping off a jetty into a pond: a crouch, a long stretched-out leap, the head
+// turns down and the legs trail straight behind, it goes in head first, a crown of drops jumps up, and the rings
+// keep spreading long after it is gone. It comes back up a while later (eyes first) and climbs back onto its pad.
+function frogClick(el, px) {
+  if (el.dataset.gone) return true;
+  const now = performance.now();
+  el._n = now - (el._t || 0) < 2600 ? (el._n || 0) + 1 : 1; el._t = now;
+  if (el._n < 3) return false; // the normal hop
+  const svg = el.ownerSVGElement, wet = el.querySelector('.gh-frogwet'), dive = el.querySelector('.gh-frogdive');
+  if (!svg || !wet || !dive) return false;
+  el.dataset.gone = '1'; el._n = 0;
+  el.getAnimations({ subtree: true }).forEach((a) => { if (!a.animationName) a.cancel(); }); delete el.dataset.busy;
+  const r = el.getBoundingClientRect(), s = px < r.left + r.width / 2 ? 1 : -1, X = 74 * s, WL = 6; // water line
+  // everything under the water line is hidden (but not the lily pad area, where the frog sits)
+  let clip = svg.querySelector('#ghFrogClip');
+  if (!clip) {
+    clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
+    clip.id = 'ghFrogClip'; clip.setAttribute('clipPathUnits', 'userSpaceOnUse');
+    clip.innerHTML = `<path d="M-400 -400 H400 V${WL} H28 V24 H-28 V${WL} H-400Z"/>`;
+    svg.prepend(clip);
+  }
+  wet.setAttribute('clip-path', 'url(#ghFrogClip)');
+  // [time, x, y, turn, scale x, scale y]: crouch, stretched leap, turning head down at the top, head first into the water
+  tween(dive, [[0, 0, 0, 0, 1, 1], [.1, 0, 3, 0, 1.1, .8], [.2, 16 * s, -28, 18 * s, .84, 1.28], [.4, 42 * s, -50, 75 * s, .8, 1.32],
+    [.56, 62 * s, -26, 145 * s, .82, 1.3], [.7, X, WL + 2, 168 * s, .82, 1.3], [.86, X + 2 * s, 46, 172 * s, .82, 1.3], [1, X + 2 * s, 60, 172 * s, .82, 1.3]], 1500, 0, -4);
+  const x0 = +el.dataset.x, y0 = +el.dataset.y;
+  setTimeout(() => splash(svg, x0 + X, y0 + WL), 1500 * .68);
+  // later it comes up again: first just the eyes, then it climbs back onto the pad
+  setTimeout(() => {
+    tween(dive, [[0, X, 40, 0, 1, 1], [.3, X, 15, 0, 1, 1], [.55, X, 15, 0, 1, 1], [.68, X * .6, -20, -10 * s, .9, 1.15], [.86, X * .1, -4, 0, 1.05, .9], [1, 0, 0, 0, 1, 1]], 3200, 0, -4, (u) => u, () => {
+      wet.removeAttribute('clip-path'); dive.removeAttribute('transform'); dive._tw = null; delete el.dataset.gone;
+    });
+    setTimeout(() => ripple(svg, x0 + X, y0 + WL, 2), 3200 * .3);
+  }, 8000);
+  return true;
+}
+// The splash: a crown of drops thrown up and out, a white burst at the water line, then wide rings that spread slowly.
+function splash(svg, x, y) {
+  const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g');
+  svg.appendChild(g);
+  // the crown: a ring of water walls with points on top that rises at the water line and falls back
+  const crown = document.createElementNS(NS, 'path');
+  let d = `M${x - 16} ${y}`; for (let k = 0; k <= 8; k++) { const cx = x - 16 + k * 4; d += ` L${cx - 1.4} ${y - 10 - (k % 2 ? 6 : 2) - Math.random() * 4} L${cx + 1.4} ${y - 8}`; }
+  crown.setAttribute('d', d + ` L${x + 16} ${y} Q${x} ${y + 5} ${x - 16} ${y}Z`);
+  crown.setAttribute('fill', '#eef9ff'); crown.setAttribute('opacity', '.85');
+  crown.style.transformBox = 'view-box'; crown.style.transformOrigin = `${x}px ${y}px`;
+  g.appendChild(crown);
+  crown.animate([{ transform: 'scale(.4, 0)' }, { transform: 'scale(1, 1.1)', offset: .3 }, { transform: 'scale(1.35, .7)', opacity: .7, offset: .6 }, { transform: 'scale(1.6, 0)', opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+  // drops thrown up and out, each falling back onto the water
+  for (let i = 0; i < 26; i++) {
+    const dr = document.createElementNS(NS, 'circle'), sp = (i / 25 - .5) * 2;
+    const dx = sp * (26 + Math.random() * 30), up = 26 + Math.random() * 46 * (1 - Math.abs(sp) * .5), land = 2 + Math.random() * 8;
+    dr.setAttribute('cx', x + sp * 12); dr.setAttribute('cy', y - 6); dr.setAttribute('r', (.9 + Math.random() * 1.7).toFixed(1));
+    dr.setAttribute('fill', i % 3 ? '#e9f7ff' : '#ffffff');
+    g.appendChild(dr);
+    const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push({ transform: `translate(${(dx * t).toFixed(1)}px, ${(-up * 4 * t * (1 - t) + (land + 6) * t * t).toFixed(1)}px)`, opacity: t < .92 ? 1 : 0 }); }
+    dr.animate(pts, { duration: 800 + Math.random() * 400, delay: Math.random() * 120, easing: 'linear', fill: 'forwards' });
+  }
+  ripple(svg, x, y, 4, 2600, 16);
+  setTimeout(() => g.remove(), 1500);
+}
 // Bee: it flies straight at the pointer and stings it. The pointer swells up with a red, puffy spot at the tip
 // and slowly goes back to its normal size.
 let stung = null;
@@ -710,17 +779,43 @@ function sting(px, py, touch) {
   const H = document.documentElement;
   const box = document.createElement('div');
   box.className = 'gh-sting' + (touch ? ' touch' : '');
-  box.innerHTML = `<div class="gh-stingin"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 2 L3 19 L7.5 14.8 L10.4 21.4 L13.2 20.2 L10.4 13.8 L16.5 13.8Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg><span class="gh-welt"></span></div>`;
+  // Drawn after close-up photos of real bee stings: a raised, pale and shiny bump with a tiny dark puncture in the
+  // middle (often with the stinger still in it), a red flush that spreads out around it with a soft edge, and the
+  // skin around it puffing up and throbbing. Here the "skin" is the pointer: its tip balloons into the bump.
+  const arrow = 'M3 2 L3 19 L7.5 14.8 L10.4 21.4 L13.2 20.2 L10.4 13.8 L16.5 13.8Z';
+  box.innerHTML = `<div class="gh-stingin"><svg viewBox="-13 -13 40 40" width="40" height="40" aria-hidden="true"><defs>
+<radialGradient id="ghStFlush" cx="3" cy="3" r="16" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e2402e" stop-opacity=".85"/><stop offset=".45" stop-color="#f07a68" stop-opacity=".55"/><stop offset="1" stop-color="#f07a68" stop-opacity="0"/></radialGradient>
+<radialGradient id="ghStHalo"><stop offset="0" stop-color="#e5392b" stop-opacity=".55"/><stop offset=".6" stop-color="#ef6a58" stop-opacity=".28"/><stop offset="1" stop-color="#ef6a58" stop-opacity="0"/></radialGradient>
+<radialGradient id="ghStBump" cx=".42" cy=".36" r=".7"><stop offset="0" stop-color="#fff3ee"/><stop offset=".35" stop-color="#ffd2c6"/><stop offset=".7" stop-color="#f7a593"/><stop offset="1" stop-color="#f08872"/></radialGradient></defs>
+<g class="gh-sthalo"><circle cx="3" cy="3" r="13" fill="url(#ghStHalo)"/></g>
+<path class="gh-stout" d="${arrow}" fill="#111" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/>
+<g class="gh-stbumpo"><ellipse cx="3.8" cy="4.4" rx="5.9" ry="6.9" transform="rotate(-35 3.8 4.4)" fill="#111"/></g>
+<path class="gh-stskin" d="${arrow}" fill="#fff" stroke="#fff" stroke-width="0" stroke-linejoin="round"/>
+<path class="gh-stflush" d="${arrow}" fill="url(#ghStFlush)" stroke="url(#ghStFlush)" stroke-width="0" stroke-linejoin="round" opacity="0"/>
+<g class="gh-stbump"><ellipse cx="3.8" cy="4.4" rx="5.1" ry="6.1" transform="rotate(-35 3.8 4.4)" fill="url(#ghStBump)"/><ellipse cx="1.4" cy="1.2" rx="2" ry="1.1" fill="#fff" opacity=".7" transform="rotate(-30 1.4 1.2)"/><circle cx="3.3" cy="3.4" r=".55" fill="#6a1c14"/></g>
+<g class="gh-stinger"><path d="M3.3 3.4 L5.2 1.2" stroke="#2a1a10" stroke-width=".55" stroke-linecap="round"/><ellipse cx="5.5" cy=".9" rx=".55" ry=".4" fill="#d9c29a"/></g>
+</svg></div>`;
   box.style.transform = `translate(${px}px, ${py}px)`;
   document.body.appendChild(box);
   if (!touch) H.classList.add('gh-stung');
   const move = (e) => { box.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; };
   window.addEventListener('pointermove', move, { passive: true });
-  const inner = box.firstElementChild, welt = inner.querySelector('.gh-welt');
-  // ouch: a quick jolt, swell up over half a second, stay puffy for a while, then slowly shrink back
-  inner.animate([{ transform: 'scale(1)' }, { transform: 'scale(.85) rotate(-8deg)', offset: .04 }, { transform: 'scale(2.3) rotate(3deg)', offset: .14 }, { transform: 'scale(2.1)', offset: .22 }, { transform: 'scale(2.2)', offset: .45 }, { transform: 'scale(1)' }], { duration: 5200, easing: 'ease-in-out', fill: 'forwards' });
-  welt.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: .14 }, { opacity: .95, transform: 'scale(1.1)', offset: .45 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 5200, easing: 'ease-in-out', fill: 'forwards' });
-  stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung'); stung = null; }, 5300);
+  const q = (c) => box.querySelector(c), inner = box.firstElementChild, D = 6000, opt = { duration: D, easing: 'ease-in-out', fill: 'forwards' };
+  [q('.gh-sthalo'), q('.gh-stbump'), q('.gh-stbumpo'), q('.gh-stinger')].forEach((g) => { g.style.transformBox = 'view-box'; g.style.transformOrigin = '3px 3px'; });
+  // ouch: a jolt, then the whole pointer puffs up, the bump rises fast and throbs, the redness spreads, the stinger
+  // drops out after a few seconds, and everything slowly goes down again (the red spot fades last)
+  inner.animate([{ transform: 'scale(1)' }, { transform: 'scale(.85) rotate(-8deg)', offset: .03 }, { transform: 'scale(1.55) rotate(3deg)', offset: .12 }, { transform: 'scale(1.42)', offset: .2 }, { transform: 'scale(1.48)', offset: .5 }, { transform: 'scale(1)' }], opt);
+  const throb = [];
+  for (let i = 0; i <= 10; i++) { const o = .1 + i * .045; throb.push({ transform: `scale(${(i % 2 ? 1.08 : 1).toFixed(2)})`, offset: o }); }
+  const bump = [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: .07 }, ...throb, { transform: 'scale(.95)', offset: .72 }, { transform: 'scale(.35)', offset: .92 }, { transform: 'scale(0)' }];
+  q('.gh-stbump').animate(bump, opt); q('.gh-stbumpo').animate(bump, opt);
+  // the whole pointer puffs up too: thicker, rounder edges, the skin flushing pink from the sting outwards
+  const puff = (w0, w1) => [{ strokeWidth: w0 }, { strokeWidth: w1, offset: .14 }, { strokeWidth: w1, offset: .55 }, { strokeWidth: w0 }];
+  q('.gh-stout').animate(puff(1.3, 5), opt); q('.gh-stskin').animate(puff(0, 2.6), opt); q('.gh-stflush').animate(puff(0, 2.6), opt);
+  q('.gh-sthalo').animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(.8)', opacity: 1, offset: .1 }, { transform: 'scale(1.25)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: .6, offset: .85 }, { transform: 'scale(.6)', opacity: 0 }], opt);
+  q('.gh-stflush').animate([{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: .9, offset: .6 }, { opacity: 0 }], opt);
+  q('.gh-stinger').animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .5 }, { transform: 'translate(2px, 14px) rotate(70deg)', opacity: 0, offset: .62 }, { transform: 'translate(2px, 14px)', opacity: 0 }], opt);
+  stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung'); stung = null; }, D + 100);
 }
 // A bee only stings when you keep bothering it: the first two clicks (each after its loop has finished) make it
 // circle, the third click in a row makes it dive at the pointer. No new sting while the pointer is still swollen.
@@ -756,6 +851,7 @@ export function playWithAnimal(el, px, py = 0, touch = false) {
   if (el?.dataset.kind === 'parrot' && motionWanted()) return parrotClick(el);
   if (el?.dataset.kind === 'lizard' && motionWanted()) return lizardClick(el);
   if (el?.dataset.kind === 'bee' && motionWanted()) return beeClick(el, px, py, touch);
+  if (el?.dataset.kind === 'frog' && motionWanted() && frogClick(el, px)) return true;
   if (!el || el.dataset.busy || !motionWanted()) return false;
   const r = el.getBoundingClientRect();
   const s = px < r.left + r.width / 2 ? 1 : -1; // flee away from the pointer
