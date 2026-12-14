@@ -131,7 +131,7 @@ function resolveAnswer(txt, model) {
 
 // One sheet for one generated exercise. The student's cells keep their positions (A–H) so their formulas still work;
 // the question, answers and solution go to the right, from column J.
-function exerciseSheet(name, title, ex, st, extra) {
+function exerciseSheet(name, title, ex, st, extra, notes) {
   const ws = new WS(name);
   const raw = st?.sheet || {};
   const model = new SheetModel(raw);
@@ -157,6 +157,11 @@ function exerciseSheet(name, title, ex, st, extra) {
   if (extra) ws.set(J, r++, extra, S.muted);
   ws.set(J, r++, 'Your own spreadsheet is on the left (columns A to H), with your formulas.', S.muted);
   r++;
+  if (notes && notes.trim()) {
+    ws.set(J, r++, 'My notes', S.section);
+    notes.split('\n').forEach((line) => ws.set(J, r++, line.trimEnd() || ' '));
+    r++;
+  }
   ws.set(J, r++, 'Question', S.section);
   htmlToLines(ex.text).forEach((line) => ws.set(J, r++, line));
   r++;
@@ -266,6 +271,29 @@ export function downloadLectureWorkbook(l, { progress, state, tests }) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   void blob;
   return { exercises: exSheets.length, testQuestions: testSheets.length };
+}
+
+// ---------- public: one exercise, straight from the exercise page ----------
+// The student's spreadsheet (formulas kept), the question, their answers, their notes, the solution, and the lecture formulas.
+export function downloadExerciseWorkbook(l, e, ex, st, notes) {
+  const today = new Date().toISOString().slice(0, 10);
+  const { ws } = exerciseSheet(e.title, e.title, ex, st, `${SITE.name} · Lecture ${l.n} · ${e.ch} · downloaded ${today}`, notes);
+  const recap = new WS('Formulas');
+  recap.width(0, 120);
+  let rr = 0;
+  recap.set(0, rr++, `Lecture ${l.n} formula recap`, S.title); rr++;
+  const d = document.createElement('div'); d.innerHTML = l.recap || '';
+  [...d.children].forEach((el) => {
+    if (/^H\d$/.test(el.tagName)) { rr++; recap.set(0, rr++, el.textContent.trim(), S.section); }
+    else htmlToLines(el.outerHTML).forEach((line) => recap.set(0, rr++, line));
+  });
+  const blob = workbook([ws, recap]);
+  const slug = e.title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Study-Greenhouse_L${l.n}_${slug}_${today}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 export const _test = { workbook, WS, exerciseSheet, zip };
