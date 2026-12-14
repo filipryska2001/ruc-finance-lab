@@ -1,6 +1,7 @@
 // Mock exam page: a new random exam every time, graded on hand-in.
 import { newSeed, parseAnswer, fmtAnswer, esc } from './core.js';
 import { SheetModel, SheetView } from './sheet.js';
+import { wireLayout } from './layout.js';
 import { buildExam } from './exam-problems.js';
 import { openReport } from './report.js';
 
@@ -154,6 +155,7 @@ export function renderExam(app, { gradeOne, setTitle }) {
     // spreadsheet (made once; slides and pause only hide and show it)
     const model = new SheetModel(cur.sheet || {});
     const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); });
+    wireLayout(app.querySelector('.examgrid'), 'exam');
     document.getElementById('clearBtn').onclick = () => { view.setAll({}); cur.sheet = {}; snapRefs(); persist(); };
     app.querySelectorAll('[data-report]').forEach((b) => b.onclick = () => { const pi = +b.dataset.report; openReport(`Mock exam (${exam.style}) · problem ${pi + 1}: ${exam.problems[pi].title}`, cur.seed); });
     app.querySelectorAll('.loadData').forEach((b) => b.onclick = () => {

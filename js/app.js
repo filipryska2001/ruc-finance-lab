@@ -20,6 +20,7 @@ import { mountGreenhouse, syncCritters } from './greenhouse.js';
 import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
+import { wireLayout } from './layout.js';
 
 const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
@@ -228,8 +229,8 @@ function questionHTML(ex, inputs, extra = '') {
           <ol>${ex.steps.map((s) => `<li><div>${s.t}</div>${s.x ? `<code class="xl">${esc(s.x)}</code>` : ''}${s.v ? `<div class="sv">= <b>${s.v}</b></div>` : ''}</li>`).join('')}</ol>
           <div class="final">${ex.answers.map((a) => `<div>${esc(a.label)}: <b>${fmtAnswer(a.value, a.kind)}</b></div>`).join('')}</div>
         </div>
-        ${extra}
       </div>
+      <div class="rightcol">
       <div class="panel right">
         <div class="sheethead">
           <h3>Spreadsheet</h3>
@@ -240,6 +241,8 @@ function questionHTML(ex, inputs, extra = '') {
         </div>
         <div id="sheet"></div>
         <p class="muted small">Start a formula with <code>=</code>. Type a few letters for function suggestions (Tab or Enter to pick). While typing a formula, click another cell to insert its reference.</p>
+      </div>
+      ${extra}
       </div>
     </div>`;
 }
@@ -258,6 +261,7 @@ function wireQuestion(ex, st, persist) {
   if (!st.sheet) { st.sheet = {}; persist(); }
   const model = new SheetModel(st.sheet);
   const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); });
+  wireLayout(app.querySelector('.exgrid'));
   document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
   document.getElementById('clearBtn').onclick = () => { view.setAll({}); st.sheet = {}; persist(); };
 
@@ -776,7 +780,7 @@ function notesHTML(k) {
   return `<details class="panel notes" id="notes" ${t ? 'open' : ''}>
     <summary><span class="notesico" aria-hidden="true">✎</span> My notes <span class="muted small notestate" id="noteState">${t ? 'Saved' : 'Only you can see these'}</span></summary>
     <textarea id="noteText" rows="5" maxlength="${NOTE_MAX}" spellcheck="true" aria-label="My notes for this exercise" placeholder="Write anything that helps you. For example: which formula to use, a trick to remember, or where you went wrong last time.">${esc(t)}</textarea>
-    <p class="muted small notehelp">Saves by itself in this browser and stays when you get new numbers. Use <b>Save backup</b> in Settings to take your notes to another device.</p>
+    <p class="muted small notehelp">Saves by itself in this browser and stays when you get new numbers. Use <b>Save backup</b> in Settings to take your notes to another device. Drag the bottom corner to make the box bigger.</p>
   </details>`;
 }
 function wireNotes(k) {
@@ -792,11 +796,6 @@ function wireNotes(k) {
   };
   ta.addEventListener('input', () => { stEl.textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(store, 400); });
   ta.addEventListener('blur', store);
-  // keep the box as tall as the text, so nothing hides behind a scrollbar
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(ta.scrollHeight + 2, 110)}px`; };
-  ta.addEventListener('input', grow);
-  document.getElementById('notes').addEventListener('toggle', (ev) => { if (ev.target.open) { grow(); } });
-  if (ta.value) requestAnimationFrame(grow);
   window.addEventListener('pagehide', store, { once: true });
 }
 
@@ -823,6 +822,7 @@ function renderExercise(l, e) {
         <a class="btn ghost iconish ${nextEx ? '' : 'off'}" ${nextEx ? `href="#/l/${l.n}/${nextEx.id}"` : ''} title="Next exercise ( ] )" aria-label="Next exercise">→</a>
         <button class="btn ghost" id="recapBtn" title="Formulas (F)">Formulas</button>
         <button class="btn ghost" id="newBtn" title="New numbers (N)">↻ New numbers</button>
+        <button class="btn ghost" id="dlBtn" title="Download this exercise as an Excel file: your spreadsheet with its formulas, the question, your answers, your notes and the solution">↓ Download</button>
       </div>
     </div>
     <nav class="lecpath" aria-label="Exercises in this lecture">${l.exercises.map((x, i) => `<a href="#/l/${l.n}/${x.id}" class="lv${lvs[i]} ${x === e ? 'cur' : ''}" title="${esc(x.title)}"></a>`).join('')}</nav>
@@ -876,6 +876,14 @@ function renderExercise(l, e) {
   document.getElementById('newBtn').onclick = newNumbers;
   document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} · ${e.title} (${e.id})`, st.seed);
   wireNotes(k);
+  document.getElementById('dlBtn').onclick = async () => {
+    try {
+      const { downloadExerciseWorkbook } = await lazy('export');
+      const ta = document.getElementById('noteText');
+      downloadExerciseWorkbook(l, e, ex, state[k] || st, ta ? ta.value : (notes[k]?.t || ''));
+      toast('Downloaded. Open the file in Excel, Numbers or Google Sheets.');
+    } catch (_) { toast('Sorry, the download did not work. Try again.'); }
+  };
   const toggleF = wireFormulas(l);
   // practice exercises open with the formulas already showing, where there is room beside the exercise
   if (window.matchMedia('(min-width: 1200px)').matches) toggleF(true);
