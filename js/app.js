@@ -265,10 +265,10 @@ function wireQuestion(ex, st, persist) {
   // the sheet starts empty: finding the numbers in the text is part of the exercise (Paste the data fills them in on request)
   if (!st.sheet) { st.sheet = {}; persist(); }
   const model = new SheetModel(st.sheet);
-  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); }, { sizes: st.sizes, onSizes: (sz) => { st.sizes = JSON.parse(JSON.stringify(sz)); persist(); } });
+  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); }, { sizes: st.sizes, onSizes: (sz) => { st.sizes = JSON.parse(JSON.stringify(sz)); persist(); }, fmt: st.fmt, onFmt: (f) => { st.fmt = JSON.parse(JSON.stringify(f)); persist(); } });
   wireLayout(app.querySelector('.exgrid'));
   document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
-  document.getElementById('clearBtn').onclick = () => { view.setAll({}); st.sheet = {}; persist(); };
+  document.getElementById('clearBtn').onclick = () => { view.setAll({}); view.resetFmt(); st.sheet = {}; persist(); };
 
   const inputs = ex.answers.map((_, i) => document.getElementById('ans' + i));
   inputs.forEach((inp, i) => inp.addEventListener('input', () => { st.inputs = st.inputs || {}; st.inputs[i] = inp.value; persist(); }));

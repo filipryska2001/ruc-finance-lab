@@ -1,5 +1,6 @@
 // A small spreadsheet: values, formulas (=...), cell references, ranges and Excel-style functions.
 import * as F from './fin.js';
+import { buildRibbon } from './ribbon.js';
 
 // the engine knows columns A–Z and rows 1–200; the sheet on screen starts with A–H and 30 rows and can grow
 const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -334,6 +335,54 @@ export function formatCell(v, raw) {
   return String(+v.toPrecision(6));
 }
 
+// ---------- cell formats (from the ribbon) ----------
+const FMT_BOOL = ['b', 'i', 'u', 's', 'wrap', 'bt', 'bb', 'bl', 'br'];
+const FMT_FONTS = ['Calibri', 'Arial', 'Times New Roman', 'Courier New', 'Georgia'];
+// keeps only known keys with sensible values (saved data is untrusted)
+export function cleanFmt(v) {
+  const o = {};
+  if (!v || typeof v !== 'object') return o;
+  FMT_BOOL.forEach((k) => { if (v[k] === true || v[k] === 2) o[k] = v[k]; });
+  if (['l', 'c', 'r'].includes(v.al)) o.al = v.al;
+  if (['t', 'm', 'b'].includes(v.va)) o.va = v.va;
+  if (['num', 'cur', 'pct', 'sci', 'txt'].includes(v.nf)) o.nf = v.nf;
+  if (Number.isInteger(v.dp) && v.dp >= 0 && v.dp <= 10) o.dp = v.dp;
+  if (['kr', '€', '$'].includes(v.sym)) o.sym = v.sym;
+  ['fill', 'color'].forEach((k) => { if (typeof v[k] === 'string' && /^#[0-9a-f]{6}$/i.test(v[k])) o[k] = v[k]; });
+  if (FMT_FONTS.includes(v.font)) o.font = v.font;
+  if (typeof v.fs === 'number' && v.fs >= 8 && v.fs <= 36) o.fs = v.fs;
+  return o;
+}
+// a number shown with a format: Number, Currency, Percentage, Scientific
+export function fmtValue(v, raw, f) {
+  if (f && f.nf === 'txt') return raw;
+  if (!f || !f.nf || typeof v !== 'number' || !isFinite(v)) return formatCell(v, raw);
+  const dp = f.dp ?? 2;
+  const n = (x) => x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  if (f.nf === 'num') return n(v);
+  if (f.nf === 'pct') return `${n(v * 100)}%`;
+  if (f.nf === 'sci') return v.toExponential(dp).toUpperCase();
+  if (f.nf === 'cur') { const sym = f.sym || 'kr'; return sym === 'kr' ? `${n(v)} kr` : `${v < 0 ? '-' : ''}${sym}${n(Math.abs(v))}`; }
+  return formatCell(v, raw);
+}
+// moves references when rows or columns are inserted or deleted (axis 'row' or 'col', 0-based index, count; n < 0 deletes)
+function adjustFormula(raw, axis, at, n) {
+  return raw.replace(/(^|[^A-Za-z0-9_.])(\$?)([A-Za-z])(\$?)(\d{1,3})(?![A-Za-z0-9_(.])/g, (m, pre, dcol, col, drow, row, off, str) => {
+    let c = col.toUpperCase().charCodeAt(0) - 65, r = +row - 1;
+    const inRange = pre === ':' || str[off + m.length] === ':';
+    let i = axis === 'row' ? r : c;
+    if (n > 0) { if (i >= at) i += n; }
+    else {
+      const k = -n;
+      if (i >= at + k) i -= k;
+      else if (i >= at) { if (!inRange) return pre + '#REF!'; i = pre === ':' ? at - 1 : at; if (i < 0) return pre + '#REF!'; }
+    }
+    if (axis === 'row') r = i; else c = i;
+    if (c < 0 || c >= COLS.length || r < 0 || r >= ROWS) return pre + '#REF!';
+    return pre + dcol + COLS[c] + drow + (r + 1);
+  });
+}
+
 // moves the references in a formula, like Excel does when you copy a cell ($ keeps a column or row fixed)
 function shiftFormula(raw, dc, dr) {
   return raw.replace(/(^|[^A-Za-z0-9_.])(\$?)([A-Za-z])(\$?)(\d{1,3})(?![A-Za-z0-9_(.])/g, (m, pre, dcol, col, drow, row) => {
@@ -352,6 +401,14 @@ export class SheetView {
     this.sel = 'A1'; this.inputs = {};
     this.sizes = { cols: { ...(opts.sizes?.cols || {}) }, rows: { ...(opts.sizes?.rows || {}) } };
     this.onSizes = opts.onSizes || (() => {});
+    // cell formats from the ribbon: { B2: { b, i, u, al, nf, dp, sym, fill, color, bt, bb, bl, br } }
+    this.fmt = {};
+    Object.entries(opts.fmt || {}).forEach(([k, v]) => { if (/^[A-Z]\d{1,3}$/.test(k) && v && typeof v === 'object') this.fmt[k] = cleanFmt(v); });
+    this.merges = Array.isArray(opts.fmt?._m) ? opts.fmt._m.filter((g) => g && [g.c1, g.r1, g.c2, g.r2].every((x) => Number.isInteger(x) && x >= 0) && g.c2 < COLS.length && g.r2 < ROWS && (g.c2 > g.c1 || g.r2 > g.r1)).map((g) => ({ c1: g.c1, r1: g.r1, c2: g.c2, r2: g.r2 })) : [];
+    const saveFmt = opts.onFmt || (() => {});
+    this.onFmt = () => saveFmt({ ...this.fmt, _m: this.merges });
+    this.showF = false;
+    this.useRibbon = opts.ribbon !== false;
     this.build();
   }
 
@@ -361,6 +418,7 @@ export class SheetView {
     const bar = document.createElement('div');
     bar.className = 'fbar';
     bar.innerHTML = '<span class="fref">A1</span><span class="fx">fx</span>';
+    if (this.useRibbon) this.el.appendChild(buildRibbon(this, FUNC_HELP));
     this.fbar = document.createElement('input');
     this.fbar.className = 'finput';
     this.fbar.spellcheck = false;
@@ -769,8 +827,10 @@ export class SheetView {
       const sr = src.r1 + mod(r - src.r1, h), sc = src.c1 + mod(c - src.c1, w);
       const raw = this.model.get(refName(sc, sr));
       this.model.set(refName(c, r), raw.startsWith('=') ? shiftFormula(raw, c - sc, r - sr) : raw);
+      const f = this.fmt[refName(sc, sr)];
+      if (f) this.fmt[refName(c, r)] = { ...f }; else delete this.fmt[refName(c, r)];
     }
-    this.onChange(this.model.raw);
+    this.onChange(this.model.raw); this.onFmt(this.fmt);
     this.refresh();
     this.setRange(refName(t.c1, t.r1), refName(t.c2, t.r2));
     this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
@@ -788,6 +848,14 @@ export class SheetView {
   copyRange(e, cut) {
     if (this.dirty) return; // typing inside a cell: normal text copy
     e.preventDefault();
+    e.clipboardData.setData('text/plain', this.copySel(cut));
+  }
+
+  // targets: the selected block, or the active cell
+  targetBox() { const [c, r] = splitRef(this.sel); return this.range ? { ...this.range } : { c1: c, r1: r, c2: c, r2: r }; }
+  targetRefs() { const g = this.targetBox(), out = []; for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) out.push(refName(c, r)); return out; }
+
+  copySel(cut) {
     const [sc, sr] = splitRef(this.sel);
     const g = this.range ? { ...this.range } : { c1: sc, r1: sr, c2: sc, r2: sr }, rows = [];
     for (let r = g.r1; r <= g.r2; r++) {
@@ -801,12 +869,12 @@ export class SheetView {
       rows.push(line.join('\t'));
     }
     const text = rows.join('\n');
-    e.clipboardData.setData('text/plain', text);
     const refs = [];
     for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) refs.push(refName(c, r));
     // like Excel: cut cells stay until you paste, then they move
-    this.clip = { text, c: g.c1, r: g.r1, g, cut, live: true, raw: refs.map((ref) => [ref, this.model.get(ref)]) };
+    this.clip = { text, c: g.c1, r: g.r1, g, cut, live: true, raw: refs.map((ref) => [ref, this.model.get(ref), this.fmt[ref] ? { ...this.fmt[ref] } : null]) };
     this.showAnts(g);
+    return text;
   }
 
   pasteBlock(e) {
@@ -815,18 +883,25 @@ export class SheetView {
     const multi = /[\t\n]/.test(text.replace(/\r?\n$/, ''));
     if (!own && !multi) { if (this.range) this.clearRange(); return; } // one value: normal paste into the cell
     e.preventDefault();
+    this.pasteText(text);
+  }
+
+  // paste from the ribbon button (or the keyboard): cells copied here keep their formulas and formats
+  pasteText(text) {
+    const own = this.clip && this.clip.text === text && (this.clip.live || !this.clip.cut);
     const [c0, r0] = this.range ? [this.range.c1, this.range.r1] : splitRef(this.sel);
     let w = 0, h = 0;
     if (own) {
       const dc = c0 - this.clip.c, dr = r0 - this.clip.r, cut = this.clip.cut;
       const placed = new Set();
-      if (cut) this.clip.raw.forEach(([ref]) => this.model.set(ref, '')); // a cut moves the cells
-      this.clip.raw.forEach(([ref, raw]) => {
+      if (cut) this.clip.raw.forEach(([ref]) => { this.model.set(ref, ''); delete this.fmt[ref]; }); // a cut moves the cells
+      this.clip.raw.forEach(([ref, raw, f]) => {
         const [c, r] = splitRef(ref), nc = c + dc, nr = r + dr;
         if (nc >= COLS.length || nr >= ROWS) return;
         // copied formulas move their references along; moved (cut) formulas keep them, like in Excel
         this.model.set(refName(nc, nr), raw.startsWith('=') && !cut ? shiftFormula(raw, dc, dr) : raw);
         placed.add(refName(nc, nr));
+        if (f) this.fmt[refName(nc, nr)] = { ...f }; else delete this.fmt[refName(nc, nr)];
         w = Math.max(w, nc - c0); h = Math.max(h, nr - r0);
       });
       if (cut) { this.clip = null; this.clearAnts(); }
@@ -842,6 +917,7 @@ export class SheetView {
     }
     this.ensure(Math.min(COLS.length - 1, c0 + w), Math.min(ROWS - 1, r0 + h)); // a big paste makes the sheet bigger, like Excel
     this.onChange(this.model.raw);
+    if (own) this.onFmt(this.fmt);
     this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
     this.dirty = false;
     this.refresh();
@@ -921,6 +997,7 @@ export class SheetView {
     Object.values(this.inputs).forEach((i) => i.parentElement.classList.remove('sel'));
     inp.parentElement.classList.add('sel');
     this.placeOverlays();
+    this.onSelect?.();
     if (focusCell) requestAnimationFrame(() => { const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // caret to the end, also after fast typing
   }
 
@@ -988,6 +1065,10 @@ export class SheetView {
   key(e, c, r) {
     if (this.suggestKey(e, this.inputs[this.sel])) return;
     if (e.key === 'F2') { this.dirty = true; return; } // like Excel: F2 lets the arrows move inside the text
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && !e.altKey && (k === 'b' || k === 'i' || k === 'u')) { e.preventDefault(); this.toggleFmt(k); this.onSelect?.(); return; }
+    if (mod && (e.key === '`' || e.code === 'Backquote')) { e.preventDefault(); this.toggleShowFormulas(); this.onSelect?.(); return; }
+    if (e.altKey && (e.key === '=' || e.code === 'Equal') && !mod) { e.preventDefault(); this.autoSum('SUM'); return; }
     if (e.key === 'Escape') { this.clearRange(); this.clearAnts(); }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // while you are typing in a cell, left and right move the cursor in the text; otherwise they move between cells
@@ -1004,8 +1085,13 @@ export class SheetView {
 
   move(dc, dr) {
     this.clearRange();
-    const [c, r] = splitRef(this.sel);
-    const nc = Math.max(0, Math.min(this.nc - 1, c + dc)), nr = Math.max(0, Math.min(this.nr - 1, r + dr));
+    let [c, r] = splitRef(this.sel);
+    // merged cells count as one cell: step out of the whole block, and land on a block's top-left cell
+    const here = this.mergeAt(this.sel);
+    if (here) { c = dc > 0 ? here.c2 : dc < 0 ? here.c1 : c; r = dr > 0 ? here.r2 : dr < 0 ? here.r1 : r; }
+    let nc = Math.max(0, Math.min(this.nc - 1, c + dc)), nr = Math.max(0, Math.min(this.nr - 1, r + dr));
+    const there = this.mergeAt(refName(nc, nr));
+    if (there) { nc = there.c1; nr = there.r1; }
     const to = this.inputs[refName(nc, nr)];
     if (to === document.activeElement) this.commit(this.sel); // at the edge of the grid: keep the cell, but still save it
     else to.focus();
@@ -1017,12 +1103,202 @@ export class SheetView {
       const inp = this.inputs[ref];
       let v;
       try { v = this.model.value(ref); } catch (e) { v = { error: e.code || '#ERROR!' }; }
-      inp.value = formatCell(v, this.model.get(ref));
+      const raw = this.model.get(ref), f = this.fmt[ref];
+      inp.value = this.showF ? raw : fmtValue(v, raw, f);
       const td = inp.parentElement;
+      if (td.firstElementChild?.classList?.contains('cv')) td.firstElementChild.textContent = inp.value;
       td.classList.toggle('num', typeof v === 'number');
       td.classList.toggle('formula', this.model.get(ref).startsWith('='));
       td.classList.toggle('error', !!(v && v.error));
     }
+    this.paintAll();
+  }
+
+  // ---------- formats on screen ----------
+  paint(ref) {
+    const inp = this.inputs[ref]; if (!inp) return;
+    const td = inp.parentElement, f = this.fmt[ref] || {};
+    td.classList.toggle('fb', !!f.b); td.classList.toggle('fi', !!f.i); td.classList.toggle('fu', !!f.u); td.classList.toggle('fs', !!f.s);
+    td.classList.toggle('al-l', f.al === 'l'); td.classList.toggle('al-c', f.al === 'c'); td.classList.toggle('al-r', f.al === 'r');
+    td.style.verticalAlign = f.va === 't' ? 'top' : f.va === 'b' ? 'bottom' : f.va === 'm' ? 'middle' : '';
+    td.classList.toggle('va', !!f.va); td.classList.toggle('va-t', f.va === 't'); td.classList.toggle('va-m', f.va === 'm'); td.classList.toggle('va-b', f.va === 'b');
+    td.style.background = f.fill || '';
+    inp.style.color = f.color || '';
+    inp.style.fontFamily = f.font ? `"${f.font}", sans-serif` : '';
+    inp.style.fontSize = f.fs ? `${f.fs}pt` : '';
+    const line = (k) => (f[k] === 2 ? '2.5px solid var(--ink)' : f[k] ? '1.5px solid var(--ink)' : '');
+    td.style.borderTop = line('bt'); td.style.borderBottom = line('bb'); td.style.borderLeft = line('bl'); td.style.borderRight = line('br');
+    // wrapped text: the text is shown in a span that can break lines; the input sits on top for editing
+    let cv = td.querySelector(':scope > .cv');
+    if (f.wrap) {
+      if (!cv) { cv = document.createElement('span'); cv.className = 'cv'; td.insertBefore(cv, inp); }
+      cv.textContent = inp.value; cv.style.color = f.color || ''; cv.style.fontFamily = inp.style.fontFamily; cv.style.fontSize = inp.style.fontSize;
+      td.classList.add('wrap');
+    } else if (cv) { cv.remove(); td.classList.remove('wrap'); }
+  }
+  paintAll() {
+    for (const ref in this.inputs) this.paint(ref);
+    // merged cells: the top-left cell spans the block, the others are hidden
+    for (const ref in this.inputs) { const td = this.inputs[ref].parentElement; if (td.colSpan !== 1 || td.rowSpan !== 1 || td.classList.contains('mhide')) { td.colSpan = 1; td.rowSpan = 1; td.classList.remove('mhide', 'merged'); } }
+    this.merges.forEach((g) => {
+      if (g.c2 >= this.nc || g.r2 >= this.nr) return;
+      for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) this.inputs[refName(c, r)].parentElement.classList.add('mhide');
+      const td = this.inputs[refName(g.c1, g.r1)].parentElement;
+      td.classList.remove('mhide'); td.classList.add('merged'); td.colSpan = g.c2 - g.c1 + 1; td.rowSpan = g.r2 - g.r1 + 1;
+    });
+    this.placeOverlays?.();
+  }
+  mergeAt(ref) { const [c, r] = splitRef(ref); return this.merges.find((g) => c >= g.c1 && c <= g.c2 && r >= g.r1 && r <= g.r2) || null; }
+  curFmt() { const m = this.mergeAt(this.sel); return this.fmt[m ? refName(m.c1, m.r1) : this.sel] || {}; }
+  refocus() { const i = this.inputs[this.sel]; if (i && document.activeElement !== i) { this.keepRange = true; i.focus(); this.keepRange = false; } }
+
+  // applies a change to every selected cell; a key set to null is removed
+  setFmt(patch) {
+    if (this.activeInput() === this.inputs[this.sel] && this.dirty) this.commit(this.sel);
+    this.targetRefs().forEach((ref) => {
+      const f = { ...(this.fmt[ref] || {}) };
+      Object.entries(patch).forEach(([k, v]) => { if (v === null || v === undefined || v === false) delete f[k]; else f[k] = v; });
+      const c = cleanFmt(f);
+      if (Object.keys(c).length) this.fmt[ref] = c; else delete this.fmt[ref];
+    });
+    this.onFmt(); this.refresh(); this.refocus(); this.onSelect?.();
+  }
+  toggleFmt(k, v) {
+    const cur = this.curFmt()[k];
+    if (v === undefined) this.setFmt({ [k]: cur ? null : true });
+    else this.setFmt({ [k]: cur === v ? null : v });
+  }
+  stepDecimals(d) {
+    const f = this.curFmt();
+    let nf = f.nf, dp = f.dp;
+    if (!nf || dp === undefined) {
+      const shown = this.inputs[this.sel].parentElement.querySelector('.cv')?.textContent ?? (() => { let v; try { v = this.model.value(this.sel); } catch (_) { v = ''; } return fmtValue(v, this.model.get(this.sel), f); })();
+      const m = String(shown).match(/\.(\d+)/); dp = m ? m[1].length : 0;
+      if (!nf) nf = /%\s*$/.test(String(shown)) ? 'pct' : 'num';
+    }
+    this.setFmt({ nf, dp: Math.max(0, Math.min(10, dp + d)) });
+  }
+  setBorders(mode) {
+    const g = this.targetBox();
+    const set = (ref, patch) => { const f = { ...(this.fmt[ref] || {}), ...patch }; Object.keys(f).forEach((k) => { if (f[k] === null) delete f[k]; }); const c = cleanFmt(f); if (Object.keys(c).length) this.fmt[ref] = c; else delete this.fmt[ref]; };
+    for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) {
+      const ref = refName(c, r), top = r === g.r1, bot = r === g.r2, lef = c === g.c1, rig = c === g.c2;
+      if (mode === 'none') set(ref, { bt: null, bb: null, bl: null, br: null });
+      else if (mode === 'all') set(ref, { bt: true, bb: true, bl: true, br: true });
+      else if (mode === 'out' || mode === 'thick') { const w = mode === 'thick' ? 2 : true; set(ref, { ...(top ? { bt: w } : {}), ...(bot ? { bb: w } : {}), ...(lef ? { bl: w } : {}), ...(rig ? { br: w } : {}) }); }
+      else if (mode === 'bottom' && bot) set(ref, { bb: true });
+      else if (mode === 'dbl' && bot) set(ref, { bb: 2 });
+      else if (mode === 'top' && top) set(ref, { bt: true });
+      else if (mode === 'left' && lef) set(ref, { bl: true });
+      else if (mode === 'right' && rig) set(ref, { br: true });
+    }
+    this.onFmt(); this.refresh(); this.refocus();
+  }
+  mergeCells(mode) {
+    const g = this.targetBox();
+    const overlap = (a) => !(a.c2 < g.c1 || a.c1 > g.c2 || a.r2 < g.r1 || a.r1 > g.r2);
+    this.merges = this.merges.filter((a) => !overlap(a));
+    if (mode !== 'un') {
+      const blocks = mode === 'across' ? Array.from({ length: g.r2 - g.r1 + 1 }, (_, i) => ({ c1: g.c1, c2: g.c2, r1: g.r1 + i, r2: g.r1 + i })) : [g];
+      const lost = [];
+      blocks.forEach((b) => { for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) if ((r !== b.r1 || c !== b.c1) && this.model.get(refName(c, r))) lost.push(refName(c, r)); });
+      if (lost.length && !window.confirm('Merging keeps only the value in the upper-left cell. The other values are deleted. Merge anyway?')) { this.paintAll(); return; }
+      lost.forEach((ref) => this.model.set(ref, ''));
+      if (lost.length) this.onChange(this.model.raw);
+      blocks.forEach((b) => { if (b.c2 > b.c1 || b.r2 > b.r1) this.merges.push(b); });
+      if (mode === 'center') blocks.forEach((b) => { const k = refName(b.c1, b.r1); this.fmt[k] = cleanFmt({ ...(this.fmt[k] || {}), al: 'c' }); });
+    }
+    this.onFmt();
+    this.clearRange();
+    this.refresh();
+    const tl = refName(g.c1, g.r1);
+    this.keepRange = true; this.inputs[tl].focus(); this.keepRange = false;
+    this.onSelect?.();
+  }
+  clearSel(mode) {
+    const refs = this.targetRefs();
+    if (mode !== 'fmt') { refs.forEach((ref) => this.model.set(ref, '')); this.inputs[this.sel].value = this.fbar.value = ''; this.onChange(this.model.raw); }
+    if (mode !== 'content') { refs.forEach((ref) => delete this.fmt[ref]); this.onFmt(); }
+    this.refresh(); this.showStats(); this.refocus();
+  }
+  resetFmt() { this.fmt = {}; this.merges = []; this.onFmt(); this.refresh(); }
+  toggleShowFormulas() { this.showF = !this.showF; this.el.classList.toggle('showf', this.showF); this.refresh(); this.refocus(); this.onSelect?.(); }
+
+  // AutoSum: adds up the numbers right above the cell (or to its left), like Excel. With a block selected, the result goes under it.
+  autoSum(fn = 'SUM') {
+    const isNum = (c, r) => { let v; try { v = this.model.value(refName(c, r)); } catch (_) { return false; } return typeof v === 'number'; };
+    let target, range;
+    if (this.range) {
+      const g = this.range;
+      target = refName(g.c1, Math.min(this.nr - 1, g.r2 + 1));
+      if (g.r2 + 1 >= this.nr) this.ensure(g.c1, g.r2 + 1);
+      range = `${refName(g.c1, g.r1)}:${refName(g.c2, g.r2)}`;
+      target = refName(g.c1, g.r2 + 1);
+    } else {
+      const [c, r] = splitRef(this.sel);
+      target = this.sel;
+      let r0 = r - 1; while (r0 >= 0 && isNum(c, r0)) r0--;
+      if (r0 < r - 1) range = `${refName(c, r0 + 1)}:${refName(c, r - 1)}`;
+      else { let c0 = c - 1; while (c0 >= 0 && isNum(c0, r)) c0--; if (c0 < c - 1) range = `${refName(c0 + 1, r)}:${refName(c - 1, r)}`; }
+    }
+    this.clearRange();
+    const inp = this.inputs[target];
+    this.keepRange = true; inp.focus(); this.keepRange = false;
+    inp.value = `=${fn}(${range || ''}${range ? ')' : ''}`;
+    this.fbar.value = inp.value; this.dirty = true;
+    const pos = range ? inp.value.length : inp.value.length;
+    requestAnimationFrame(() => { try { inp.setSelectionRange(pos, pos); } catch (_) {} this.highlight(); if (!range) this.suggest(inp); });
+  }
+  // puts =FN( into the active cell (or adds FN( where the cursor is, inside a formula you are writing)
+  insertFunction(fn) {
+    const inp = this.inputs[this.sel];
+    this.keepRange = true; inp.focus(); this.keepRange = false;
+    const v = inp.value;
+    if (this.dirty && v.startsWith('=')) {
+      const pos = inp.selectionStart ?? v.length;
+      inp.value = v.slice(0, pos) + fn + '(' + v.slice(pos);
+      requestAnimationFrame(() => { const p = pos + fn.length + 1; try { inp.setSelectionRange(p, p); } catch (_) {} this.suggest(inp); this.highlight(); });
+    } else {
+      inp.value = `=${fn}(`;
+      requestAnimationFrame(() => { const p = inp.value.length; try { inp.setSelectionRange(p, p); } catch (_) {} this.suggest(inp); this.highlight(); });
+    }
+    this.fbar.value = inp.value; this.dirty = true;
+  }
+
+  // ---------- insert and delete rows / columns: everything below or to the right moves, formulas follow ----------
+  insertAt(axis) { const g = this.targetBox(); this.shiftSheet(axis, axis === 'row' ? g.r1 : g.c1, axis === 'row' ? g.r2 - g.r1 + 1 : g.c2 - g.c1 + 1); }
+  deleteAt(axis) { const g = this.targetBox(); this.shiftSheet(axis, axis === 'row' ? g.r1 : g.c1, -(axis === 'row' ? g.r2 - g.r1 + 1 : g.c2 - g.c1 + 1)); }
+  shiftSheet(axis, at, n) {
+    if (this.activeInput() === this.inputs[this.sel] && this.dirty) this.commit(this.sel);
+    const max = axis === 'row' ? ROWS : COLS.length;
+    const move = (ref) => {
+      let [c, r] = splitRef(ref);
+      let i = axis === 'row' ? r : c;
+      if (n > 0) { if (i >= at) i += n; } else { if (i >= at - n) i += n; else if (i >= at) return null; }
+      if (i >= max) return null;
+      if (axis === 'row') r = i; else c = i;
+      return refName(c, r);
+    };
+    const raw = {}, fmt = {};
+    Object.entries(this.model.raw).forEach(([ref, v]) => { const to = move(ref); if (to) raw[to] = typeof v === 'string' && v.startsWith('=') ? adjustFormula(v, axis, at, n) : v; });
+    Object.entries(this.fmt).forEach(([ref, f]) => { const to = move(ref); if (to) fmt[to] = f; });
+    this.merges = this.merges.map((g) => {
+      const a = move(refName(g.c1, g.r1)), b = move(refName(g.c2, g.r2));
+      if (!a || !b) return null;
+      const [c1, r1] = splitRef(a), [c2, r2] = splitRef(b);
+      return { c1, r1, c2, r2 };
+    }).filter(Boolean);
+    const key = axis === 'row' ? 'rows' : 'cols', sz = {};
+    Object.entries(this.sizes[key]).forEach(([i, v]) => { let j = +i; if (n > 0) { if (j >= at) j += n; } else { if (j >= at - n) j += n; else if (j >= at) return; } if (j < max) sz[j] = v; });
+    this.sizes[key] = sz;
+    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt;
+    this.clip = null; this.clearAnts();
+    if (n > 0) { if (axis === 'row') this.addRows(n, true); else this.addCols(n, true); this.sizes[axis === 'row' ? 'nr' : 'nc'] = axis === 'row' ? this.nr : this.nc; }
+    this.onChange(this.model.raw); this.onFmt(); this.onSizes(this.sizes);
+    this.editing = null;
+    this.applySizes(); this.updateGrowBtns(); this.refresh();
+    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.editing = this.sel;
   }
 
   setAll(raw) {
@@ -1038,4 +1314,4 @@ export class SheetView {
   }
 }
 
-export { COLS, ROWS, shiftFormula };
+export { COLS, ROWS, shiftFormula, adjustFormula };
