@@ -1184,6 +1184,9 @@ document.addEventListener('pointermove', (ev) => {
   petHoverQ = true;
   requestAnimationFrame(() => { petHoverQ = false; document.documentElement.classList.toggle('ghpet-hover', !!petTarget(ev) && animalsMoving()); });
 }, { passive: true });
+// a double or triple click on an animal must not select the page text next to it (that opened Google Translate's
+// pop-up in Filip's Chrome), so a press on an animal never starts a text selection
+document.addEventListener('mousedown', (ev) => { if (ev.button === 0 && petTarget(ev)) ev.preventDefault(); });
 document.addEventListener('click', (ev) => {
   const el = petTarget(ev); if (!el) return;
   if (document.documentElement.classList.contains('nomotion')) { toast('Turn the animations on (▶) to play with the animals.'); return; }
