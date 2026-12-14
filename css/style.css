@@ -833,6 +833,9 @@ html { scrollbar-gutter: stable; }
 
 /* first view: content rises in with a short stagger */
 .cards > *, .revlist > *, .exlist > *, .howgrid > * { animation: rise .6s var(--spring) backwards; }
+/* ...but not while the page itself slides in: one movement at a time keeps the slide smooth */
+/* (the animation is cut to nothing, not removed: removing it would make it start when the slide class goes away) */
+main[class*="enter-"] :is(.cards, .revlist, .exlist, .howgrid) > * { animation-duration: 1ms; animation-delay: 0s; }
 .cards > *:nth-child(2), .exlist > *:nth-child(2), .revlist > *:nth-child(2), .howgrid > *:nth-child(2) { animation-delay: .03s; }
 .cards > *:nth-child(3), .exlist > *:nth-child(3), .revlist > *:nth-child(3), .howgrid > *:nth-child(3) { animation-delay: .06s; }
 .cards > *:nth-child(4), .exlist > *:nth-child(4), .revlist > *:nth-child(4), .howgrid > *:nth-child(4) { animation-delay: .09s; }

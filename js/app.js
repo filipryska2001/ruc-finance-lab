@@ -15,7 +15,7 @@ const lazyDone = {};
 const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
 import { mountGreenhouse, syncCritters, animalAt, playWithAnimal, animalsMoving } from './greenhouse.js';
-import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
+import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview, lbPrefetch } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
 import { wireLayout } from './layout.js';
@@ -1247,7 +1247,7 @@ function navigate() {
   run();
   if (ghost) { app.after(ghost); ghost.addEventListener('animationend', (ev) => { if (ev.target === ghost) ghost.remove(); }); setTimeout(() => ghost.remove(), 700); }
   app.classList.remove('enter-fwd', 'enter-back', 'enter-same'); void app.offsetWidth; app.classList.add('enter-' + dir);
-  clearTimeout(navigate.t); navigate.t = setTimeout(() => app.classList.remove('enter-fwd', 'enter-back', 'enter-same'), 700);
+  clearTimeout(navigate.t); navigate.t = setTimeout(() => app.classList.remove('enter-fwd', 'enter-back', 'enter-same'), 1000); // after the cards' own entrance would have ended
 }
 window.addEventListener('hashchange', navigate);
 window.addEventListener('resize', () => moveNavPill(false));
@@ -1266,6 +1266,12 @@ moveNavPill(false);
 requestAnimationFrame(() => { try { mountGreenhouse(document.getElementById('greenhouse'), sceneQ === null ? undefined : +sceneQ); } catch (e) { console.warn(e); } });
 // When the browser is idle, fetch the parts that load on demand, so they open at once later and also work offline.
 // The lectures come first (one click away), then the mock exam and the other extras.
-const warmUp = () => loadCourse().catch(() => {}).then(() => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {})));
-if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 3000 }); else setTimeout(warmUp, 1500);
+// The little plants on cards and buttons are fetched too, so they are already there when the next page slides in.
+const SPROUTS = ['cactus', 'calathea', 'fern', 'ivy', 'monstera', 'moss', 'snake', 'sprout', 'succulent', 'trail', 'vine-corner'];
+const warmUp = () => {
+  SPROUTS.forEach((n) => { const im = new Image(); im.decoding = 'async'; im.src = `img/sprouts/${n}.svg`; });
+  if (!needsCourse(location.hash)) lbPrefetch();
+  loadCourse().catch(() => {}).then(() => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {})));
+};
+if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 2000 }); else setTimeout(warmUp, 1000);
 lbFlush(); // send points that were saved while offline

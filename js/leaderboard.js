@@ -175,15 +175,32 @@ export function renderLbPreview(el) {
   const me = lbJoined() ? `<p class="lbprevme">You are on the board as <b>${esc(lbNick())}</b>. Every exercise you solve gives 1 point.</p>`
     : `<div class="lbprevjoin"><p>Join with a nickname and collect 1 point for every exercise you solve. It is optional, and you can leave at any time.</p><a class="btn primary" href="#/leaderboard">Join the leaderboard</a></div>`;
   el.innerHTML = `${head}<div class="panel lbprev"><p class="muted small lbnote">Top 10 in ${monthName(now)}. The board starts again on the 1st of every month.</p><div class="lbprevtable"><p class="muted">Loading…</p></div>${me}</div>`;
-  api('lb_board', { p_board: 'month', p_token: lb.token || null }).then((r) => {
+  // The board was fetched in the background (lbPrefetch) or on an earlier visit to this page, so it can be drawn at once
+  // and the page does not jump while it slides in. A fresh copy is still fetched and swapped in quietly.
+  const draw = (r) => {
     const t = el.querySelector('.lbprevtable'); if (!t) return;
     const all = withRivals(r.rows), rows = all.filter((x) => x.rank <= 10 || x.me).slice(0, 11), max = rows.length ? rows[0].points : 0;
     if (!rows.length) { t.innerHTML = `<p class="muted">No points yet this month. Solve an exercise to be first!</p>`; return; }
     t.innerHTML = `<div class="lbprevviz">${podiumHTML(all)}${lbJoined() ? raceHTML(all, { joined: true, nick: lbNick() }) : ''}</div><table class="lbtable"><thead><tr><th>#</th><th>Nickname</th><th class="num">Points</th></tr></thead><tbody>
       ${rows.filter((x) => x.rank > 3 || x.me).map((x) => `<tr class="${x.me ? 'me' : ''} ${x.rank <= 3 ? 'top' + x.rank : ''}"><td>${x.rank}</td><td>${esc(x.nickname)}${x.me ? ' <span class="youtag">you</span>' : ''}${barHTML(x.points, max)}</td><td class="num">${x.points}</td></tr>`).join('')}
       </tbody></table>`;
-  }).catch((e) => { const t = el.querySelector('.lbprevtable'); if (t) t.innerHTML = `<p class="muted">${esc(msg(e.code))}</p>`; });
+  };
+  const had = prevBoard && prevBoard.token === (lb.token || null) ? prevBoard.r : null;
+  if (had) draw(had);
+  if (had && Date.now() - prevBoard.at < 30000) return; // just fetched
+  const fresh = prevPending || fetchPrev();
+  fresh.then((r) => { if (!had || JSON.stringify(r.rows) !== JSON.stringify(had.rows)) draw(r); })
+    .catch((e) => { if (had) return; const t = el.querySelector('.lbprevtable'); if (t) t.innerHTML = `<p class="muted">${esc(msg(e.code))}</p>`; });
 }
+let prevBoard = null, prevPending = null;
+function fetchPrev() {
+  const token = lb.token || null;
+  const p = prevPending = api('lb_board', { p_board: 'month', p_token: token }).then((r) => { prevBoard = { token, r, at: Date.now() }; return r; });
+  p.catch(() => {}).then(() => { if (prevPending === p) prevPending = null; });
+  return p;
+}
+// called while the browser is idle on the start page, so the preview is ready before the course opens
+export function lbPrefetch() { if (lbEnabled() && !prevBoard && !prevPending) fetchPrev().catch(() => {}); }
 
 // ---------- settings section ----------
 export function lbSettingsHTML() {
