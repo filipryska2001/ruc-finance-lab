@@ -1,15 +1,13 @@
 import { openReport, reportButton } from './report.js';
 import { rng, newSeed, parseAnswer, close as closeTo, candidates, fmtAnswer, esc } from './core.js';
-import { SheetModel, SheetView } from './sheet.js';
-import L1 from './lectures/l1.js';
-import L2 from './lectures/l2.js';
-import L3 from './lectures/l3.js';
-import L4 from './lectures/l4.js';
-import L5 from './lectures/l5.js';
-import L6 from './lectures/l6.js';
-import L7 from './lectures/l7.js';
-import L8 from './lectures/l8.js';
-import L9 from './lectures/l9.js';
+// The start page ("Choose your course") does not need the lectures or the spreadsheet, so they are not part of the first download.
+// loadCourse() fetches them: at once when the page opens inside the course, otherwise in the background right after the start page shows.
+let LECTURES = [], SheetModel, SheetView, courseLoaded = false, coursePromise = null;
+const LECTURE_FILES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const loadCourse = () => (coursePromise ||= Promise.all([import('./sheet.js'), ...LECTURE_FILES.map((n) => import(`./lectures/l${n}.js`))])
+  .then(([sheet, ...ls]) => { ({ SheetModel, SheetView } = sheet); LECTURES = ls.map((m) => m.default); courseLoaded = true; })
+  .catch((e) => { coursePromise = null; throw e; }));
+const needsCourse = (hash) => /^#\/?(l|exam|finance)(\/|$)/.test(hash || '');
 // Big parts that most visits never need (mock exam, "Explain my mistake", Excel download) load only when used,
 // so the first page has less to download. lazy() keeps one copy of each, and warmUp() fetches them in the background later.
 const LAZY = { exam: () => import('./exam.js'), explain: () => import('./explain.js'), export: () => import('./export.js'), xlsximport: () => import('./xlsximport.js') };
@@ -22,7 +20,6 @@ import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
 import { wireLayout } from './layout.js';
 
-const LECTURES = [L1, L2, L3, L4, L5, L6, L7, L8, L9];
 const TEST_SIZES = [3, 5, 10];
 
 // ---------- storage ----------
@@ -542,11 +539,13 @@ function renderHome() {
 // ---------- start page: choose a course ----------
 function renderCourses() {
   setTitle('');
-  const done = LECTURES.reduce((a, l) => a + (lectureStats(l)?.done || 0), 0);
-  const total = LECTURES.reduce((a, l) => a + (lectureStats(l)?.total || 0), 0);
+  // Before the lectures have loaded, the card uses the counts saved in courses.js and the solved marks saved in this browser.
+  const fin = COURSES.find((c) => c.id === 'finance');
+  const total = courseLoaded ? LECTURES.reduce((a, l) => a + (lectureStats(l)?.total || 0), 0) : fin.types;
+  const done = courseLoaded ? LECTURES.reduce((a, l) => a + (lectureStats(l)?.done || 0), 0) : Math.min(total, Object.values(progress).filter((v) => v && v.solved).length);
   const last = activity.last;
   const stats = {
-    finance: { frac: done / total, line: `${LECTURES.length} lectures · ${total} exercise types · mock exam`, prog: done ? `${done} of ${total} solved` : '', cont: last && safeHash(last.hash) ? last : null },
+    finance: { frac: done / total, line: `${courseLoaded ? LECTURES.length : fin.lectures} lectures · ${total} exercise types · mock exam`, prog: done ? `${done} of ${total} solved` : '', cont: last && safeHash(last.hash) ? last : null },
   };
   app.innerHTML = '';
   app.appendChild(h(`
@@ -958,6 +957,7 @@ function toast(html, ms = 3200) {
 // ----- search palette (Ctrl+K or /) -----
 function openSearch() {
   if (document.getElementById('palette')) return;
+  if (!courseLoaded) { loadCourse().then(openSearch, () => toast('The course could not load. Check your internet.')); return; }
   const items = [
     { t: 'Mock exam', s: 'A full random exam with a score', href: '#/exam', g: 'Go to' },
     { t: 'Study exam', s: 'A full exam with hints, formulas, Check and solutions', href: '#/exam/study', g: 'Go to' },
@@ -1031,7 +1031,7 @@ document.addEventListener('keydown', (ev) => {
   const k = ev.key;
   if (k === '/') { ev.preventDefault(); openSearch(); }
   else if (k === '?') showShortcuts();
-  else if (k === 'r' || k === 'R') location.hash = surprise();
+  else if (k === 'r' || k === 'R') loadCourse().then(() => { location.hash = surprise(); }, () => {});
   else if (k === 'd' || k === 'D') document.getElementById('themeBtn')?.click();
   else if (pageKeys[k.toLowerCase()] || pageKeys[k]) { ev.preventDefault(); (pageKeys[k] || pageKeys[k.toLowerCase()])(); }
 });
@@ -1118,6 +1118,14 @@ function route() {
   document.documentElement.classList.toggle('gh-calm', (parts[0] === 'l' && !!parts[2]) || parts[0] === 'exam');
   syncCritters();
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ exam: 'exam', leaderboard: 'leaderboard' }[parts[0]] || 'learn')));
+  if (!courseLoaded && needsCourse(location.hash)) {
+    // the lectures are still on their way (first visit straight into the course): draw the page as soon as they arrive
+    const want = location.hash;
+    const slow = setTimeout(() => { if (!courseLoaded && location.hash === want) app.innerHTML = '<p class="muted">Loading the course…</p>'; }, 500);
+    loadCourse().then(() => { clearTimeout(slow); if (location.hash === want) { route(); moveNavPill(false); } })
+      .catch(() => { clearTimeout(slow); if (location.hash === want) app.innerHTML = '<p>Sorry, the course could not load. Check your internet and reload the page.</p>'; });
+    return;
+  }
   if (parts[0] === 'l') {
     const l = LECTURES.find((x) => String(x.n) === parts[1] && x.exercises);
     if (l) {
@@ -1212,6 +1220,8 @@ function moveNavPill(animate = true) {
 }
 let lastHash = location.hash;
 function navigate() {
+  // a click into the course before its files have arrived: wait for them, then slide to the page as usual
+  if (!courseLoaded && needsCourse(location.hash)) { const want = location.hash; loadCourse().then(() => { if (location.hash === want) navigate(); }, () => { if (location.hash === want) route(); }); return; }
   const a = place(lastHash), b = place(location.hash);
   lastHash = location.hash;
   const dir = b.tab !== a.tab ? (TAB_ORDER[b.tab] > TAB_ORDER[a.tab] ? 'fwd' : 'back') : b.depth > a.depth ? 'fwd' : b.depth < a.depth ? 'back' : 'same';
@@ -1255,6 +1265,7 @@ route();
 moveNavPill(false);
 requestAnimationFrame(() => { try { mountGreenhouse(document.getElementById('greenhouse'), sceneQ === null ? undefined : +sceneQ); } catch (e) { console.warn(e); } });
 // When the browser is idle, fetch the parts that load on demand, so they open at once later and also work offline.
-const warmUp = () => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {}));
-if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 6000 }); else setTimeout(warmUp, 3000);
+// The lectures come first (one click away), then the mock exam and the other extras.
+const warmUp = () => loadCourse().catch(() => {}).then(() => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {})));
+if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 3000 }); else setTimeout(warmUp, 1500);
 lbFlush(); // send points that were saved while offline

@@ -61,6 +61,8 @@ const W = 1600, H = 1000;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const f = (n) => Math.round(n * 10) / 10;
 const P = (pts) => 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L');
+// one ellipse as a piece of a path, so many small leaves or drops of one colour can share a single <path> (much lighter for the browser)
+const EL = (cx, cy, rx, ry = rx, rot = 0) => { const a = rot * Math.PI / 180, dx = rx * Math.cos(a), dy = rx * Math.sin(a); return `M${f(cx - dx)} ${f(cy - dy)}a${f(rx)} ${f(ry)} ${f(rot)} 1 0 ${f(2 * dx)} ${f(2 * dy)}a${f(rx)} ${f(ry)} ${f(rot)} 1 0 ${f(-2 * dx)} ${f(-2 * dy)}Z`; };
 
 export function makeScene(L) {
   const r = mulberry(L.seed);
@@ -76,21 +78,23 @@ export function makeScene(L) {
   function monstera(x, y, s, a, c = 'l2') {
     let p = `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})">`;
     p += `<path d="M0 0 Q${f(s * .3)} ${f(-s * .05)} ${f(s * .55)} 0" class="gh-stem" stroke-width="${f(s * .025)}"/>`;
-    const L0 = s * .55, len = s * .95;
+    const L0 = s * .55, len = s * .95; let lobes = '';
     for (let i = 0; i < 7; i++) {
       const t = (i + .5) / 7, mx = L0 + t * len, span = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), .7) * s * .5;
       for (const side of [-1, 1]) {
         const back = (1 - t) * .5 + .15;
-        p += `<path d="M${f(mx)} 0 Q${f(mx + span * .2)} ${f(side * span * .55)} ${f(mx - span * back)} ${f(side * span)} L${f(mx - span * back + s * .12)} ${f(side * span * 1.02)} Q${f(mx + span * .4)} ${f(side * span * .5)} ${f(mx + s * .12)} 0Z" class="gh-${c}"/>`;
+        lobes += `M${f(mx)} 0 Q${f(mx + span * .2)} ${f(side * span * .55)} ${f(mx - span * back)} ${f(side * span)} L${f(mx - span * back + s * .12)} ${f(side * span * 1.02)} Q${f(mx + span * .4)} ${f(side * span * .5)} ${f(mx + s * .12)} 0Z`;
       }
     }
+    p += `<path d="${lobes}" class="gh-${c}"/>`;
     p += `<path d="M${f(L0)} 0 L${f(L0 + len)} 0" class="gh-vein" stroke-width="${f(s * .012)}"/></g>`;
     return p;
   }
   function banana(x, y, s, a, c = 'l3') {
     let p = `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M0 0 L${f(s * .35)} 0" class="gh-stem" stroke-width="${f(s * .03)}"/>`;
     p += `<path transform="translate(${f(s * .33)} 0)" d="${leafPath(s, s * .2)}" class="gh-${c}"/>`;
-    for (let k = 0; k < 6; k++) { const t = .2 + k * .12; p += `<path d="M${f(s * (.33 + t))} 0 l${f(s * .06)} ${f((k % 2 ? 1 : -1) * s * .17)}" class="gh-cut" stroke-width="${f(s * .012)}"/>`; }
+    let cuts = ''; for (let k = 0; k < 6; k++) { const t = .2 + k * .12; cuts += `M${f(s * (.33 + t))} 0 l${f(s * .06)} ${f((k % 2 ? 1 : -1) * s * .17)}`; }
+    p += `<path d="${cuts}" class="gh-cut" stroke-width="${f(s * .012)}"/>`;
     p += `<path d="M${f(s * .33)} 0 L${f(s * 1.3)} 0" class="gh-vein" stroke-width="${f(s * .01)}"/></g>`;
     return p;
   }
@@ -100,17 +104,21 @@ export function makeScene(L) {
       const a = -180 + (i + .5) * 180 / n + R(-8, 8), rad = a * Math.PI / 180, len = s * R(.75, 1);
       const pts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([x + Math.cos(rad) * len * t, y + Math.sin(rad) * len * t + len * .45 * t * t]); }
       p += `<path d="${P(pts)}" class="gh-stem" stroke-width="${f(s * .012)}"/>`;
+      // all the leaflets of one frond are one path (same look, far fewer elements)
+      let fr = '';
       for (let k = 2; k < 16; k++) {
         const [px, py] = pts[k], [qx, qy] = pts[k + 1], d = Math.atan2(qy - py, qx - px), ll = s * .2 * (1 - k / 20);
-        for (const sd of [-1, 1]) p += `<path d="M${f(px)} ${f(py)} l${f(Math.cos(d + sd * 1.1) * ll)} ${f(Math.sin(d + sd * 1.1) * ll + ll * .35)}" class="gh-frond gh-s${c}" stroke-width="${f(s * .018)}"/>`;
+        for (const sd of [-1, 1]) fr += `M${f(px)} ${f(py)}l${f(Math.cos(d + sd * 1.1) * ll)} ${f(Math.sin(d + sd * 1.1) * ll + ll * .35)}`;
       }
+      p += `<path d="${fr}" class="gh-frond gh-s${c}" stroke-width="${f(s * .018)}"/>`;
     }
     return p;
   }
   function palmTree(x, y, s) {
     const lean = R(-.25, .25), tx = x + s * lean, ty = y - s;
     let p = `<path d="M${f(x)} ${f(y)} Q${f(x + s * lean * .2)} ${f(y - s * .5)} ${f(tx)} ${f(ty)}" class="gh-trunk" stroke-width="${f(s * .045)}"/>`;
-    for (let k = 1; k < 12; k++) { const t = k / 12, px = x + (tx - x) * t * t * .6 + (tx - x) * t * .4, py = y - s * t; p += `<path d="M${f(px - s * .025)} ${f(py)} l${f(s * .05)} ${f(-s * .015)}" class="gh-ring"/>`; }
+    let rg = ''; for (let k = 1; k < 12; k++) { const t = k / 12, px = x + (tx - x) * t * t * .6 + (tx - x) * t * .4, py = y - s * t; rg += `M${f(px - s * .025)} ${f(py)}l${f(s * .05)} ${f(-s * .015)}`; }
+    p += `<path d="${rg}" class="gh-ring"/>`;
     return p + palm(tx, ty, s * .55, 11, 'l3');
   }
   function fern(x, y, s, c = 'l1') {
@@ -119,10 +127,12 @@ export function makeScene(L) {
       const a = (-170 + i * 20 + R(-6, 6)) * Math.PI / 180, len = s * R(.7, 1), pts = [];
       for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([x + Math.cos(a) * len * t, y + Math.sin(a) * len * t * .85 + len * .55 * t * t]); }
       p += `<path d="${P(pts)}" class="gh-stem" stroke-width="${f(s * .012)}"/>`;
+      let fr = '';
       for (let k = 1; k < 14; k++) {
         const [px, py] = pts[k], [qx, qy] = pts[k + 1], d = Math.atan2(qy - py, qx - px), ll = s * .13 * (1 - k / 16) + s * .02;
-        for (const sd of [-1, 1]) p += `<path d="M${f(px)} ${f(py)} l${f(Math.cos(d + sd * 1.2) * ll)} ${f(Math.sin(d + sd * 1.2) * ll)}" class="gh-frond gh-s${c}" stroke-width="${f(s * .03)}"/>`;
+        for (const sd of [-1, 1]) fr += `M${f(px)} ${f(py)}l${f(Math.cos(d + sd * 1.2) * ll)} ${f(Math.sin(d + sd * 1.2) * ll)}`;
       }
+      p += `<path d="${fr}" class="gh-frond gh-s${c}" stroke-width="${f(s * .03)}"/>`;
     }
     return p;
   }
@@ -179,17 +189,17 @@ export function makeScene(L) {
     for (let i = 0; i < 4; i++) {
       const a = -150 + i * 40 + R(-8, 8);
       p += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="M0 0 L${f(s * .4)} 0" class="gh-stem" stroke-width="2"/>`;
-      p += `<path d="M${f(s * .4)} 0 Q${f(s * .55)} ${f(-s * .2)} ${f(s * .7)} ${f(-s * .02)}Z" class="gh-trap"/><path d="M${f(s * .4)} 0 Q${f(s * .55)} ${f(s * .2)} ${f(s * .7)} ${f(s * .02)}Z" class="gh-trap"/>`;
-      for (let k = 0; k < 5; k++) { const tx = s * (.45 + k * .05); p += `<path d="M${f(tx)} ${f(-s * .13)} l${f(s * .02)} ${f(-s * .05)} M${f(tx)} ${f(s * .13)} l${f(s * .02)} ${f(s * .05)}" class="gh-tooth"/>`; }
-      p += '</g>';
+      p += `<path d="M${f(s * .4)} 0 Q${f(s * .55)} ${f(-s * .2)} ${f(s * .7)} ${f(-s * .02)}ZM${f(s * .4)} 0 Q${f(s * .55)} ${f(s * .2)} ${f(s * .7)} ${f(s * .02)}Z" class="gh-trap"/>`;
+      let th = ''; for (let k = 0; k < 5; k++) { const tx = s * (.45 + k * .05); th += `M${f(tx)} ${f(-s * .13)}l${f(s * .02)} ${f(-s * .05)}M${f(tx)} ${f(s * .13)}l${f(s * .02)} ${f(s * .05)}`; }
+      p += `<path d="${th}" class="gh-tooth"/></g>`;
     }
     return p;
   }
-  function sundew(x, y, s) { let p = ''; for (let i = 0; i < 7; i++) { const a = (-150 + i * 20) * Math.PI / 180, ex = x + Math.cos(a) * s * .5, ey = y + Math.sin(a) * s * .6; p += `<path d="M${f(x)} ${f(y)} L${f(ex)} ${f(ey)}" class="gh-sundew"/>`; for (let k = 0; k < 4; k++) p += `<circle cx="${f(ex + R(-4, 4))}" cy="${f(ey + R(-4, 4))}" r="2.2" class="gh-dew"/>`; } return p; }
-  function olive(x, y, s) { let p = `<path d="M${f(x)} ${f(y)} Q${f(x - s * .05)} ${f(y - s * .4)} ${f(x + s * .02)} ${f(y - s * .7)}" class="gh-trunk" stroke-width="${f(s * .06)}"/>`; for (let i = 0; i < 22; i++) { const cx = x + R(-s * .4, s * .4), cy = y - s * .75 + R(-s * .25, s * .2); p += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(s * .1)}" ry="${f(s * .035)}" transform="rotate(${f(R(-40, 40))} ${f(cx)} ${f(cy)})" class="gh-olive"/>`; } return p; }
-  function lavender(x, y, s) { let p = ''; for (let i = 0; i < 9; i++) { const ex = x + R(-s * .3, s * .3), ey = y - s * R(.5, .8); p += `<path d="M${f(x)} ${f(y)} L${f(ex)} ${f(ey)}" class="gh-stem" stroke-width="1.4"/>`; for (let k = 0; k < 4; k++) p += `<circle cx="${f(ex)}" cy="${f(ey + k * 5)}" r="3" class="gh-lav"/>`; } return p; }
+  function sundew(x, y, s) { let arms = '', dew = ''; for (let i = 0; i < 7; i++) { const a = (-150 + i * 20) * Math.PI / 180, ex = x + Math.cos(a) * s * .5, ey = y + Math.sin(a) * s * .6; arms += `M${f(x)} ${f(y)}L${f(ex)} ${f(ey)}`; for (let k = 0; k < 4; k++) { const dx = ex + R(-4, 4), dy = ey + R(-4, 4); dew += EL(dx, dy, 2.2); } } return `<path d="${arms}" class="gh-sundew"/><path d="${dew}" class="gh-dew"/>`; }
+  function olive(x, y, s) { let p = `<path d="M${f(x)} ${f(y)} Q${f(x - s * .05)} ${f(y - s * .4)} ${f(x + s * .02)} ${f(y - s * .7)}" class="gh-trunk" stroke-width="${f(s * .06)}"/>`; let lv = ''; for (let i = 0; i < 22; i++) { const cx = x + R(-s * .4, s * .4), cy = y - s * .75 + R(-s * .25, s * .2); lv += EL(cx, cy, s * .1, s * .035, R(-40, 40)); } return p + `<path d="${lv}" class="gh-olive"/>`; }
+  function lavender(x, y, s) { let p = ''; for (let i = 0; i < 9; i++) { const ex = x + R(-s * .3, s * .3), ey = y - s * R(.5, .8); p += `<path d="M${f(x)} ${f(y)} L${f(ex)} ${f(ey)}" class="gh-stem" stroke-width="1.4"/>`; let fl = ''; for (let k = 0; k < 4; k++) fl += EL(ex, ey + k * 5, 3); p += `<path d="${fl}" class="gh-lav"/>`; } return p; }
   function pot(x, y, s, cls = 'gh-pot') { return `<path d="M${f(x - s * .5)} ${f(y - s * .6)} L${f(x + s * .5)} ${f(y - s * .6)} L${f(x + s * .38)} ${f(y)} L${f(x - s * .38)} ${f(y)}Z" class="${cls}"/><rect x="${f(x - s * .56)}" y="${f(y - s * .68)}" width="${f(s * 1.12)}" height="${f(s * .14)}" rx="3" class="${cls}"/>`; }
-  function orchid(x, y, s) { let p = `<path d="M${f(x)} ${f(y)} Q${f(x + s * .1)} ${f(y - s * .7)} ${f(x + s * .4)} ${f(y - s * .75)}" class="gh-stem" stroke-width="1.6"/>`; for (let k = 0; k < 4; k++) { const t = .45 + k * .17, fx = x + s * .4 * t * t + s * .05, fy = y - s * .75 * Math.sqrt(t); for (let q = 0; q < 5; q++) { const a = q * 72 * Math.PI / 180; p += `<ellipse cx="${f(fx + Math.cos(a) * 6)}" cy="${f(fy + Math.sin(a) * 6)}" rx="6" ry="4" transform="rotate(${q * 72} ${f(fx + Math.cos(a) * 6)} ${f(fy + Math.sin(a) * 6)})" class="gh-orchid"/>`; } } return p; }
+  function orchid(x, y, s) { let p = `<path d="M${f(x)} ${f(y)} Q${f(x + s * .1)} ${f(y - s * .7)} ${f(x + s * .4)} ${f(y - s * .75)}" class="gh-stem" stroke-width="1.6"/>`; let fl = ''; for (let k = 0; k < 4; k++) { const t = .45 + k * .17, fx = x + s * .4 * t * t + s * .05, fy = y - s * .75 * Math.sqrt(t); for (let q = 0; q < 5; q++) { const a = q * 72 * Math.PI / 180; fl += EL(fx + Math.cos(a) * 6, fy + Math.sin(a) * 6, 6, 4, q * 72); } } return p + `<path d="${fl}" class="gh-orchid"/>`; }
   function reeds(x, y, s) { let p = ''; for (let i = 0; i < 9; i++) { const ex = x + R(-s * .25, s * .25); p += `<path d="M${f(x + R(-8, 8))} ${f(y)} Q${f(ex)} ${f(y - s * .6)} ${f(ex + R(-12, 12))} ${f(y - s * R(.7, 1))}" class="gh-frond gh-sl3" stroke-width="3"/>`; } return p; }
   function lily(x, y, s) { return `<path d="M${f(x)} ${f(y)} m${f(s)} 0 a${f(s)} ${f(s * .35)} 0 1 1 ${f(-s * .2)} ${f(-s * .25)} L${f(x)} ${f(y)}Z" class="gh-l1"/>` + (r() < .4 ? `<circle cx="${f(x + s * .3)}" cy="${f(y - s * .1)}" r="${f(s * .22)}" class="gh-lily"/>` : ''); }
 
@@ -272,7 +282,7 @@ export function makeScene(L) {
   g(`<g class="gh-glass">${frame.join('')}</g>`);
 
   // concrete terraces with plants pouring over the edges (brutal)
-  const vine = (x, y, len, c) => { const pts = []; for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([x + Math.sin(t * 6 + x) * 6, y + len * t]); } let v = `<path d="${P(pts)}" class="gh-stem" stroke-width="1.4"/>`; for (let k = 1; k <= 14; k++) { const [px, py] = pts[k]; v += `<ellipse cx="${f(px + (k % 2 ? 5 : -5))}" cy="${f(py)}" rx="7" ry="4.5" class="gh-${c}"/>`; } return v; };
+  const vine = (x, y, len, c) => { const pts = []; for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push([x + Math.sin(t * 6 + x) * 6, y + len * t]); } let v = `<path d="${P(pts)}" class="gh-stem" stroke-width="1.4"/>`; let lv = ''; for (let k = 1; k <= 14; k++) { const [px, py] = pts[k]; lv += EL(px + (k % 2 ? 5 : -5), py, 7, 4.5); } return v + `<path d="${lv}" class="gh-${c}"/>`; };
   if (L.roof === 'brutal') {
     let cb = '', vn = '';
     for (const side of [-1, 1]) for (let j = 0; j < 4; j++) {
