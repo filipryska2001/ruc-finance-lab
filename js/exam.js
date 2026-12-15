@@ -198,11 +198,11 @@ export function renderExam(app, opts) {
               <p class="muted small" id="handNote" hidden>${study ? 'This is the last problem. When you finish, you see your score and all the solutions on one page, and you can no longer change your answers.' : 'This is the last problem. When you hand in, the exam is graded and you can no longer change your answers.'}</p>
               <p class="muted small" id="leftTxt"></p></section>`}
           </div>
-          ${useNotes ? '<div class="rightcol">' : ''}<div class="panel right">
+          <div class="rightcol"><div class="panel right">
             <div class="sheethead"><h3>Spreadsheet</h3><div><button class="btn small ghost" id="clearBtn">Clear</button></div></div>
             <div id="sheet"></div>
             <p class="muted small">One spreadsheet for the whole exam. It stays the same when you move between problems. Start a formula with <code>=</code>. Type a few letters for function suggestions. While typing a formula, click another cell to insert its reference. Drag any corner ⤡ of this card to make the spreadsheet bigger, and the edges of the column letters or row numbers to resize them.</p>
-          </div>${useNotes ? `<div id="notesSlot">${notesHTML(noteKey(cur.slide))}</div></div>` : ''}
+          </div>${useNotes ? `<div id="notesSlot">${notesHTML(noteKey(cur.slide))}</div>` : ''}</div>
         </div>
       </div>
       ${study && !done ? '<dialog id="recapDlg" class="drawer" aria-label="Formulas"><div class="dlghead"><b id="recapTitle">Formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody" id="recapBody"></div></dialog>' : ''}`));

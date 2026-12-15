@@ -1009,6 +1009,8 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .notes { margin-top: 16px; padding: 0; position: relative; }
 .notes textarea { resize: none; }
 .rightcol > .notes { margin-top: 16px; }
+/* wide screens: the right column is its own scroll box (layout.js sets top + max-height). Padding + negative margin keep the corner grips and shadows visible. */
+.ownscroll { overflow: hidden auto; overscroll-behavior: contain; padding: 8px 10px 14px; margin: -8px -10px 0; scrollbar-width: thin; scrollbar-gutter: auto; }
 .notes summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 22px; font-weight: 600; border-radius: var(--radius); }
 .notes summary::-webkit-details-marker { display: none; }
 .notes summary::after { content: "+"; margin-left: 10px; color: var(--muted); font-weight: 400; font-size: 1.1rem; }
