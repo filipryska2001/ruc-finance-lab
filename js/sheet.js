@@ -554,6 +554,7 @@ export class SheetView {
       return;
     }
     this.clearRange();
+    this.clickEdit = ref; // clicked with the mouse: typing adds to what is there instead of wiping it
     this.anchor = ref; this.selDragging = true;
     document.documentElement.classList.add('sheetdrag');
   }
@@ -620,7 +621,7 @@ export class SheetView {
     inp.setAttribute('aria-label', 'Cell ' + ref);
     inp.addEventListener('focus', () => { this.dirty = false; this.select(ref, true); this.highlight(); });
     inp.addEventListener('mousedown', (e) => this.cellDown(e, ref));
-    inp.addEventListener('dblclick', () => { this.dirty = true; }); // like Excel: double-click edits inside the cell
+    inp.addEventListener('dblclick', () => { this.dirty = true; const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // like Excel: double-click edits inside the cell (caret at the end, no word selected that the next key would wipe)
     inp.addEventListener('keydown', (e) => this.typeOver(e, inp), true);
     inp.addEventListener('mouseenter', (e) => { if (!(e.buttons & 1)) return; if (this.dragging) this.dragTo(ref); else if (this.selDragging) this.setRange(this.anchor, ref); });
     inp.addEventListener('input', () => { this.dirty = true; this.clearAnts(); this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
@@ -699,8 +700,10 @@ export class SheetView {
   }
 
   // ---- Excel habits ----
-  // typing in a cell you just selected replaces what was there (Enter, F2 or a double-click edit inside it instead)
+  // typing in a cell you reached with the keyboard replaces what was there, like Excel;
+  // a cell you clicked on keeps its text and you type at the end (so going back to fix an answer never wipes it)
   typeOver(e, inp) {
+    if (this.clickEdit === inp.dataset.ref && !this.range) return;
     if (this.dirty || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || this.point) return;
     this.clearRange();
     inp.select();
@@ -1092,7 +1095,7 @@ export class SheetView {
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // while you are typing in a cell, left and right move the cursor in the text; otherwise they move between cells
     if (arrows[e.key] && e.shiftKey && (!this.dirty || e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); this.extend(...arrows[e.key]); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !this.dirty) { e.preventDefault(); this.clearAnts(); this.clearBlock(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !this.dirty && !(this.clickEdit === this.sel && !this.range)) { e.preventDefault(); this.clearAnts(); this.clearBlock(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !this.dirty) { e.preventDefault(); this.setRange('A1', refName(this.nc - 1, this.nr - 1)); return; }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !this.dirty && !this.inputs[this.sel].value.startsWith('=')) { e.preventDefault(); this.move(arrows[e.key][0], 0); return; }
     if (e.key === 'Enter') { e.preventDefault(); this.move(0, e.shiftKey ? -1 : 1); }
@@ -1150,7 +1153,7 @@ export class SheetView {
   }
 
   move(dc, dr) {
-    this.clearRange();
+    this.clearRange(); this.clickEdit = null;
     let [c, r] = splitRef(this.sel);
     // merged cells count as one cell: step out of the whole block, and land on a block's top-left cell
     const here = this.mergeAt(this.sel);
