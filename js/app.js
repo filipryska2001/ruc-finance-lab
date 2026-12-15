@@ -1217,6 +1217,9 @@ document.addEventListener('pointermove', (ev) => {
 // a double or triple click on an animal must not select the page text next to it (that opened Google Translate's
 // pop-up in Filip's Chrome), so a press on an animal never starts a text selection
 document.addEventListener('mousedown', (ev) => { if (ev.button === 0 && petTarget(ev)) ev.preventDefault(); });
+// the same while the pointer is swollen from a bee sting: no text selection anywhere until it is over (CSS does the
+// rest; this also catches browsers that start a word selection on a double click anyway)
+document.addEventListener('selectstart', (ev) => { if (document.documentElement.classList.contains('gh-nosel') && !ev.target.closest?.('input,textarea')) ev.preventDefault(); });
 document.addEventListener('click', (ev) => {
   const el = petTarget(ev); if (!el) return;
   if (document.documentElement.classList.contains('nomotion')) { toast('Turn the animations on (▶) to play with the animals.'); return; }
