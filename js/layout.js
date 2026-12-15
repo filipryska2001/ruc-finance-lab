@@ -96,15 +96,16 @@ export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
   const main = grid.closest('main');
   const root = document.documentElement;
   const fit = () => {
-    if (!grid.isConnected) { root.classList.remove('workview'); if (main) main.style.removeProperty('--workh'); return; }
+    if (!grid.isConnected) { root.classList.remove('workview'); if (main) { main.style.removeProperty('--workh'); main.style.removeProperty('--lw'); } return; }
     if (!wide() || !work) {
-      root.classList.remove('workview'); if (main) main.style.removeProperty('--workh');
+      root.classList.remove('workview'); if (main) { main.style.removeProperty('--workh'); main.style.removeProperty('--lw'); }
       panes.forEach((el) => { el.classList.remove('ownscroll'); el.style.maxHeight = ''; });
       // a normal scrolling page (e.g. the exam result): the spreadsheet follows you down and fits in the window
       if (wide() && sticky) { sticky.classList.add('ownscroll'); sticky.style.maxHeight = `${Math.max(240, window.innerHeight - 96)}px`; }
       return;
     }
     root.classList.add('workview');
+    { const v = load()[lwKey]; if (v) setLW(clampLW(v)); } // own exercise width (also after the window changed size)
     panes.forEach((el) => el.classList.add('ownscroll'));
     if (window.scrollY) window.scrollTo(0, 0);
     const bar = document.getElementById('fbbar'); // the answer bar at the bottom of practice pages covers the window's bottom
@@ -112,6 +113,35 @@ export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
     const top = main ? main.getBoundingClientRect().top : 76;
     if (main) main.style.setProperty('--workh', `${Math.max(320, window.innerHeight - top - bh)}px`);
   };
+  // drag edge between the exercise and the spreadsheet: drag it to make the exercise wider or narrower,
+  // like the edge of a column in Excel. Double-click goes back to the normal width. Remembered per kind.
+  const lwKey = `${kind}LeftW`;
+  const setLW = (px) => { if (!main) return; if (px) main.style.setProperty('--lw', `${Math.round(px)}px`); else main.style.removeProperty('--lw'); };
+  const clampLW = (px) => { const w = main ? main.clientWidth - 32 : window.innerWidth; return Math.max(260, Math.min(px, w - 340)); };
+  const trackW = () => parseFloat(getComputedStyle(main).gridTemplateColumns) || left.getBoundingClientRect().width; // the exercise column's width in px
+  if (left && main) {
+    if (lay[lwKey]) setLW(clampLW(lay[lwKey]));
+    const sp = document.createElement('div');
+    sp.className = 'colsplit'; sp.tabIndex = 0; sp.setAttribute('role', 'separator'); sp.setAttribute('aria-orientation', 'vertical');
+    sp.setAttribute('aria-label', 'Drag to change the width of the exercise'); sp.title = 'Drag to make the exercise wider or narrower. Double-click to reset.';
+    grid.appendChild(sp);
+    const store = (px) => { const l = load(); if (px) l[lwKey] = Math.round(px); else delete l[lwKey]; save(l); };
+    sp.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); sp.setPointerCapture(ev.pointerId); root.classList.add('dragcol');
+      const x0 = ev.clientX, w0 = trackW();
+      let w = w0;
+      const move = (e) => { w = clampLW(w0 + e.clientX - x0); setLW(w); };
+      const up = () => { sp.removeEventListener('pointermove', move); root.classList.remove('dragcol'); store(w); };
+      sp.addEventListener('pointermove', move);
+      sp.addEventListener('pointerup', up, { once: true });
+      sp.addEventListener('pointercancel', up, { once: true });
+    });
+    sp.addEventListener('dblclick', () => { setLW(0); store(0); });
+    sp.addEventListener('keydown', (e) => { // arrow keys move the edge too
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); const w = clampLW(trackW() + (e.key === 'ArrowRight' ? 20 : -20)); setLW(w); store(w);
+    });
+  }
   // nothing may scroll the page itself in the work view (e.g. "Show solution" jumping to the solution)
   const onScroll = () => {
     if (!grid.isConnected) { window.removeEventListener('scroll', onScroll); return; }

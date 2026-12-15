@@ -1030,9 +1030,18 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
    and the formulas drawer (right) each scroll on their own. main becomes a grid; .exgrid/.exwork step aside (display: contents). */
 html.workview { overflow: hidden; }
 html.workview .foot { display: none; }
-html.workview main#app, html.workview body.hasbar main#app { display: grid; grid-template-columns: min(450px, 36%) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 20px; align-content: start; height: var(--workh, calc(100vh - 76px)); max-width: none; margin-left: 0; margin-right: 0; padding: 0 16px 0 16px; overflow: hidden; }
+html.workview main#app, html.workview body.hasbar main#app { display: grid; grid-template-columns: var(--lw, min(450px, 36%)) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 20px; align-content: start; height: var(--workh, calc(100vh - 76px)); max-width: none; margin-left: 0; margin-right: 0; padding: 0 16px 0 16px; overflow: hidden; }
 @media (min-width: 1200px) { html.workview body.drawer-open main#app { margin-right: 470px; } }
-html.workview main#app:has(.examgrid) { grid-template-columns: min(560px, 40%) minmax(0, 1fr); }
+html.workview main#app:has(.examgrid) { grid-template-columns: var(--lw, min(560px, 40%)) minmax(0, 1fr); }
+/* drag edge between the exercise and the spreadsheet (like a column edge in Excel); double-click = default width */
+.colsplit { display: none; }
+html.workview .colsplit { display: block; grid-column: 1; grid-row: 1 / -1; justify-self: end; width: 14px; margin-right: -17px; z-index: 6; cursor: col-resize; touch-action: none; position: relative; }
+html.workview .colsplit::after { content: ""; position: absolute; left: 6px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
+html.workview .colsplit::before { content: ""; position: absolute; left: 5px; top: calc(50% - 28px); width: 4px; height: 56px; border-radius: 4px; background: var(--line); transition: background .15s; }
+html.workview .colsplit:hover::before, html.dragcol .colsplit::before { background: var(--sage); }
+html.workview .colsplit:hover::after, html.workview .colsplit:focus-visible::after, html.dragcol .colsplit::after { background: var(--sage); }
+html.workview .colsplit:focus-visible { outline: none; }
+html.dragcol, html.dragcol * { cursor: col-resize !important; user-select: none !important; }
 /* keep the header above the spreadsheet short, so the sheet keeps room on a laptop with the formulas open */
 html.workview .exstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 html.workview .exstrip .exdot { flex: 1 0 auto; }
