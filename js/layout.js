@@ -85,12 +85,27 @@ export function wireLayout(grid, kind = 'practice') {
   notesGrips();
   new MutationObserver(() => { if (grid.isConnected) notesGrips(); }).observe(grid, { childList: true, subtree: true });
 
-  // the right column follows you down the page; if it is taller than the window, it scrolls until its bottom shows, then stays
+  // the right column (spreadsheet + notes) stays in place and scrolls on its own: on a small screen, scrolling
+  // with the mouse over the spreadsheet side moves only that side, and scrolling over the question moves only the question
   const fit = () => {
     if (!sticky) return;
-    const h = sticky.offsetHeight;
-    sticky.style.top = `${Math.min(84, window.innerHeight - h - 16)}px`;
+    if (!wide()) { sticky.classList.remove('ownscroll'); sticky.style.top = ''; sticky.style.maxHeight = ''; return; }
+    const top = 84;
+    const bar = document.getElementById('fbbar'); // the answer bar at the bottom of practice pages covers the window's bottom
+    const bh = bar ? bar.getBoundingClientRect().height : 0;
+    sticky.classList.add('ownscroll');
+    sticky.style.top = `${top}px`;
+    // measured from where the column starts on screen now, so its bottom (and the end of the spreadsheet) is always reachable,
+    // also at the top of the page before it starts to stick
+    const now = Math.max(top, sticky.parentElement.getBoundingClientRect().top);
+    sticky.style.maxHeight = `${Math.max(240, window.innerHeight - now - bh - 12)}px`;
   };
+  let raf = 0;
+  const onScroll = () => {
+    if (!grid.isConnected) { window.removeEventListener('scroll', onScroll); return; }
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
   const ro = new ResizeObserver(fit);
   ro.observe(grid); if (sticky) ro.observe(sticky);
   const onResize = () => { if (!grid.isConnected) { window.removeEventListener('resize', onResize); return; } applyGrow(grow); fit(); };
