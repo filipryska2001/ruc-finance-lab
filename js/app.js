@@ -1138,6 +1138,7 @@ function openSettings() {
 // ---------- router ----------
 function route() {
   document.body.classList.remove('hasbar');
+  document.documentElement.classList.remove('workview');
   document.onkeydown = null;
   pageKeys = {};
   document.body.classList.remove('drawer-open');

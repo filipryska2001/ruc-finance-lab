@@ -1010,8 +1010,24 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 .notes textarea { resize: none; }
 .rightcol > .notes { margin-top: 16px; }
 /* wide screens: the right column is its own scroll box (layout.js sets top + max-height). Padding + negative margin keep the corner grips and shadows visible. */
-.exgrid > .left.ownscroll { position: sticky; }
-.ownscroll { overflow: hidden auto; overscroll-behavior: contain; padding: 8px 10px 14px; margin: -8px -10px 0; scrollbar-width: thin; scrollbar-gutter: auto; }
+/* Work view (wide screens, layout.js): the page never scrolls; the exercise (left), the title + spreadsheet (middle)
+   and the formulas drawer (right) each scroll on their own. main becomes a grid; .exgrid/.exwork step aside (display: contents). */
+html.workview { overflow: hidden; }
+html.workview .foot { display: none; }
+html.workview main#app, html.workview body.hasbar main#app { display: grid; grid-template-columns: min(450px, 34vw) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 20px; align-content: start; height: var(--workh, calc(100vh - 76px)); max-width: none; margin-left: 0; margin-right: 0; padding: 0 16px 0 16px; overflow: hidden; }
+@media (min-width: 1200px) { html.workview body.drawer-open main#app { margin-right: 470px; } }
+html.workview main#app:has(.examgrid) { grid-template-columns: min(560px, 40vw) minmax(0, 1fr); }
+html.workview main#app > * { grid-column: 2; min-width: 0; }
+html.workview main#app .exgrid, html.workview main#app .exwork { display: contents; }
+html.workview .exgrid > .left { grid-column: 1; grid-row: 1 / -1; padding-top: 12px; }
+html.workview .exgrid > .rightcol { grid-column: 2; grid-row: -2 / -1; position: relative; top: auto !important; max-height: none !important; margin-top: 10px; }
+html.workview .reportrow { grid-column: 2; text-align: right; margin: 0; }
+html.workview main#app > .crumbs { padding-top: 12px; }
+html.workview .exhead { margin-top: 2px; }
+html.workview .exhead h1 { font-size: clamp(1.35rem, 2.1vw, 2.3rem); }
+html.workview .expause { grid-column: 1 / -1; }
+.ownscroll { overflow: hidden auto; overscroll-behavior: contain; padding: 0 10px 16px; margin-left: -10px; margin-right: -10px; scrollbar-width: thin; min-height: 0; }
+dialog.drawer { overscroll-behavior: contain; }
 .notes summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 22px; font-weight: 600; border-radius: var(--radius); }
 .notes summary::-webkit-details-marker { display: none; }
 .notes summary::after { content: "+"; margin-left: 10px; color: var(--muted); font-weight: 400; font-size: 1.1rem; }

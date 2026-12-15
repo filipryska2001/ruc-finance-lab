@@ -8,7 +8,7 @@ const save = (v) => { try { localStorage.setItem(LKEY, JSON.stringify(v)); } cat
 const wide = () => window.matchMedia('(min-width: 981px)').matches;
 
 // grid: the .exgrid element. kind: 'practice' or 'exam' (they keep their own column widths)
-export function wireLayout(grid, kind = 'practice') {
+export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
   if (!grid) return;
   const sticky = grid.querySelector(':scope > .rightcol') || grid.querySelector(':scope > .panel.right');
   const lay = load();
@@ -24,7 +24,7 @@ export function wireLayout(grid, kind = 'practice') {
   };
   const applyGrow = (want) => {
     grid.style.marginLeft = ''; grid.style.marginRight = '';
-    if (!wide()) return 0;
+    if (!wide() || (work && grid.isConnected)) return 0;
     const n = natural();
     const vw = document.documentElement.clientWidth - (document.body.classList.contains('drawer-open') && window.innerWidth >= 1200 ? 470 : 0);
     const roomL = Math.max(0, n.left - 16), roomR = Math.max(0, vw - 16 - n.right);
@@ -85,43 +85,33 @@ export function wireLayout(grid, kind = 'practice') {
   notesGrips();
   new MutationObserver(() => { if (grid.isConnected) notesGrips(); }).observe(grid, { childList: true, subtree: true });
 
-  // both columns stay in place and scroll on their own, like the formulas drawer: scrolling with the mouse over the
-  // spreadsheet side moves only that side, and scrolling over the question side moves only the questions
+  // Work view (wide screens): the page itself never scrolls. Three parts sit side by side and each scrolls on its own:
+  // the exercise on the left (top to bottom), the title + spreadsheet in the middle, the formulas drawer on the right.
+  // The title moves above the spreadsheet with CSS only (html.workview: main becomes a grid, .exgrid/.exwork use
+  // display: contents), so nothing in the page is moved around.
   const left = grid.querySelector(':scope > .left');
   const panes = [left, sticky].filter(Boolean);
+  const main = grid.closest('main');
+  const root = document.documentElement;
   const fit = () => {
-    if (!panes.length) return;
-    if (!wide()) { panes.forEach((el) => { el.classList.remove('ownscroll'); el.style.top = ''; el.style.maxHeight = ''; }); grid.style.paddingBottom = ''; return; }
-    const top = 84;
+    if (!grid.isConnected) { root.classList.remove('workview'); return; }
+    if (!wide() || !work) {
+      root.classList.remove('workview');
+      panes.forEach((el) => el.classList.remove('ownscroll'));
+      return;
+    }
+    root.classList.add('workview');
+    panes.forEach((el) => el.classList.add('ownscroll'));
+    if (window.scrollY) window.scrollTo(0, 0);
     const bar = document.getElementById('fbbar'); // the answer bar at the bottom of practice pages covers the window's bottom
     const bh = bar ? bar.getBoundingClientRect().height : 0;
-    // measured from where the columns start on screen now, so their bottoms are always reachable,
-    // also at the top of the page before they start to stick
-    const now = Math.max(top, grid.getBoundingClientRect().top);
-    const mh = `${Math.max(240, window.innerHeight - now - bh - 12)}px`;
-    panes.forEach((el) => { el.classList.add('ownscroll'); el.style.top = `${top}px`; el.style.maxHeight = mh; });
-    // keep the page just long enough that the columns can always reach the top bar (the room is empty and below the window)
-    grid.style.paddingBottom = `${Math.max(0, now - top)}px`;
+    const top = main ? main.getBoundingClientRect().top : 76;
+    if (main) main.style.setProperty('--workh', `${Math.max(320, window.innerHeight - top - bh)}px`);
   };
-  // Scrolling down over a column first slides the page title away until the columns reach the top bar, then only that
-  // column scrolls. Scrolling up: the column goes back to its top first, then the title comes back.
-  const stuck = () => grid.getBoundingClientRect().top <= 85;
-  panes.forEach((el) => el.addEventListener('wheel', (e) => {
-    if (!el.classList.contains('ownscroll') || e.ctrlKey || !e.deltaY) return;
-    if (e.target.closest && e.target.closest('.gridwrap, .rbmenu, .suggest, textarea')) {
-      // the spreadsheet / notes scroll by themselves first; only take over once they can't move any more
-      const inner = e.target.closest('.gridwrap, .rbmenu, .suggest, textarea');
-      const can = e.deltaY > 0 ? inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1 : inner.scrollTop > 0;
-      if (can) return;
-    }
-    const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-    if (px > 0 && !stuck()) { e.preventDefault(); window.scrollBy(0, Math.min(px, grid.getBoundingClientRect().top - 84)); }
-    else if (px < 0 && el.scrollTop <= 0 && window.scrollY > 0) { e.preventDefault(); window.scrollBy(0, px); }
-  }, { passive: false }));
-  let raf = 0;
+  // nothing may scroll the page itself in the work view (e.g. "Show solution" jumping to the solution)
   const onScroll = () => {
     if (!grid.isConnected) { window.removeEventListener('scroll', onScroll); return; }
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); });
+    if (root.classList.contains('workview') && window.scrollY) window.scrollTo(0, 0);
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   const ro = new ResizeObserver(fit);
