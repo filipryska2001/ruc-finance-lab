@@ -7,8 +7,42 @@ const load = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; 
 const save = (v) => { try { localStorage.setItem(LKEY, JSON.stringify(v)); } catch (_) {} };
 const wide = () => window.matchMedia('(min-width: 981px)').matches;
 
+// Formulas drawer width: drag its left edge (like a column edge in Excel), double-click for the normal width.
+// Kept in rfl-layout-v1 as drawerW and set as --drw on <html>, which the drawer and the page margins use.
+const DRW = 460;
+const clampDW = (px) => Math.max(280, Math.min(px, window.innerWidth - 560));
+const drawerW = () => Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--drw')) || DRW, window.innerWidth * 0.92);
+const setDW = (px) => { if (px) document.documentElement.style.setProperty('--drw', `${Math.round(px)}px`); else document.documentElement.style.removeProperty('--drw'); };
+let wantDW = load().drawerW || 0, draggingDW = false;
+if (wantDW) setDW(clampDW(wantDW));
+function drawerSplit() {
+  if (document.querySelector('.drwsplit')) return;
+  const sp = document.createElement('div');
+  sp.className = 'drwsplit'; sp.tabIndex = 0; sp.setAttribute('role', 'separator'); sp.setAttribute('aria-orientation', 'vertical');
+  sp.setAttribute('aria-label', 'Drag to change the width of the formulas'); sp.title = 'Drag to make the formulas wider or narrower. Double-click to reset.';
+  document.body.appendChild(sp);
+  const store = (px) => { wantDW = px ? Math.round(px) : 0; const l = load(); if (wantDW) l.drawerW = wantDW; else delete l.drawerW; save(l); };
+  sp.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); sp.setPointerCapture(ev.pointerId); document.documentElement.classList.add('dragcol'); draggingDW = true;
+    const x0 = ev.clientX, w0 = drawerW(); let w = w0;
+    const move = (e) => { w = clampDW(w0 - (e.clientX - x0)); setDW(w); window.dispatchEvent(new Event('resize')); };
+    const up = () => { sp.removeEventListener('pointermove', move); document.documentElement.classList.remove('dragcol'); draggingDW = false; store(w); };
+    sp.addEventListener('pointermove', move);
+    sp.addEventListener('pointerup', up, { once: true });
+    sp.addEventListener('pointercancel', up, { once: true });
+  });
+  sp.addEventListener('dblclick', () => { setDW(0); store(0); window.dispatchEvent(new Event('resize')); });
+  sp.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); const w = clampDW(drawerW() + (e.key === 'ArrowLeft' ? 20 : -20)); setDW(w); store(w); window.dispatchEvent(new Event('resize'));
+  });
+  // a smaller window: keep the saved width but fit it (never while dragging)
+  window.addEventListener('resize', () => { if (!draggingDW && wantDW) setDW(clampDW(wantDW)); });
+}
+
 // grid: the .exgrid element. kind: 'practice' or 'exam' (they keep their own column widths)
 export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
+  drawerSplit();
   if (!grid) return;
   // the formulas drawer may be gone after a redraw (e.g. the exam result page): don't keep its room
   if (!document.querySelector('dialog.drawer[open], dialog#recapDlg[open]')) document.body.classList.remove('drawer-open');
@@ -28,7 +62,7 @@ export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
     grid.style.marginLeft = ''; grid.style.marginRight = '';
     if (!wide() || (work && grid.isConnected)) return 0;
     const n = natural();
-    const vw = document.documentElement.clientWidth - (document.body.classList.contains('drawer-open') && window.innerWidth >= 1200 ? 470 : 0);
+    const vw = document.documentElement.clientWidth - (document.body.classList.contains('drawer-open') && window.innerWidth >= 1200 ? drawerW() + 10 : 0);
     const roomL = Math.max(0, n.left - 16), roomR = Math.max(0, vw - 16 - n.right);
     const g = Math.max(0, Math.min(want, roomL + roomR));
     // grow evenly on both sides (the question slides left, the sheet's right edge follows the mouse); when one side runs out of room, use the other

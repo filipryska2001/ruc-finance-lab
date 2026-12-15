@@ -693,10 +693,10 @@ table.grid td.refhl input { cursor: cell; }
 @keyframes toastin { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
 
 /* formulas side panel */
-dialog.drawer { position: fixed; inset: 66px 0 0 auto; margin: 0; height: calc(100vh - 66px); max-height: none; width: min(460px, 92vw); max-width: none; border-radius: 0; border-width: 0 0 0 1px; padding: 0 24px 24px; overflow: auto; z-index: 50; box-shadow: -16px 0 40px rgba(0,0,0,.12); animation: slidein .25s cubic-bezier(.2,.8,.2,1); }
+dialog.drawer { position: fixed; inset: 66px 0 0 auto; margin: 0; height: calc(100vh - 66px); max-height: none; width: min(var(--drw, 460px), 92vw); max-width: none; border-radius: 0; border-width: 0 0 0 1px; padding: 0 24px 24px; overflow: auto; z-index: 50; box-shadow: -16px 0 40px rgba(0,0,0,.12); animation: slidein .25s cubic-bezier(.2,.8,.2,1); }
 dialog.drawer .dlghead { top: 0; background: var(--paper); padding: 16px 0 10px; border-bottom: 1px solid var(--line2); margin-bottom: 8px; z-index: 1; }
 @keyframes slidein { from { transform: translateX(40px); opacity: 0; } }
-@media (min-width: 1200px) { body.drawer-open main, body.drawer-open .fbin { margin-right: 470px; } body.drawer-open main { max-width: none; margin-left: 0; } }
+@media (min-width: 1200px) { body.drawer-open main, body.drawer-open .fbin { margin-right: calc(var(--drw, 460px) + 10px); } body.drawer-open main { max-width: none; margin-left: 0; } }
 
 /* small dialogs: shortcuts, settings */
 dialog.smalldlg { max-width: 560px; }
@@ -1031,7 +1031,7 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 html.workview { overflow: hidden; }
 html.workview .foot { display: none; }
 html.workview main#app, html.workview body.hasbar main#app { display: grid; grid-template-columns: var(--lw, min(450px, 36%)) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 20px; align-content: start; height: var(--workh, calc(100vh - 76px)); max-width: none; margin-left: 0; margin-right: 0; padding: 0 16px 0 16px; overflow: hidden; }
-@media (min-width: 1200px) { html.workview body.drawer-open main#app { margin-right: 470px; } }
+@media (min-width: 1200px) { html.workview body.drawer-open main#app { margin-right: calc(var(--drw, 460px) + 10px); } }
 html.workview main#app:has(.examgrid) { grid-template-columns: var(--lw, min(560px, 40%)) minmax(0, 1fr); }
 /* drag edge between the exercise and the spreadsheet (like a column edge in Excel); double-click = default width */
 .colsplit { display: none; }
@@ -1041,6 +1041,13 @@ html.workview .colsplit::before { content: ""; position: absolute; left: 5px; to
 html.workview .colsplit:hover::before, html.dragcol .colsplit::before { background: var(--sage); }
 html.workview .colsplit:hover::after, html.workview .colsplit:focus-visible::after, html.dragcol .colsplit::after { background: var(--sage); }
 html.workview .colsplit:focus-visible { outline: none; }
+/* drag edge on the left side of the formulas drawer (same feel as the exercise edge) */
+.drwsplit { display: none; position: fixed; top: 66px; bottom: 0; right: calc(min(var(--drw, 460px), 92vw) - 7px); width: 14px; z-index: 55; cursor: col-resize; touch-action: none; }
+body.drawer-open .drwsplit { display: block; }
+.drwsplit::before { content: ""; position: absolute; left: 5px; top: calc(50% - 28px); width: 4px; height: 56px; border-radius: 4px; background: var(--line); transition: background .15s; }
+.drwsplit::after { content: ""; position: absolute; left: 6px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
+.drwsplit:hover::before, html.dragcol .drwsplit::before, .drwsplit:hover::after, html.dragcol .drwsplit::after, .drwsplit:focus-visible::after { background: var(--sage); }
+.drwsplit:focus-visible { outline: none; }
 html.dragcol, html.dragcol * { cursor: col-resize !important; user-select: none !important; }
 /* keep the header above the spreadsheet short, so the sheet keeps room on a laptop with the formulas open */
 html.workview .exstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
