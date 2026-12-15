@@ -810,6 +810,10 @@ function sting(px, py, touch) {
   box.style.transform = `translate(${px}px, ${py}px)`;
   document.body.appendChild(box);
   if (!touch) H.classList.add('gh-stung');
+  // while it is swollen you cannot see where the real pointer is, so clicks often land next to text. No text may be
+  // selected until it is over (a double click on a word opened Google Translate's pop-up in Filip's Chrome)
+  H.classList.add('gh-nosel');
+  const sel = getSelection?.(); if (sel && !sel.isCollapsed && !document.activeElement?.matches?.('input,textarea')) sel.removeAllRanges();
   const move = (e) => { box.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; };
   window.addEventListener('pointermove', move, { passive: true });
   const q = (c) => box.querySelector(c), inner = box.firstElementChild, D = 6000, opt = { duration: D, easing: 'ease-in-out', fill: 'forwards' };
@@ -827,7 +831,7 @@ function sting(px, py, touch) {
   q('.gh-sthalo').animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(.8)', opacity: 1, offset: .1 }, { transform: 'scale(1.25)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: .6, offset: .85 }, { transform: 'scale(.6)', opacity: 0 }], opt);
   q('.gh-stflush').animate([{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: .9, offset: .6 }, { opacity: 0 }], opt);
   q('.gh-stinger').animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .5 }, { transform: 'translate(2px, 14px) rotate(70deg)', opacity: 0, offset: .62 }, { transform: 'translate(2px, 14px)', opacity: 0 }], opt);
-  stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung'); stung = null; }, D + 100);
+  stung = setTimeout(() => { window.removeEventListener('pointermove', move); box.remove(); H.classList.remove('gh-stung', 'gh-nosel'); stung = null; }, D + 100);
 }
 // A bee only stings when you keep bothering it: the first two clicks (each after its loop has finished) make it
 // circle, the third click in a row makes it dive at the pointer. No new sting while the pointer is still swollen.

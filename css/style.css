@@ -1120,6 +1120,7 @@ body { background-image: radial-gradient(1100px 520px at 72% -120px, var(--sun),
 @keyframes ghLzTail { 0%, 100% { transform: translateX(-10px) rotate(14deg) translateX(10px); } 50% { transform: translateX(-10px) rotate(-14deg) translateX(10px); } }
 /* bee sting: a copy of the pointer that swells up with a red, puffy spot at the tip, then shrinks back */
 html.gh-stung, html.gh-stung * { cursor: none !important; }
+html.gh-nosel, html.gh-nosel *:not(input):not(textarea) { -webkit-user-select: none !important; user-select: none !important; }
 .gh-sting { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: transform; }
 .gh-stingin { position: relative; left: -16px; top: -16px; transform-origin: 16px 16px; }
 .gh-stingin svg { display: block; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
