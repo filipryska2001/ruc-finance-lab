@@ -108,12 +108,24 @@ export function badAfter(raw, set, data, ref, ansRef) {
 // how far a repaired sheet is from the model: upstream cells that match no model step, plus parts of the
 // changed formulas whose value is no number the model reaches. A lucky repair (the answer comes out right
 // by chance) usually leaves such odd parts behind; the real fix does not.
+// a formula that cancels itself out, such as B2*B3/B2 (= B3): a repair that leads there is a lucky match
+export function cancels(tree, S) {
+  return nodes(tree).some(({ n }) => {
+    if (n.k !== 'bin' || (n.op !== '*' && n.op !== '/')) return false;
+    const v = S.ev(n); if (!isNum(v) || v === 0 || Math.abs(v) === 1) return false;
+    const ls = nodes(n).filter(({ n: q }) => q.k === 'ref');
+    const rs = new Set(); ls.forEach(({ n: q }) => rs.add(q.v));
+    // the same cell both multiplies and divides, and the part comes out as one of its own cells
+    return ls.length > rs.size && ls.some(({ n: q }) => same(S.ev(q), v, 1e-12));
+  });
+}
 export function dirtAfter(raw, set, data, ref, ansRef) {
   try {
     const S = new Sheet({ ...raw, ...set }), mvals = modelValues(data, ref), given = new Sheet(data);
     const gv = Object.keys(data).map((c) => given.num(c)).filter(isNum);
     const known = (v) => !isNum(v) || v === 0 || Math.abs(v) === 1 || gv.some((g) => same(g, v, 1e-12) || same(-g, v, 1e-12)) || mvals.some((q) => same(q, v) || same(-q, v));
     let d = badAfter(raw, set, data, ref, ansRef);
+    Object.keys(set).forEach((c) => { const t = ast(set[c]); if (t && cancels(t, S)) d += 3; });
     Object.keys(set).forEach((c) => { const t = ast(set[c]); if (!t) return; nodes(t).forEach(({ n }) => { if (n.k === 'ref' || n.k === 'num' || n.k === 'pct' || n.k === 'range' || n.k === 'empty' || n.k === 'str') return; if (!known(S.ev(n))) d++; }); });
     return d;
   } catch (_) { return 99; }
@@ -121,7 +133,7 @@ export function dirtAfter(raw, set, data, ref, ansRef) {
 
 // ---------- main ----------
 // ref: { cells, answers, names } from the exercise's reference sheet. cx: the context from diagnose.makeCx (labels).
-export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) {
+export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 * (globalThis.__XP_SLOW || 1) }) {
   const t0 = Date.now(), over = () => Date.now() - t0 > budgetMs;
   if (!ref || !ref.cells || !ref.answers || !ref.answers[ai] || !ansRef) return null;
   // the model sheet: the given data plus the model's cells
@@ -251,7 +263,9 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) 
           if (n.k === 'ref' && n.v !== c && chain.includes(n.v) && !m[n.v] && String(S.raw[n.v] ?? '')[0] === '=' && (!helperOk(S.num(n.v)) || idle(S, n.v, data, ref))) return;
           // the change covers up a wrong helper cell of the student's instead of fixing it there
           const hides = refsOf(n).some((x) => x !== c && chain.includes(x) && !m[x] && String(S.raw[x] ?? '')[0] === '=' && (!helperOk(S.num(x)) || idle(S, x, data, ref)) && !refsOf(node).includes(x));
-          out.push({ cell: c, depth: ci, path, s: n, p: node === p.node ? p : { ...p, node, size: size(node) }, typed: !!typed, hides, newTree: root ? put(root, path, node) : node });
+          const newTree = root ? put(root, path, node) : node;
+          if (root && cancels(newTree, S)) return;
+          out.push({ cell: c, depth: ci, path, s: n, p: node === p.node ? p : { ...p, node, size: size(node) }, typed: !!typed, hides, newTree });
         });
       });
     });
@@ -351,6 +365,12 @@ function describe(t, raw, cx, ref, M) {
         const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `take ${piece(st.other)} minus it`) : st.side === 'l' ? `raise it to the power ${piece(st.other)}` : `use it as the power`;
         return { kind: 'missing', text: `<b>${steps.length === 2 ? 'Two steps are' : 'Some steps are'} missing.</b> ${piece(s)} is only the start. Then you still need to: <ol>${steps.map((st) => `<li>${say(st)}</li>`).join('')}</ol>Together: ${code(p)}.` };
       }
+    }
+    // several steps too many: the model's piece sits deeper inside the student's piece
+    if (!pin && !sin && !leaf(s)) {
+      const inside = (big, d) => d <= 3 && big && (eq(big, p) && ser(big) !== ser(s) ? big : big.k === 'bin' ? inside(big.l, d + 1) || inside(big.r, d + 1) : big.k === 'fn' && big.args.length === 1 ? inside(big.args[0], d + 1) : null);
+      const core = inside(s, 0);
+      if (core && core !== s && (core.k === 'ref' || size(core) >= 2) && refsOf(s).length > refsOf(core).length) return { kind: 'extra', text: `<b>Steps too many.</b> In ${code(s)} only ${piece(core)} is needed here. The rest around it (${esc(ser(s).replace(ser(core), '…'))}) should not be there.` };
     }
     if (sin && sin.fn) return { kind: 'extra', text: `<b>One step too many.</b> This place needs ${piece(p)} as it is, without ${sin.fn} around it.` };
     if (sin) return { kind: 'extra', text: `<b>One step too many.</b> In ${code(s)} the part <code>${esc(s.op)} ${esc(ser(sin.other, 4))}</code> should not be there. This place needs only ${piece(p)}.` };
