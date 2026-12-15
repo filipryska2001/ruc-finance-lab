@@ -975,6 +975,7 @@ dialog.drawer[open] { animation: slidein .5s var(--spring); }
 
 /* leaderboard preview at the bottom of the home page */
 .lbhome { margin-top: 56px; }
+.lbhome .lbin:empty { min-height: 460px; } /* room for the leaderboard, which is drawn when you scroll near it */
 .lbprev { padding: 22px 28px; margin-top: 14px; }
 .lbprev .lbtable tr:last-child td { border-bottom: 0; }
 .lbprevjoin { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }

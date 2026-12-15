@@ -15,7 +15,7 @@ const lazyDone = {};
 const lazy = (k) => (lazyDone[k] ||= LAZY[k]().catch((e) => { delete lazyDone[k]; throw e; }));
 import { SITE } from './site.js';
 import { mountGreenhouse, syncCritters, animalAt, playWithAnimal, animalsMoving } from './greenhouse.js';
-import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview, lbPrefetch } from './leaderboard.js';
+import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLeaderboard, renderLbPreview } from './leaderboard.js';
 import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
 import { wireLayout } from './layout.js';
@@ -425,8 +425,15 @@ function wireHomeMotion() {
     track.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowRight') { ev.preventDefault(); go(cur() + 1); } if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(cur() - 1); } });
     sync();
   }
-  renderLbPreview(app.querySelector('.lbhome .lbin'));
+  // the leaderboard sits at the bottom of the page: it is fetched and drawn only when you scroll near it
+  lbObs?.disconnect();
+  const lbEl = app.querySelector('.lbhome .lbin');
+  if (lbEl && 'IntersectionObserver' in window) {
+    lbObs = new IntersectionObserver((ents) => { if (ents.some((en) => en.isIntersecting)) { lbObs.disconnect(); renderLbPreview(lbEl); } }, { rootMargin: '700px 0px' });
+    lbObs.observe(lbEl);
+  } else renderLbPreview(lbEl);
 }
+let lbObs = null;
 
 function renderHome() {
   setTitle('');
@@ -1302,8 +1309,16 @@ requestAnimationFrame(() => { try { mountGreenhouse(document.getElementById('gre
 const SPROUTS = ['cactus', 'calathea', 'fern', 'ivy', 'monstera', 'moss', 'snake', 'sprout', 'succulent', 'trail', 'vine-corner'];
 const warmUp = () => {
   SPROUTS.forEach((n) => { const im = new Image(); im.decoding = 'async'; im.src = `img/sprouts/${n}.svg`; });
-  if (!needsCourse(location.hash)) lbPrefetch();
   loadCourse().catch(() => {}).then(() => Object.keys(LAZY).forEach((k) => lazy(k).catch(() => {})));
 };
+// Pointing at a link (mouse over it, finger down on it, or Tab onto it) starts loading that page's files right away,
+// so they are usually there before the click is over, even if the background loading above has not finished yet.
+const hint = (ev) => {
+  const a = ev.target.closest?.('a[href^="#/"]'); if (!a) return;
+  const to = a.getAttribute('href');
+  if (needsCourse(to)) loadCourse().catch(() => {});
+  if (/^#\/exam/.test(to)) lazy('exam').catch(() => {});
+};
+['pointerover', 'touchstart', 'focusin'].forEach((t) => document.addEventListener(t, hint, { passive: true }));
 if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 2000 }); else setTimeout(warmUp, 1000);
 lbFlush(); // send points that were saved while offline
