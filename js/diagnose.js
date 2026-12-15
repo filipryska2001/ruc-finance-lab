@@ -34,7 +34,7 @@ export function ast(raw) {
 }
 const kids = (n) => (n.k === 'bin' ? [['l', n.l], ['r', n.r]] : n.k === 'neg' || n.k === 'pct' ? [['e', n.e]] : n.k === 'fn' ? n.args.map((a, i) => [i, a]) : []);
 // every node with its path and what it sits in (a function argument, the power of ^, ...)
-function nodes(root) {
+export function nodes(root) {
   const out = [];
   (function go(n, path, ctx) {
     out.push({ n, path, ctx });
@@ -48,7 +48,7 @@ function nodes(root) {
   })(root, [], { root: true });
   return out;
 }
-function put(n, path, nn) {
+export function put(n, path, nn) {
   if (!path.length) return nn;
   const [k, ...rest] = path;
   if (n.k === 'fn') { const args = n.args.slice(); args[k] = put(args[k], rest, nn); return { ...n, args }; }
@@ -73,7 +73,7 @@ export function refsOf(a) {
 }
 
 // a sheet that reuses parsed formulas (thousands of trial sheets are evaluated)
-class Trial extends SheetModel {
+export class Trial extends SheetModel {
   constructor(raw) { super(null); this.raw = raw; }
   value(ref, stack = new Set()) {
     if (ref in this.cache) return this.cache[ref];
@@ -182,7 +182,7 @@ export function makeCx({ raw, data, ansRef, a, targets, soft, text }) {
 }
 
 // the cells the answer is built from, deepest first
-function chainOf(raw, ansRef) {
+export function chainOf(raw, ansRef) {
   const out = [], seen = new Set();
   (function go(ref) {
     if (seen.has(ref) || raw[ref] === undefined) return; seen.add(ref);
@@ -327,6 +327,9 @@ function editsOf(cx, raw, opts = {}) {
       add('shift', 1.9, '=' + ser(ast(txt)), () => `<b>The formula points ${dirs}.</b> Every cell it uses is shifted by one. It should be <code>${esc(txt)}</code>. This often happens when a formula is copied or filled from the cell next to it: check each cell it points to.`);
     });
     all.forEach(({ n, path, ctx }) => {
+      // the digits of ROUND only say how many decimals to keep: never a place for a finance mistake
+      if (ctx.fn && /^ROUND/.test(ctx.fn.name) && ctx.direct && ctx.fn.args[1] === n) return;
+      if (n.k === 'fn' && /^ROUND(UP|DOWN)?$/.test(n.name) && n.args.length === 2) add('round', 0.9, mk(path, n.args[0]), () => `<b>Rounded too early.</b> ${n.name}(…, ${esc(ser(n.args[1]))}) cuts the number to ${esc(ser(n.args[1]))} decimals, and every later step then works with the cut number. Keep all decimals in your cells: use <code>${esc(ser(n.args[0]))}</code> without ${n.name}. Round only the number you write down at the end.`);
       const leaf = n.k === 'num' || n.k === 'ref' || (n.k === 'pct' && n.e.k === 'num');
       const v = n.k === 'range' || n.k === 'empty' ? NaN : E(n), role = ctx.direct ? roleName(ctx) : null, inFin = ctx.fn && FINS.includes(ctx.fn.name);
       const D = () => cx.say(n, raw);
