@@ -659,6 +659,8 @@ table.grid td.refhl input { cursor: cell; }
 .xp-good { border-left-color: var(--ok); }
 .xp-bad { border-left-color: var(--bad); }
 .xp-next { border-left-color: var(--near); }
+.xp-check { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 12%, transparent); font-size: .88rem; }
+.xp-bad li b:first-child { color: var(--ink); }
 
 /* ===== quality of life ===== */
 .searchbtn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--paper); color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }

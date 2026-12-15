@@ -4,6 +4,7 @@
 // Rule of the house: say less rather than guess. A cell is only called wrong when there is a concrete finding.
 import { SheetModel, parse, FUNC_HELP } from './sheet.js';
 import { esc, close, parseAnswer, candidates } from './core.js';
+import { makeCx, findFixes, ast as astOf, nf } from './diagnose.js';
 
 const FIN = ['PV', 'FV', 'PMT', 'NPER', 'RATE', 'NPV', 'IRR', 'EFFECT', 'NOMINAL'];
 const WHAT = {
@@ -22,7 +23,7 @@ function stepValue(v) {
   const m = String(v ?? '').replace(/−/g, '-').match(/^\s*(-?\d[\d,]*(?:\.\d+)?)(\s*%)?/);
   if (!m) return null;
   const dec = (m[1].split('.')[1] || '').length, pct = !!m[2];
-  return { value: parseFloat(m[1].replace(/,/g, '')) / (pct ? 100 : 1), tol: 0.6 * Math.pow(10, -dec) / (pct ? 100 : 1) };
+  return { value: parseFloat(m[1].replace(/,/g, '')) / (pct ? 100 : 1), tol: 0.6 * Math.pow(10, -dec) / (pct ? 100 : 1), sd: m[1].replace(/[^\d]/g, '').replace(/^0+/, '').length };
 }
 const near = (u, v, tol = 0) => Math.abs(u - v) <= Math.max(tol, 0.002 * Math.abs(v), 1e-9);
 
@@ -93,6 +94,60 @@ function argNotes(fn, mine, want) {
   return { notes: out, diff, idx, omit };
 }
 
+// ---- what a formula uses, in plain words ----
+function usesNote(cell, nameCell) {
+  const refs = [...new Set(refsOf(cell.ast))].slice(0, 6);
+  return `Your formula uses ${refs.map(nameCell).join(', ')}. Ask yourself: are these the numbers this step needs, and is each one in the right place?`;
+}
+
+// ---- error cells ----
+const KNOWN = Object.keys(FUNC_HELP);
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function errNotes(cell, model, cells) {
+  const e = cell.err, raw = cell.raw, notes = [];
+  // the error may come from a cell this formula points to
+  const from = cell.ast ? refsOf(cell.ast).map((r) => cells[r]).find((c) => c && c.err) : null;
+  if (from && from !== cell) return [`The error comes from cell <b>${from.ref}</b>, which this formula uses. Fix ${from.ref} first.`];
+  if (e === '#NAME?') {
+    const names = (raw.toUpperCase().match(/[A-Z][A-Z0-9.]*(?=\s*\()/g) || []).filter((n) => !KNOWN.includes(n));
+    const words = (raw.toUpperCase().match(/[A-Z]{2,}[A-Z0-9]*/g) || []).filter((n) => !KNOWN.includes(n) && !/^[A-Z]\d+$/.test(n));
+    const bad = names[0] || words[0];
+    if (bad) {
+      const best = KNOWN.map((k) => ({ k, d: lev(bad, k) })).sort((x, y) => x.d - y.d)[0];
+      notes.push(names.length ? `The sheet does not know the function <b>${esc(bad)}</b>.${best && best.d <= 2 ? ` Did you mean <b>${best.k}</b>? <code>${best.k}(${FUNC_HELP[best.k][0] || ''})</code>` : ' Check the spelling, or pick the function from the Formulas tab.'}` : `The sheet reads <b>${esc(bad)}</b> as a name it does not know. ${best && best.d <= 2 ? `Did you mean the function <b>${best.k}</b>? A function needs brackets: <code>${best.k}(…)</code>.` : 'Text cannot be used in a calculation. Point to a cell, like B2, or type a number.'}`);
+    } else notes.push('The sheet does not know a name in this formula. Check how the function is spelled.');
+  } else if (e === '#DIV/0!') {
+    const empty = cell.ast ? refsOf(cell.ast).filter((r) => model.raw[r] === undefined || model.raw[r] === '') : [];
+    notes.push(empty.length ? `The formula divides by an empty cell: <b>${empty.join(', ')}</b> has nothing in it. Check that you point to the right cell.` : 'The formula divides by zero. Check the cell or the part that you divide by: it gives 0.');
+  } else if (e === '#NUM!') {
+    const f = cell.ast ? fnsOf(cell.ast).find((q) => ['RATE', 'NPER', 'IRR'].includes(q.name)) : null;
+    const short = cell.ast ? fnsOf(cell.ast).find((q) => FUNC_HELP[q.name] && q.args.filter((x) => x && x.k !== 'empty').length < FUNC_HELP[q.name][0].split(',').filter((x) => !x.includes('[')).length) : null;
+    if (short) notes.push(`<b>${short.name}</b> is not finished. It needs these parts, with a comma between them: <code>${short.name}(${FUNC_HELP[short.name][0]})</code>. The parts in [ ] can be left out.`);
+    else if (f && f.name === 'IRR') notes.push('IRR needs both money you pay (a minus number) and money you receive (plus numbers) in its range. Start the range at year 0, where the amount you pay is a negative number.');
+    else if (f) {
+      const v = f.args.map((x) => evalNode(model, x)), idx = f.name === 'RATE' ? [1, 2, 3] : [1, 2, 3], nm = FUNC_HELP[f.name][0].split(',').map((x) => x.trim().replace(/[\[\]]/g, ''));
+      const money = idx.map((i) => ({ i, v: v[i] })).filter((q) => typeof q.v === 'number' && q.v !== 0);
+      if (money.length >= 2 && (money.every((q) => q.v > 0) || money.every((q) => q.v < 0))) notes.push(`All the amounts in ${f.name} have the same sign (${money.map((q) => `${nm[q.i]} = ${num(q.v)}`).join(', ')}). ${f.name} needs money going both ways: what you <b>pay</b> is a minus number and what you <b>receive</b> is a plus number. Put a minus in front of one of them, for example the ${nm[money[0].i]}.`);
+      else notes.push(`${f.name} cannot find an answer with these numbers. Check the sign of each amount (what you pay is minus, what you receive is plus) and that each number is in the right place: <code>${f.name}(${FUNC_HELP[f.name][0]})</code>.`);
+    } else notes.push('The sheet cannot work this out with these numbers. A square root or LN of a negative number is a common reason. Check the numbers that go into the function.');
+  } else if (e === '#CIRC!') notes.push('The formula points back to its own cell. A formula cannot use its own result.');
+  else if (e === '#VALUE!') notes.push('The formula uses a cell with text, or an empty place where a number is needed. Check every cell it points to.');
+  else if (e === '#REF!') notes.push('The formula points to a cell that does not exist. Check the cell names.');
+  else {
+    if (/\d,\d/.test(raw) && !/\d,\d{3}(?!\d)/.test(raw)) notes.push('Write decimals with a <b>point</b>: 0.05, not 0,05. In this sheet the comma splits the parts of a function.');
+    else if (/\d,\d{3}(?!\d)/.test(raw)) notes.push('Do not use a comma inside a big number: write 12000, not 12,000. The comma splits the parts of a function. For decimals, use a point: 0.05.');
+    else if (/[×÷]|\d\s*x\s*\d/i.test(raw)) notes.push('Use <code>*</code> to multiply and <code>/</code> to divide.');
+    else if (/[+\-*/^,(]\s*$/.test(raw)) notes.push('The formula stops too early. Something is missing at the end.');
+    else notes.push('The sheet cannot read this formula. Check the brackets and the commas.');
+  }
+  return notes;
+}
+
 // ---- main ----
 // ex: generated exercise, ai: index of the answer, model: the student's SheetModel, typed: text in the answer box, dataRaw: the given cells
 export function explain(ex, ai, model, typed, dataRaw) {
@@ -158,11 +213,41 @@ export function explain(ex, ai, model, typed, dataRaw) {
 
   // 4. what is already right
   const found = relevant.filter((c) => c !== myCp).map((c) => ({ c, cell: cellFor(c) })).filter((x) => x.cell);
-  if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
   const lastFound = relevant.reduce((mx, c, i) => (c !== myCp && cellFor(c) ? i : mx), -1);
   const missing = relevant.filter((c, i) => i > lastFound && !cellFor(c));
   const nextStep = missing[0] || myCp;
   const relFns = [...new Set(relevant.flatMap((c) => finNames(c.st.x)))];
+
+  // 4b. try small repairs of the student's own formulas: a finding counts only when the sheet then gives the right answer
+  let rep = null, cx = null;
+  try { cx = makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell ? ansCell.ref : '', a, targets: [], soft, text: '' }); } catch (_) { cx = null; }
+  const nameCell = (ref) => { try { return cx ? cx.cell(ref) : `<code>${ref}</code>`; } catch (_) { return `<code>${ref}</code>`; } };
+  if (ansCell && !hit(ansCell.v, myCp)) {
+    const targets = relevant.filter((c) => c !== myCp).map((c) => ({ value: c.value, tol: c.tol, exact: c.exact, text: c.ans !== undefined ? `“${esc(ex.answers[c.ans].label)}”` : short(c.st.t, 70), strong: (c.exact !== undefined || (c.sd || 0) >= 4) && !givenNums.some((g) => near(g, c.value, c.tol)) && Math.abs(c.value) > 1e-9 }));
+    try { rep = findFixes(makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, a, targets, soft, text: strip((ex.text || '') + ' ' + ex.steps.map((st) => st.t).join(' ')) })); } catch (_) { rep = null; }
+  }
+  const fixCard = (fs, title) => {
+    const f = fs[0], c = cells[f.ref], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
+    return `<div class="xp-bad"><b>${title}</b> cell <b>${f.ref}</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : ''}${was ? ` = ${was}` : ''}<ul>${fs.map((q) => `<li>${q.say()}</li>`).join('')}</ul></div>`;
+  };
+  if (rep && rep.done && rep.fixes.length) {
+    const fx = rep.fixes, k = fx.length, groups = [];
+    fx.forEach((f) => { const g = groups.find((q) => q[0].ref === f.ref); if (g) g.push(f); else groups.push([f]); });
+    const up = groups.filter((g) => g[0].ref !== ansCell.ref).map((g) => g[0].ref);
+    if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
+    if (k === 1) {
+      if (up.length) out.push(`<p>Your answer cell ${ansCell.ref} builds on ${up[0]}. The mistake is in ${up[0]}.</p>`);
+      out.push(fixCard(groups[0], 'Where it goes wrong:'));
+      out.push(`<p class="xp-check">✓ I tried this change on your own sheet. With it, ${ansCell.ref} gives the right answer.</p>`);
+    } else {
+      out.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}${groups.length === 1 ? `, both in the same formula` : ''}. Each one changes the result on its own, so the answer only comes out right when all of them are fixed. Take them one at a time.</p>`);
+      let no = 0;
+      groups.forEach((g) => { out.push(fixCard(g, g.length > 1 ? `Mistakes ${no + 1} and ${no + g.length} of ${k}:` : `Mistake ${no + 1} of ${k}:`)); no += g.length; });
+      out.push(`<p class="xp-check">✓ I tried these ${k} changes on your own sheet. With all of them, ${ansCell.ref} gives the right answer.</p>`);
+    }
+    return `<div class="xp" data-dx="fix${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
+  }
+  const sure = rep && rep.partial ? fixCard([rep.partial], 'One mistake I am sure about:') + `<p>With this change, ${rep.partial.ref} gives the value of the solution${rep.partial.target && rep.partial.target.text ? ` for: ${rep.partial.target.text}` : ''}. Something later is still different, so read on.</p>` : '';
 
   // 5. findings for one cell
   const inspect = (cell, isAns) => {
@@ -229,9 +314,11 @@ export function explain(ex, ai, model, typed, dataRaw) {
   const showCell = (c) => `cell <b>${c.ref}</b>${c.isF ? ` <code>${esc(c.raw)}</code>` : ''}${typeof c.v === 'number' ? ` = ${num(c.v)}` : ''}`;
   const stepBox = (title, cp) => `<div class="xp-next"><b>${title}</b> ${cp.ans !== undefined && cp.j >= 1000 ? esc(ex.answers[cp.ans].label) : cp.st.t}${cp.st.x ? ` <code>${esc(cp.st.x)}</code>` : ''}</div>`;
 
+  if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
+  if (sure) out.push(sure);
   if (errCell) {
     const e = errCell.err;
-    out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(errCell)} shows ${esc(e)}.<ul><li>${e === '#NAME?' ? 'Excel does not know a name in this formula. Check how the function is spelled.' : e === '#DIV/0!' ? 'The formula divides by zero or by an empty cell. Check that every cell it points to has a number.' : e === '#NUM!' ? 'The function cannot find an answer with these numbers. For RATE and IRR, the numbers must hold both money you pay (minus) and money you receive (plus). For IRR, the range must include the amount paid at the start (year 0).' : e === '#CIRC!' ? 'The formula points back to its own cell.' : 'The formula cannot be read. Check the brackets and the commas.'}</li>${errCell.isF ? bracketNotes(errCell.raw).map((x) => `<li>${x}</li>`).join('') : ''}</ul></div>`);
+    out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(errCell)} shows ${esc(e)}.<ul>${errNotes(errCell, model, cells).map((x) => `<li>${x}</li>`).join('')}${errCell.isF ? bracketNotes(errCell.raw).map((x) => `<li>${x}</li>`).join('') : ''}</ul></div>`);
     const mine = errCell.ast ? fnsOf(errCell.ast).map((f) => f.name) : [];
     const tg = (errCell === ansCell && finNames(myCp.st.x).some((f) => mine.includes(f)) && myCp) || nextStep;
     out.push(stepBox(tg === myCp ? 'How this step should look:' : 'The next step to work out:', tg));
@@ -240,10 +327,23 @@ export function explain(ex, ai, model, typed, dataRaw) {
     out.push(stepBox('The first step to work out:', relevant[0] || myCp));
   } else {
     const right = cellFor(myCp);
-    const early = ansCell && typeof ansCell.v === 'number' && !(ansCell.isF && bracketNotes(ansCell.raw).length) ? relevant.find((c) => c !== myCp && hit(ansCell.v, c)) : null;
+    const copyOf = ansCell && ansCell.isF && ansCell.ast ? (ansCell.ast.k === 'ref' ? ansCell.ast : (ansCell.ast.k === 'neg' || ansCell.ast.k === 'pct') && ansCell.ast.e && ansCell.ast.e.k === 'ref' ? ansCell.ast.e : null) : null;
+    const src0 = copyOf ? cells[copyOf.v] : null;
+    const strongCp = (c) => c !== myCp && (c.exact !== undefined || (c.sd || 0) >= 3) && !givenNums.some((g) => near(g, c.value, c.tol));
+    const early = ansCell && typeof ansCell.v === 'number' && !ansCell.isGiven && !(ansCell.isF && bracketNotes(ansCell.raw).length) ? relevant.find((c) => c !== myCp && hit(ansCell.v, c)) || cps.find((c) => strongCp(c) && hit(ansCell.v, c)) : null;
+    const mis = myValue !== null ? (a.mistakes || []).find((q) => close(myValue, q.value, a.kind) && q.msg) : null;
+    const nearMiss = myValue !== null && a.value !== 0 && Math.abs(myValue - a.value) <= 0.01 * Math.abs(a.value);
     if (early) {
-      out.push(`<p>Your cell <b>${ansCell.ref}</b> = ${num(ansCell.v)} is the right number for ${early.ans !== undefined ? `"${esc(ex.answers[early.ans].label)}"` : 'an earlier step'}. But this question asks for "${esc(a.label)}", and that is a different number.</p>`);
-      out.push(stepBox('The next step to work out:', nextStep));
+      const later = early.j > myCp.j;
+      out.push(`<p>Your cell <b>${ansCell.ref}</b> = ${num(ansCell.v)} is the right number for ${early.ans !== undefined ? `"${esc(ex.answers[early.ans].label)}"` : later ? `a later step (${short(early.st.t, 70)})` : `an earlier step (${short(early.st.t, 70)})`}. But this box asks for "${esc(a.label)}", and that is a different number.</p>${early.ans !== undefined ? '<p>Check that each result goes into the right answer box.</p>' : ''}`);
+      out.push(stepBox(later || nextStep === myCp ? 'What this box asks for:' : 'The next step to work out:', later ? myCp : nextStep));
+    } else if (ansCell && (ansCell.isGiven || (src0 && (src0.isGiven || !src0.isF)))) {
+      const g = ansCell.isGiven ? ansCell : src0;
+      out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(ansCell)}<ul><li>${ansCell.isGiven ? `This is ${typeof g.v === 'number' && cx && cx.label(g.ref, g.v) ? `the given number “${esc(cx.label(g.ref, g.v))}”` : 'a number from the question'}. Nothing is calculated yet.` : `This cell only copies ${nameCell(g.ref)}. Nothing is calculated yet.`}</li><li>The answer is not one of the given numbers. You have to work it out from them.</li></ul></div>`);
+      out.push(stepBox('The first step to work out:', nextStep));
+    } else if (nearMiss && !right) {
+      const hand = chain.filter((c) => c.isF && c.ast).flatMap((c) => { const o = []; walk(c.ast, (nd) => { if (nd.k === 'num' && !Number.isInteger(nd.v) && !givenNums.some((g) => near(g, nd.v) || near(g, nd.v / 100))) o.push({ c, v: nd.v }); }); return o; }).concat(chain.filter((c) => !c.isF && !c.isGiven && typeof c.v === 'number' && !Number.isInteger(c.v)).map((c) => ({ c, v: c.v })));
+      out.push(`<div class="xp-bad"><b>Very close:</b> your answer ${num(myValue)} is less than 1% away from the right one.<ul><li>The method looks right. A difference this small nearly always comes from <b>rounding</b> a number in the middle of the work.</li>${hand.length ? `<li>${hand.slice(0, 3).map((h) => `${num(h.v)} in ${h.c.ref}`).join(', ')} ${hand.length > 1 ? 'are numbers' : 'is a number'} typed by hand. If ${hand.length > 1 ? 'they are' : 'it is'} a rounded result, click the cell with the full result instead.</li>` : ansCell && !ansCell.isF ? '<li>You typed the answer as a number. Do the last step with a formula in the sheet, so that all decimals are kept.</li>' : '<li>Do not type results over by hand. Point to the cell with the result, so that all decimals are kept.</li>'}</ul></div>`);
     } else if (right && !ansCell) out.push(`<p>Your cell <b>${right.ref}</b> already holds the right value (${num(right.v)}). The number in the answer box is different. Press <b>← cell</b> to use the cell, or check how you typed it (decimals, % sign).</p>`);
     else {
       let hitCell = null, notes = [];
@@ -256,10 +356,13 @@ export function explain(ex, ai, model, typed, dataRaw) {
         const via = ansCell && hitCell !== ansCell ? `<p>Your answer cell ${ansCell.ref} uses ${hitCell.ref}, and that is where the problem starts.</p>` : '';
         out.push(`${via}<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(hitCell)}<ul>${notes.map((x) => `<li>${x}</li>`).join('')}</ul></div>`);
       } else if (ansCell && chain.length === 1 && ansCell.isF && refsOf(ansCell.ast).length) {
-        out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(ansCell)}<ul><li>The cells this formula points to are fine. So the mistake is in the formula itself: a wrong formula, a missing part, or the steps in the wrong order.</li><li>Compare it with the step below, part by part.</li></ul></div>`);
+        out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(ansCell)}<ul><li>The cells this formula points to are fine. So the mistake is in the formula itself.</li><li>${usesNote(ansCell, nameCell)}</li>${mis ? `<li><b>A likely reason:</b> ${mis.msg}</li>` : '<li>I tried many small changes to your formula (signs, brackets, swapped cells, a missing step). None of them gives the right answer. So this is likely a <b>different method</b> than the question needs, or a step is missing. Compare it with the step below, part by part.</li>'}</ul></div>`);
       } else if (ansCell && chain.length > 1) {
         const first = chain[0];
-        out.push(`<div class="xp-bad"><b>Where to look:</b> your answer cell ${ansCell.ref} uses ${chain.slice(0, -1).map((c) => c.ref).join(', ')}.<ul><li>I cannot tell if ${showCell(first)} is right, because it is not a step in my solution. Check this cell first.</li><li>If it is right, the mistake is in ${chain.length === 2 ? `the formula of ${ansCell.ref}` : 'the next cell that uses it'}.</li></ul></div>`);
+        const okIn = chain.length > 2 ? chain.slice(0, -1).map((c) => c.ref).join(', ') : first.ref;
+        const why = !first.isF ? `You typed ${num(first.v)} by hand in <b>${first.ref}</b>. This number is not in the question, and it is not a result in the solution. Where does it come from? If you worked it out yourself, do that with a formula in the sheet. Then I can check it.`
+          : `Start with ${showCell(first)}. ${refsOf(first.ast).length ? 'The cells it points to are fine, but its' : 'Its'} result is not a number that the solution reaches. So the first mistake is most likely in this formula.`;
+        out.push(`<div class="xp-bad"><b>Where to look:</b> your answer cell ${ansCell.ref} builds on ${okIn}.<ul><li>${why}</li><li>Compare it with the step below. When this cell is right, press Check again. If the answer is still wrong, Explain will point to the next place.</li></ul></div>`);
       } else if (ansCell && !ansCell.isF) {
         out.push(`<div class="xp-bad"><b>Where to look:</b> ${showCell(ansCell)} is a typed number, so I cannot see how you got it.<ul><li>Do the calculation with a formula in the sheet (start with <code>=</code>). Then each step can be checked.</li></ul></div>`);
       } else if (!ansCell) {
@@ -267,11 +370,12 @@ export function explain(ex, ai, model, typed, dataRaw) {
       } else {
         out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(ansCell)}<ul><li>This does not match the solution. Compare it with the step below, part by part.</li></ul></div>`);
       }
+      if (mis && !(!hitCell && ansCell && chain.length === 1 && ansCell.isF && refsOf(ansCell.ast).length)) out.push(`<p><b>A likely reason:</b> ${mis.msg}</p>`);
       const shares = ansCell && ansCell.ast && finNames(myCp.st.x).some((f) => fnsOf(ansCell.ast).some((q) => q.name === f));
       const tgt = hitCell && hitCell !== ansCell && !notes.source ? nextStep : missing.length <= 1 || shares ? myCp : nextStep;
       out.push(stepBox(tgt === myCp ? 'How this step should look:' : 'The next step to work out:', tgt));
       if (tgt !== myCp && missing.length > 2 && ansCell && chain.length === 1) out.push(`<p class="muted small">Tip: the solution reaches this answer in ${relevant.length} steps. Put each step in its own cell. Then it is easy to see which one goes wrong.</p>`);
     }
   }
-  return `<div class="xp"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">${myValue !== null ? `Your answer: ${a.kind === 'pct' ? (myValue * 100).toFixed(2) + '%' : num(myValue)}. ` : ''}This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
+  return `<div class="xp" data-dx="${sure ? 'partial' : 'old'}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">${myValue !== null ? `Your answer: ${a.kind === 'pct' ? (myValue * 100).toFixed(2) + '%' : num(myValue)}. ` : ''}This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
 }

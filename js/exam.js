@@ -229,7 +229,8 @@ export function renderExam(app, opts) {
       if (m) {
         const v = view.valueOf(m[1] + m[2]);
         if (typeof v === 'number') return { v, pct: false };
-        return { error: `Cell ${m[1].toUpperCase()}${m[2]} does not contain a number.` };
+        if (v && v.error) return { error: `Cell ${m[1].toUpperCase()}${m[2]} shows ${v.error}, so there is no number yet. Press “Explain my mistake” to see why.`, cellErr: true };
+      return { error: `Cell ${m[1].toUpperCase()}${m[2]} does not contain a number.` };
       }
       return parseAnswer(t);
     };
@@ -343,7 +344,7 @@ export function renderExam(app, opts) {
                 row.classList.add(res.ok ? 'ok' : 'bad'); if (res.near) row.classList.add('near');
                 row.querySelector('.fb').innerHTML = res.msg;
                 if (res.ok) { right++; return; }
-                if (res.empty) return;
+                if (res.empty && !res.cellErr) return;
                 const btn = document.createElement('button');
                 btn.type = 'button'; btn.className = 'btn small ghost xpbtn'; btn.textContent = 'Explain my mistake';
                 btn.onclick = async () => {
