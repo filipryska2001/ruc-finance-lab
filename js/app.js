@@ -1217,6 +1217,16 @@ document.addEventListener('pointermove', (ev) => {
 // a double or triple click on an animal must not select the page text next to it (that opened Google Translate's
 // pop-up in Filip's Chrome), so a press on an animal never starts a text selection
 document.addEventListener('mousedown', (ev) => { if (ev.button === 0 && petTarget(ev)) ev.preventDefault(); });
+// quick double or triple clicks (on buttons, labels, headings, the greenhouse around the page...) must not select
+// text either: Chrome then shows Google Translate's pop-up (Filip). A double or triple click only selects words in
+// the text people read and copy: the problem, answers boxes, hints, solutions, notes, formulas and the spreadsheet.
+// Selecting by dragging still works everywhere.
+const READ_TEXT = 'input,textarea,select,[contenteditable],table.grid,.problem,.fb,.hints,.solution,.notes,.recapbody,.examsol,.model,.qt,.revwhy,.vfb,.vhints,.prose,code';
+document.addEventListener('mousedown', (ev) => {
+  if (ev.button !== 0 || ev.detail < 2) return;
+  const t = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
+  if (!t?.closest?.(READ_TEXT)) ev.preventDefault();
+});
 // the same while the pointer is swollen from a bee sting: no text selection anywhere until it is over (CSS does the
 // rest; this also catches browsers that start a word selection on a double click anyway)
 document.addEventListener('selectstart', (ev) => { if (document.documentElement.classList.contains('gh-nosel') && !ev.target.closest?.('input,textarea')) ev.preventDefault(); });
