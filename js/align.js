@@ -84,11 +84,24 @@ export function modelValues(data, ref) {
 }
 export { Sheet };
 // how many cells on the way to the answer are not in line with the model, after a set of changes
+// a helper cell that adds nothing: its number is just the number of a cell it points to (=D2, =B3*1, =D1^1).
+// That is the mark of a skipped step, even though the number itself is one the model reaches.
+// A plain copy of a given number (=B4) is fine: many solutions copy the data into a column.
+export function idle(S, c, data, ref = null, strong = false) {
+  const r = S.raw[c], t = S.over && S.over[c] ? S.over[c] : typeof r === 'string' && r[0] === '=' ? ast(r) : null;
+  if (!t) return false;
+  // a plain copy of a given number: fine when the model copies it too, a skipped step when it never does
+  if (t.k === 'ref' && data[t.v] !== undefined) return !strong && !!ref && !Object.values(ref.cells).some((f) => String(f).replace(/\$/g, '').replace(/\s/g, '').toUpperCase() === '=' + t.v);
+  if (t.k === 'ref') return !strong && t.v !== c;
+  // a step that does nothing: x*1, x/1, x^1, x+0, x-0
+  const unit = (n) => n && n.k === 'num' && n.v;
+  return t.k === 'bin' && (((t.op === '*' || t.op === '/' || t.op === '^') && unit(t.r) === 1) || (t.op === '*' && unit(t.l) === 1) || ((t.op === '+' || t.op === '-') && t.r.k === 'num' && t.r.v === 0));
+}
 export function badAfter(raw, set, data, ref, ansRef) {
   try {
     const S = new Sheet({ ...raw, ...set }), mvals = modelValues(data, ref), out = [], seen = new Set();
     (function go(c) { if (seen.has(c)) return; seen.add(c); const r = S.raw[c]; if (typeof r === 'string' && r[0] === '=') { const t = ast(r); if (t) refsOf(t).forEach(go); } if (r !== undefined) out.push(c); })(ansRef);
-    return out.filter((c) => c !== ansRef && !(data[c] !== undefined && String(S.raw[c]) === String(data[c])) && !mvals.some((q) => same(q, S.num(c)))).length;
+    return out.filter((c) => c !== ansRef && !(data[c] !== undefined && String(S.raw[c]) === String(data[c])) && (idle(S, c, data, ref, true) || !mvals.some((q) => same(q, S.num(c))))).length;
   } catch (_) { return 99; }
 }
 
@@ -129,7 +142,7 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) 
     const m = {}, back = {};
     Object.keys(S.raw).forEach((c) => {
       if (data[c] !== undefined && String(S.raw[c]) === String(data[c])) return;
-      const v = S.num(c); if (trivial(v)) return;
+      const v = S.num(c); if (trivial(v) || idle(S, c, data, ref)) return;
       const r = rcells.find((q) => same(rv[q], v) && !(back[q] && back[q] !== c));
       if (r) { m[c] = r; if (!back[r]) back[r] = c; }
     });
@@ -219,7 +232,7 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) 
       if (onlyCells && !onlyCells.includes(c)) return;
       if (m[c] && c !== ansRef) return;
       const v0 = S.num(c);
-      if (c !== ansRef && isNum(v0) && helperOk(v0)) return;
+      if (c !== ansRef && isNum(v0) && helperOk(v0) && !idle(S, c, data, ref)) return;
       const root = cellAst(S, c);
       // the digits of ROUND say only how many decimals to keep: not a place to change
       const digits = new Set(); if (root) nodes(root).forEach(({ n }) => { if (n.k === 'fn' && /^ROUND/.test(n.name) && n.args[1]) digits.add(n.args[1]); });
@@ -235,9 +248,9 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) 
           if (!node) return;
           if (n.k === 'ref' && p.node.k === 'num' && Math.abs(p.node.v) <= 1) return; // a cell swapped for 0 or 1 just switches a part off
           // a whole helper cell of the student's that is wrong: change that cell itself, not the place that uses it
-          if (n.k === 'ref' && n.v !== c && chain.includes(n.v) && !m[n.v] && String(S.raw[n.v] ?? '')[0] === '=' && !helperOk(S.num(n.v))) return;
+          if (n.k === 'ref' && n.v !== c && chain.includes(n.v) && !m[n.v] && String(S.raw[n.v] ?? '')[0] === '=' && (!helperOk(S.num(n.v)) || idle(S, n.v, data, ref))) return;
           // the change covers up a wrong helper cell of the student's instead of fixing it there
-          const hides = refsOf(n).some((x) => x !== c && chain.includes(x) && !m[x] && String(S.raw[x] ?? '')[0] === '=' && !helperOk(S.num(x)) && !refsOf(node).includes(x));
+          const hides = refsOf(n).some((x) => x !== c && chain.includes(x) && !m[x] && String(S.raw[x] ?? '')[0] === '=' && (!helperOk(S.num(x)) || idle(S, x, data, ref)) && !refsOf(node).includes(x));
           out.push({ cell: c, depth: ci, path, s: n, p: node === p.node ? p : { ...p, node, size: size(node) }, typed: !!typed, hides, newTree: root ? put(root, path, node) : node });
         });
       });
@@ -253,7 +266,7 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 }) 
   const mvals = modelValues(data, ref);
   const okVal = (v) => isNum(v) && mvals.some((q) => same(q, v));
   const chainS = (S) => { const out = [], seen = new Set(); (function go(c) { if (seen.has(c)) return; seen.add(c); const t = cellAst(S, c); if (t) refsOf(t).forEach(go); if (S.raw[c] !== undefined || S.over[c]) out.push(c); })(ansRef); return out; };
-  const badOf = (S) => chainS(S).filter((c) => c !== ansRef && !(data[c] !== undefined && String(S.raw[c]) === String(data[c])) && !okVal(S.num(c))).length;
+  const badOf = (S) => chainS(S).filter((c) => c !== ansRef && !(data[c] !== undefined && String(S.raw[c]) === String(data[c])) && (idle(S, c, data, ref, true) || !okVal(S.num(c)))).length;
   const fixes = [];
   let S = S0;
   for (let round = 0; round < 4 && !over(); round++) {
