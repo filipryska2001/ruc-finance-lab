@@ -529,21 +529,6 @@ function renderHome() {
       <div class="gnav"><button class="gbtn gprev" aria-label="Previous">‹</button><div class="gdots">${GALLERY.map((_, i) => `<button aria-label="Show ${i + 1}"${i ? '' : ' class="on"'}></button>`).join('')}</div><button class="gbtn gnext" aria-label="Next">›</button></div>
     </section>
 
-    <section class="bignums" aria-label="In numbers">
-      ${[[LECTURES.length, 'lectures', 'Everything in the course except the review week'], [LECTURES.reduce((a, l) => a + l.exercises.length, 0), 'exercise types', 'Each one with new numbers every time'], [3, 'hints each', 'Opened one at a time, only if you need them'], [100, 'points', 'In a full mock exam, built like the real one']].map(([n, u, d]) => `<div class="bignum reveal"><b data-to="${n}">${n}</b><span>${u}</span><p>${d}</p></div>`).join('')}
-    </section>
-
-    <section class="howto reveal">
-      <h2>How it works</h2>
-      <div class="howgrid">
-        <div class="how"><span class="hownum">1</span><b>Read the recap</b><p>Every lecture opens with a short formula recap. Open it again any time with the Formulas button.</p></div>
-        <div class="how"><span class="hownum">2</span><b>Practise or test</b><p>Train one exercise type at a time, or take a random test of 3, 5 or 10 questions for a score.</p></div>
-        <div class="how"><span class="hownum">3</span><b>Use the spreadsheet</b><p>The spreadsheet starts empty. Type in the numbers from the question yourself, or press <b>Paste the data</b> if you get stuck. Use <code>=B1*(1+B2)^B3</code> or <code>PV</code>, <code>PMT</code>, <code>NPV</code>, <code>IRR</code> and more.</p></div>
-        <div class="how"><span class="hownum">4</span><b>Check and learn</b><p>Type a number or a cell like <code>C4</code>. Stuck? Open hints one at a time. Wrong? Press <b>Explain my mistake</b> to see where it went wrong.</p></div>
-      </div>
-      <p class="muted small tipline">Tip: press <span class="kbd">Ctrl K</span> or <span class="kbd">/</span> to search for any exercise, and <span class="kbd">?</span> for all keyboard shortcuts. Use ⚙ to set your daily goal or move your progress to another device.</p>
-    </section>
-
     <section class="lbhome reveal" aria-label="Leaderboard"><div class="lbin"></div></section>
   `));
   // the ? next to the study exam button opens a short note on mock exam vs study exam
@@ -1218,6 +1203,19 @@ document.addEventListener('pointermove', (ev) => {
 // a double or triple click on an animal must not select the page text next to it (that opened Google Translate's
 // pop-up in Filip's Chrome), so a press on an animal never starts a text selection
 document.addEventListener('mousedown', (ev) => { if (ev.button === 0 && petTarget(ev)) ev.preventDefault(); });
+// quick double or triple clicks (on buttons, labels, headings, the greenhouse around the page...) must not select
+// text either: Chrome then shows Google Translate's pop-up (Filip). A double or triple click only selects words in
+// the text people read and copy: the problem, answers boxes, hints, solutions, notes, formulas and the spreadsheet.
+// Selecting by dragging still works everywhere.
+const READ_TEXT = 'input,textarea,select,[contenteditable],table.grid,.problem,.fb,.hints,.solution,.notes,.recapbody,.examsol,.model,.qt,.revwhy,.vfb,.vhints,.prose,code';
+document.addEventListener('mousedown', (ev) => {
+  if (ev.button !== 0 || ev.detail < 2) return;
+  const t = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
+  if (!t?.closest?.(READ_TEXT)) ev.preventDefault();
+});
+// the same while the pointer is swollen from a bee sting: no text selection anywhere until it is over (CSS does the
+// rest; this also catches browsers that start a word selection on a double click anyway)
+document.addEventListener('selectstart', (ev) => { if (document.documentElement.classList.contains('gh-nosel') && !ev.target.closest?.('input,textarea')) ev.preventDefault(); });
 document.addEventListener('click', (ev) => {
   const el = petTarget(ev); if (!el) return;
   if (document.documentElement.classList.contains('nomotion')) { toast('Turn the animations on (▶) to play with the animals.'); return; }

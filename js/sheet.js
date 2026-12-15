@@ -504,7 +504,18 @@ export class SheetView {
     this.updateGrowBtns();
     this.pop = document.createElement('div');
     this.pop.className = 'suggest hidden';
-    this.el.appendChild(this.pop);
+    // the popup lives on <body>, fixed to the window, so neither a narrow spreadsheet column
+    // nor the Formulas panel can cut the one-line hint off
+    this.pop.owner = this.el;
+    document.querySelectorAll('body > .suggest').forEach((d) => { if (!d.owner?.isConnected) d.remove(); });
+    document.body.appendChild(this.pop);
+    // when anything scrolls, move it along with its cell; when the sheet is gone, remove it
+    const follow = () => {
+      if (!this.el.isConnected) { this.pop.remove(); window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow); return; }
+      if (!this.pop.classList.contains('hidden') && this.sugInput && document.activeElement === this.sugInput) this.suggest(this.sugInput);
+    };
+    window.addEventListener('scroll', follow, { capture: true, passive: true });
+    window.addEventListener('resize', follow);
     this.sugIdx = 0; this.sugList = [];
 
     this.fbar.addEventListener('input', () => { this.point = null; this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); this.highlight(); });
@@ -1044,18 +1055,24 @@ export class SheetView {
     if (this.sugList.length) {
       html += this.sugList.map((f, i) => `<div class="sug ${i === this.sugIdx ? 'on' : ''}" data-f="${f}"><b>${f}</b><span>${FUNC_HELP[f][1]}</span></div>`).join('');
     } else if (ctx.fn) {
+      // all the arguments on one line, like Excel; the one being typed now is bold and coloured
       const args = FUNC_HELP[ctx.fn][0].split(', ');
-      const shown = args.map((a, i) => (i === Math.min(ctx.arg, args.length - 1) ? `<b>${a}</b>` : a)).join(', ');
-      html = `<div class="sighint">${ctx.fn}(${shown})<span>${FUNC_HELP[ctx.fn][1]}</span></div>`;
+      let cur = Math.min(ctx.arg, args.length - 1);
+      if (args[cur] === '...') cur--; // past the listed ones in NPV/SUM etc.: keep marking the repeating one
+      const shown = args.map((a, i) => (i === cur ? `<b class="argnow">${a}</b>` : `<span class="arg">${a}</span>`)).join('<span class="argsep">, </span>');
+      html = `<div class="sighint"><div class="sigline">${ctx.fn}(${shown})</div><span class="sigdesc">${FUNC_HELP[ctx.fn][1]}</span></div>`;
     }
     this.pop.innerHTML = html;
     this.pop.classList.remove('hidden');
-    const box = this.el.getBoundingClientRect(), r = inp.getBoundingClientRect();
-    this.pop.style.left = Math.max(0, Math.min(r.left - box.left, box.width - 300)) + 'px';
+    const r = inp.getBoundingClientRect();
     // the argument hint sits above the cell and lets clicks through, so cells below stay clickable
     const hintOnly = !this.sugList.length;
     this.pop.classList.toggle('passive', hintOnly);
-    this.pop.style.top = (hintOnly ? r.top - box.top - this.pop.offsetHeight - 4 : r.bottom - box.top + 2) + 'px';
+    this.pop.classList.toggle('sigonly', hintOnly);
+    // the popup is fixed to the window, so a narrow spreadsheet column never cuts the one-line hint off
+    const vw = document.documentElement.clientWidth;
+    this.pop.style.left = Math.max(4, Math.min(r.left, vw - this.pop.offsetWidth - 4)) + 'px';
+    this.pop.style.top = (hintOnly ? r.top - this.pop.offsetHeight - 4 : r.bottom + 2) + 'px';
     this.pop.querySelectorAll('.sug').forEach((d) => d.addEventListener('mousedown', (ev) => { ev.preventDefault(); this.acceptSuggest(d.dataset.f); }));
   }
   hideSuggest() { this.pop.classList.add('hidden'); this.sugList = []; this.sugIdx = 0; }
@@ -1196,7 +1213,8 @@ export class SheetView {
     inp.style.fontFamily = f.font ? `"${f.font}", sans-serif` : '';
     inp.style.fontSize = f.fs ? `${f.fs}pt` : '';
     const line = (k) => (f[k] === 2 ? '2.5px solid var(--ink)' : f[k] ? '1.5px solid var(--ink)' : '');
-    td.style.borderTop = line('bt'); td.style.borderBottom = line('bb'); td.style.borderLeft = line('bl'); td.style.borderRight = line('br');
+    ['bt', 'bb', 'bl', 'br'].forEach((k) => { const v = line(k); if (v) td.style.setProperty(`--${k}`, v); else td.style.removeProperty(`--${k}`); });
+    td.classList.toggle('bd', !!(f.bt || f.bb || f.bl || f.br));
     // wrapped text: the text is shown in a span that can break lines; the input sits on top for editing
     let cv = td.querySelector(':scope > .cv');
     if (f.wrap) {
