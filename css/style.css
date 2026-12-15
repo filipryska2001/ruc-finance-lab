@@ -1035,6 +1035,10 @@ html.workview .exhead h1 { font-size: clamp(1.35rem, 2.1vw, 2.3rem); }
 html.workview main#app > .expause { grid-column: 1 / -1; }
 .ownscroll { overflow: hidden auto; overscroll-behavior: contain; padding: 0 10px 16px; margin-left: -10px; margin-right: -10px; scrollbar-width: thin; min-height: 0; }
 dialog.drawer { overscroll-behavior: contain; }
+/* in the work view the spreadsheet is not a scroll box of its own inside the middle part (two boxes inside each other
+   made the wheel move the rows first, then the part): it shows all its rows and the middle part scrolls */
+html.workview .rightcol .gridwrap { height: auto !important; max-height: none; overflow-y: hidden; }
+html.workview .rightcol .panel.right > .sheetgrip { display: none; }
 .notes summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 22px; font-weight: 600; border-radius: var(--radius); }
 .notes summary::-webkit-details-marker { display: none; }
 .notes summary::after { content: "+"; margin-left: 10px; color: var(--muted); font-weight: 400; font-size: 1.1rem; }

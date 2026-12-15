@@ -96,9 +96,9 @@ export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
   const main = grid.closest('main');
   const root = document.documentElement;
   const fit = () => {
-    if (!grid.isConnected) { root.classList.remove('workview'); return; }
+    if (!grid.isConnected) { root.classList.remove('workview'); if (main) main.style.removeProperty('--workh'); return; }
     if (!wide() || !work) {
-      root.classList.remove('workview');
+      root.classList.remove('workview'); if (main) main.style.removeProperty('--workh');
       panes.forEach((el) => { el.classList.remove('ownscroll'); el.style.maxHeight = ''; });
       // a normal scrolling page (e.g. the exam result): the spreadsheet follows you down and fits in the window
       if (wide() && sticky) { sticky.classList.add('ownscroll'); sticky.style.maxHeight = `${Math.max(240, window.innerHeight - 96)}px`; }
