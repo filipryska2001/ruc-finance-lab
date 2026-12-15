@@ -180,7 +180,7 @@ const pad = (n) => String(n).padStart(2, '0');
 
 // ---------- grading ----------
 function gradeOne(a, parsed) {
-  if (!parsed || parsed.error) return { ok: false, empty: true, msg: parsed?.error || 'Enter a number (or a cell reference like C5).' };
+  if (!parsed || parsed.error) return { ok: false, empty: true, cellErr: !!parsed?.cellErr, msg: parsed?.error || 'Enter a number (or a cell reference like C5).' };
   const cands = candidates(parsed, a.kind);
   const close = (u, c, k) => closeTo(u, c, k, a.dp);
   if (cands.some((c) => close(c, a.value, a.kind))) return { ok: true, msg: `Correct: ${fmtAnswer(a.value, a.kind)}` };
@@ -289,6 +289,7 @@ function wireQuestion(ex, st, persist) {
     if (m) {
       const v = view.valueOf(m[1] + m[2]);
       if (typeof v === 'number') return { v, pct: false };
+      if (v && v.error) return { error: `Cell ${m[1].toUpperCase()}${m[2]} shows ${v.error}, so there is no number yet. Press “Explain my mistake” to see why.`, cellErr: true };
       return { error: `Cell ${m[1].toUpperCase()}${m[2]} does not contain a number.` };
     }
     return parseAnswer(t);
@@ -303,7 +304,7 @@ function wireQuestion(ex, st, persist) {
     fb.innerHTML = r.msg;
     // "Explain my mistake": reads the spreadsheet and shows where the work goes wrong
     row.querySelectorAll('.xpbtn, .xpbox').forEach((el) => el.remove());
-    if (!r.ok && !r.empty) {
+    if (!r.ok && (!r.empty || r.cellErr)) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'btn small ghost xpbtn'; btn.textContent = 'Explain my mistake';
       btn.onclick = async () => {
