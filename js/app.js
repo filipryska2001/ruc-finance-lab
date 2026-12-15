@@ -926,7 +926,7 @@ function renderExercise(l, e) {
   const prevEx = l.exercises[idx - 1];
   pageKeys = {
     f: toggleF, n: newNumbers, s: () => solBtn.click(),
-    h: () => { const b = document.querySelector('#hints .hint.closed:not([disabled])'); if (b) { b.click(); document.getElementById('hints').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } },
+    h: () => { const b = document.querySelector('#hints .hint.closed:not([disabled])'); if (b) { b.click(); const op = document.querySelectorAll('#hints .hint.open'); (op[op.length - 1] || document.getElementById('hints')).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } },
     '[': () => { if (prevEx) location.hash = `#/l/${l.n}/${prevEx.id}`; },
     ']': () => { if (nextEx) location.hash = `#/l/${l.n}/${nextEx.id}`; },
   };
@@ -1123,6 +1123,7 @@ function openSettings() {
 // ---------- router ----------
 function route() {
   document.body.classList.remove('hasbar');
+  document.documentElement.classList.remove('workview'); app.style.removeProperty('--workh');
   document.onkeydown = null;
   pageKeys = {};
   document.body.classList.remove('drawer-open');

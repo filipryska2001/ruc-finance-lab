@@ -8,8 +8,10 @@ const save = (v) => { try { localStorage.setItem(LKEY, JSON.stringify(v)); } cat
 const wide = () => window.matchMedia('(min-width: 981px)').matches;
 
 // grid: the .exgrid element. kind: 'practice' or 'exam' (they keep their own column widths)
-export function wireLayout(grid, kind = 'practice') {
+export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
   if (!grid) return;
+  // the formulas drawer may be gone after a redraw (e.g. the exam result page): don't keep its room
+  if (!document.querySelector('dialog.drawer[open], dialog#recapDlg[open]')) document.body.classList.remove('drawer-open');
   const sticky = grid.querySelector(':scope > .rightcol') || grid.querySelector(':scope > .panel.right');
   const lay = load();
   // the question column has one fixed width (set in CSS, never a % of the growing area), so it keeps its shape and only slides
@@ -24,7 +26,7 @@ export function wireLayout(grid, kind = 'practice') {
   };
   const applyGrow = (want) => {
     grid.style.marginLeft = ''; grid.style.marginRight = '';
-    if (!wide()) return 0;
+    if (!wide() || (work && grid.isConnected)) return 0;
     const n = natural();
     const vw = document.documentElement.clientWidth - (document.body.classList.contains('drawer-open') && window.innerWidth >= 1200 ? 470 : 0);
     const roomL = Math.max(0, n.left - 16), roomR = Math.max(0, vw - 16 - n.right);
@@ -85,29 +87,39 @@ export function wireLayout(grid, kind = 'practice') {
   notesGrips();
   new MutationObserver(() => { if (grid.isConnected) notesGrips(); }).observe(grid, { childList: true, subtree: true });
 
-  // the right column (spreadsheet + notes) stays in place and scrolls on its own: on a small screen, scrolling
-  // with the mouse over the spreadsheet side moves only that side, and scrolling over the question moves only the question
+  // Work view (wide screens): the page itself never scrolls. Three parts sit side by side and each scrolls on its own:
+  // the exercise on the left (top to bottom), the title + spreadsheet in the middle, the formulas drawer on the right.
+  // The title moves above the spreadsheet with CSS only (html.workview: main becomes a grid, .exgrid/.exwork use
+  // display: contents), so nothing in the page is moved around.
+  const left = grid.querySelector(':scope > .left');
+  const panes = [left, sticky].filter(Boolean);
+  const main = grid.closest('main');
+  const root = document.documentElement;
   const fit = () => {
-    if (!sticky) return;
-    if (!wide()) { sticky.classList.remove('ownscroll'); sticky.style.top = ''; sticky.style.maxHeight = ''; return; }
-    const top = 84;
+    if (!grid.isConnected) { root.classList.remove('workview'); if (main) main.style.removeProperty('--workh'); return; }
+    if (!wide() || !work) {
+      root.classList.remove('workview'); if (main) main.style.removeProperty('--workh');
+      panes.forEach((el) => { el.classList.remove('ownscroll'); el.style.maxHeight = ''; });
+      // a normal scrolling page (e.g. the exam result): the spreadsheet follows you down and fits in the window
+      if (wide() && sticky) { sticky.classList.add('ownscroll'); sticky.style.maxHeight = `${Math.max(240, window.innerHeight - 96)}px`; }
+      return;
+    }
+    root.classList.add('workview');
+    panes.forEach((el) => el.classList.add('ownscroll'));
+    if (window.scrollY) window.scrollTo(0, 0);
     const bar = document.getElementById('fbbar'); // the answer bar at the bottom of practice pages covers the window's bottom
     const bh = bar ? bar.getBoundingClientRect().height : 0;
-    sticky.classList.add('ownscroll');
-    sticky.style.top = `${top}px`;
-    // measured from where the column starts on screen now, so its bottom (and the end of the spreadsheet) is always reachable,
-    // also at the top of the page before it starts to stick
-    const now = Math.max(top, sticky.parentElement.getBoundingClientRect().top);
-    sticky.style.maxHeight = `${Math.max(240, window.innerHeight - now - bh - 12)}px`;
+    const top = main ? main.getBoundingClientRect().top : 76;
+    if (main) main.style.setProperty('--workh', `${Math.max(320, window.innerHeight - top - bh)}px`);
   };
-  let raf = 0;
+  // nothing may scroll the page itself in the work view (e.g. "Show solution" jumping to the solution)
   const onScroll = () => {
     if (!grid.isConnected) { window.removeEventListener('scroll', onScroll); return; }
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); });
+    if (root.classList.contains('workview') && window.scrollY) window.scrollTo(0, 0);
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   const ro = new ResizeObserver(fit);
-  ro.observe(grid); if (sticky) ro.observe(sticky);
+  ro.observe(grid); panes.forEach((el) => ro.observe(el));
   const onResize = () => { if (!grid.isConnected) { window.removeEventListener('resize', onResize); return; } applyGrow(grow); fit(); };
   window.addEventListener('resize', onResize);
   // the formulas drawer changes the room on the right
