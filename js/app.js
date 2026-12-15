@@ -1323,3 +1323,5 @@ const hint = (ev) => {
 ['pointerover', 'touchstart', 'focusin'].forEach((t) => document.addEventListener(t, hint, { passive: true }));
 if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 2000 }); else setTimeout(warmUp, 1000);
 lbFlush(); // send points that were saved while offline
+// js/boot.js brought the progress over from the old address: say so once.
+try { if (sessionStorage.getItem('rfl-moved-toast')) { sessionStorage.removeItem('rfl-moved-toast'); setTimeout(() => toast(`${LEAF} Welcome to the new address! Your progress came with you.`, 5000), 600); } } catch (_) {}
