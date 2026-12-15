@@ -10,6 +10,8 @@ const wide = () => window.matchMedia('(min-width: 981px)').matches;
 // grid: the .exgrid element. kind: 'practice' or 'exam' (they keep their own column widths)
 export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
   if (!grid) return;
+  // the formulas drawer may be gone after a redraw (e.g. the exam result page): don't keep its room
+  if (!document.querySelector('dialog.drawer[open], dialog#recapDlg[open]')) document.body.classList.remove('drawer-open');
   const sticky = grid.querySelector(':scope > .rightcol') || grid.querySelector(':scope > .panel.right');
   const lay = load();
   // the question column has one fixed width (set in CSS, never a % of the growing area), so it keeps its shape and only slides
@@ -97,7 +99,9 @@ export function wireLayout(grid, kind = 'practice', { work = true } = {}) {
     if (!grid.isConnected) { root.classList.remove('workview'); return; }
     if (!wide() || !work) {
       root.classList.remove('workview');
-      panes.forEach((el) => el.classList.remove('ownscroll'));
+      panes.forEach((el) => { el.classList.remove('ownscroll'); el.style.maxHeight = ''; });
+      // a normal scrolling page (e.g. the exam result): the spreadsheet follows you down and fits in the window
+      if (wide() && sticky) { sticky.classList.add('ownscroll'); sticky.style.maxHeight = `${Math.max(240, window.innerHeight - 96)}px`; }
       return;
     }
     root.classList.add('workview');
