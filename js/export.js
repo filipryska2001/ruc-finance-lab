@@ -3,7 +3,7 @@
 // with their own spreadsheet cells (formulas kept live), their answers, the correct answers and the solution.
 import { SITE } from './site.js';
 import { rng, parseAnswer, candidates, close, fmtAnswer } from './core.js';
-import { SheetModel, parseLiteral, parse, closeBrackets, cleanFmt } from './sheet.js';
+import { SheetModel, parseLiteral, parse, closeBrackets, cleanFmt, FUNC_HELP } from './sheet.js';
 import { cleanPics, getPic } from './sheetpics.js';
 
 // reads the picture files (from this browser's storage) for every sheet that has pictures
@@ -308,7 +308,7 @@ function exerciseSheet(name, title, ex, st, extra, notes) {
     r++; ws.set(J, r++, 'Hints', S.section);
     ex.hints.forEach((h, i) => ws.set(J, r++, `${i + 1}. ${plain(h)}`));
   }
-  return { ws, right, total: ex.answers.length };
+  return { ws, right, total: ex.answers.length, J, r };
 }
 
 // ---------- public: build and download the workbook for one lecture ----------
@@ -413,6 +413,99 @@ export async function downloadExerciseWorkbook(l, e, ex, st, notes) {
   a.download = `Study-Greenhouse_L${l.n}_${slug}_${today}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// ---------- public: every solved exercise in one file (from the Finance home page) ----------
+// One Overview sheet, one tab per solved exercise type (the student's own sheet with formulas, question, answers,
+// solution, notes, the formulas and tips for next time), and one formula sheet per lecture used.
+function recapSheet(l, name) {
+  const recap = new WS(name);
+  recap.width(0, 120);
+  let rr = 0;
+  recap.set(0, rr++, `Lecture ${l.n} formula recap · ${l.title}`, S.title); rr++;
+  const d = document.createElement('div'); d.innerHTML = l.recap || '';
+  [...d.children].forEach((el) => {
+    if (/^H\d$/.test(el.tagName)) { rr++; recap.set(0, rr++, el.textContent.trim(), S.section); }
+    else htmlToLines(el.outerHTML).forEach((line) => recap.set(0, rr++, line));
+  });
+  return recap;
+}
+// the Excel functions a solution uses, with how to write them and what they do
+function funcsUsed(ex) {
+  const seen = new Set();
+  ex.steps.forEach((s) => { String(s.x || '').toUpperCase().replace(/\b([A-Z][A-Z0-9.]*)\(/g, (_, f) => { if (FUNC_HELP[f]) seen.add(f); return _; }); });
+  return [...seen];
+}
+// adds "Formulas and tips for next time" under the last used row of the question column
+function addTips(ws, J, r, ex, l, recapName) {
+  r++;
+  ws.set(J, r++, 'Formulas and tips for next time', S.section);
+  const fs = funcsUsed(ex);
+  if (fs.length) {
+    ws.set(J, r, 'Excel function', S.head).set(J + 1, r, 'How to write it', S.head).set(J + 2, r, 'What it does', S.head); r++;
+    fs.forEach((f) => { ws.set(J, r, f, S.bold).set(J + 1, r, `=${f}(${FUNC_HELP[f][0]})`).set(J + 2, r, FUNC_HELP[f][1]); r++; });
+    r++;
+  }
+  ws.set(J, r++, 'Remember', S.bold);
+  [
+    'Read the question twice and write each given number into its own cell, with a label next to it.',
+    'Find what is asked first, then pick the formula that gives exactly that.',
+    'Check the time unit: a yearly rate with monthly payments means rate/12 and years*12.',
+    'Excel’s PV, PMT and FV show money you pay as a negative number. Put a minus in front if you want it positive.',
+    'Round only at the very end, to 2 decimals.',
+  ].forEach((t) => ws.set(J, r++, '• ' + t));
+  r++;
+  ws.set(J, r++, `All formulas from Lecture ${l.n} are on the sheet "${recapName}".`, S.muted);
+}
+
+export async function downloadAllWorkbook(lectures, { progress, state, done, notes }) {
+  newBook();
+  const today = new Date().toISOString().slice(0, 10);
+  const overview = new WS('Overview');
+  let r = 0;
+  overview.set(0, r++, `${SITE.name} · Finance · my solved exercises`, S.title);
+  overview.set(0, r++, `Downloaded ${today}. One tab for each exercise you have solved, with your own spreadsheet (formulas kept), the question, your answers, the solution, your notes and formulas for next time.`, S.muted);
+  r++;
+  ['Lecture', 'Exercise', 'Chapter', 'Times solved', 'Solved on', 'Tab'].forEach((hd, c) => overview.set(c, r, hd, S.head)); r++;
+  const exSheets = [], recaps = new Map();
+  lectures.forEach((l) => {
+    if (!l.exercises) return;
+    l.exercises.forEach((e) => {
+      const k = `${l.id}/${e.id}`;
+      const pr = progress[k];
+      if (!pr?.solved) return;
+      const cur = state[k], snap = done?.[k];
+      // the work that solved it: the current sheet if it is still the solved one, else the saved copy from the moment it was solved
+      let st = null, from = '';
+      if (cur && cur.counted) { st = cur; from = 'your solved attempt'; }
+      else if (snap && Number.isFinite(+snap.seed)) { st = snap; from = snap.from === 'test' ? 'solved in a test' : 'your solved attempt'; }
+      else if (cur && Number.isFinite(+cur.seed)) { st = cur; from = 'your latest attempt (the solved one was from before this download existed)'; }
+      if (!st) return;
+      if (!recaps.has(l.id)) recaps.set(l.id, recapSheet(l, `Formulas L${l.n}`));
+      const ex = e.gen(rng(+st.seed));
+      const nt = notes?.[k]?.t;
+      const out = exerciseSheet(`L${l.n} ${e.title}`, e.title, ex, st, `Lecture ${l.n} · ${e.ch} · ${from}`, typeof nt === 'string' ? nt : '');
+      addTips(out.ws, out.J, out.r, ex, l, `Formulas L${l.n}`);
+      exSheets.push(out.ws);
+      const when = +pr.last ? new Date(+pr.last).toISOString().slice(0, 10) : '';
+      overview.set(0, r, l.n).set(1, r, e.title).set(2, r, e.ch).set(3, r, +pr.correct || 1).set(4, r, when);
+      out.ws._row = r; r++;
+    });
+  });
+  if (!exSheets.length) return { exercises: 0 };
+  r++; overview.set(0, r++, 'Tip: the formula recap for each lecture is on the sheets called "Formulas L…" at the end.', S.muted);
+  overview.width(0, 9).width(1, 46).width(2, 14).width(3, 13).width(4, 13).width(5, 34);
+  const sheets = [overview, ...exSheets, ...recaps.values()];
+  await loadPics(sheets);
+  workbook(sheets); // sheet names are final after this: fill the Tab column, then build again
+  exSheets.forEach((ws) => overview.set(5, ws._row, ws.name, S.muted));
+  const blob = workbook(sheets);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Study-Greenhouse_Finance_solved-exercises_${today}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return { exercises: exSheets.length };
 }
 
 export const _test = { workbook, WS, exerciseSheet, zip, newBook, stylesXml };

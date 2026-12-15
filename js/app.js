@@ -32,6 +32,15 @@ let tests = load(TKEY); // { [lectureId]: { current, best: {3: pct, 5: pct, 10: 
 // the student's own notes, one per exercise type: { 'l3/bond-price': { t: text, at: time } }. Only in this browser (and backups).
 const NKEY = 'rfl-notes-v1';
 let notes = load(NKEY);
+// a copy of the work that solved each exercise type (kept when the student asks for new numbers), for "Download my solved exercises"
+const DKEY = 'rfl-done-v1';
+let doneWork = load(DKEY);
+function saveSolvedWork(k, st, from) {
+  try {
+    doneWork[k] = JSON.parse(JSON.stringify({ seed: st.seed, inputs: st.inputs || {}, sheet: st.sheet || {}, fmt: st.fmt, sizes: st.sizes, from, at: Date.now() }));
+    save(DKEY, doneWork);
+  } catch (_) { /* storage full: the download then uses the latest attempt */ }
+}
 const key = (l, e) => `${l.id}/${e.id}`;
 
 function lectureStats(l) {
@@ -503,6 +512,15 @@ function renderHome() {
       }).join('')}
     </section>
 
+    <section class="panel dlall reveal" aria-labelledby="dlAllTitle">
+      <div class="dlallico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 3.5h9l5 5v12H5zM14 3.5v5h5M8.5 12.5l2.5 3 2.5-3M11 9v6.5M8 18.5h6"/></svg></div>
+      <div class="dlalltext">
+        <h2 id="dlAllTitle">Download my solved exercises</h2>
+        <p class="muted small">One Excel file with a tab for each exercise you have solved: the question, your own spreadsheet with all your calculations, your answers, the full solution, your notes, and the formulas and tips to use next time.</p>
+      </div>
+      <button type="button" class="btn primary" id="dlAllBtn" ${totalDone ? '' : 'disabled'}>${totalDone ? `↓ Download Excel (${totalDone} exercise${totalDone === 1 ? '' : 's'})` : 'Solve an exercise first'}</button>
+    </section>
+
     <section class="gallery reveal" aria-label="What you get">
       <div class="sechead"><h2>What you get</h2><span class="muted small">Swipe, drag or use the arrows</span></div>
       <div class="gtrack" tabindex="0">${GALLERY.map((g, i) => `<article class="gcard g${i}" aria-roledescription="slide" aria-label="${i + 1} of ${GALLERY.length}">
@@ -533,6 +551,16 @@ function renderHome() {
   const setDiff = (on) => { diff.hidden = !on; diffBtn.setAttribute('aria-expanded', String(on)); diffBtn.classList.toggle('on', on); };
   diffBtn.onclick = () => setDiff(diff.hidden);
   document.getElementById('examDiffX').onclick = () => { setDiff(false); diffBtn.focus(); };
+  const dlAll = document.getElementById('dlAllBtn');
+  dlAll.onclick = async () => {
+    dlAll.disabled = true;
+    try {
+      const { downloadAllWorkbook } = await lazy('export');
+      const res = await downloadAllWorkbook(LECTURES, { progress, state, done: doneWork, notes });
+      toast(res.exercises ? `Downloaded ${res.exercises} exercise${res.exercises === 1 ? '' : 's'}. Open the file in Excel, Numbers or Google Sheets.` : 'Solve an exercise first, then you can download it.');
+    } catch (_) { toast('Sorry, the download did not work. Try again.'); }
+    dlAll.disabled = false;
+  };
   wireHomeMotion();
 }
 
@@ -742,7 +770,7 @@ function finishTest(l, t) {
   t.items.forEach((it) => {
     const k = `${l.id}/${it.id}`;
     const p = progress[k] = progress[k] || { tries: 0, correct: 0, solved: false };
-    if (it.result && it.result.score === 1) { p.tries++; p.correct++; p.solved = true; p.last = Date.now(); }
+    if (it.result && it.result.score === 1) { p.tries++; p.correct++; p.solved = true; p.last = Date.now(); saveSolvedWork(k, it, 'test'); }
     else if (it.result) { p.tries++; p.missed = Date.now(); } // comes back in Review
   });
   save(PKEY, progress);
@@ -867,6 +895,7 @@ function renderExercise(l, e) {
       if (!st.counted) { p.correct++; st.counted = true; persist(); goal = recordSolve(); }
       const wasLv = mastery(p).lv;
       p.solved = true; p.last = Date.now();
+      saveSolvedWork(k, state[k] || st, 'practice');
       const m = mastery(p);
       if (m.lv === 3 && wasLv < 3) setTimeout(() => toast(`${LEAF} <b>Mastered:</b> ${esc(e.title)}`), 400);
       if (goal) setTimeout(() => toast(`<b>Daily goal reached!</b> ${streak()} day streak.`), 900);
@@ -1050,7 +1079,7 @@ function wireFormulas(l) {
 }
 
 // ----- settings: daily goal, backup and restore, reset -----
-const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme', 'rfl-lb-v1', 'rfl-notes-v1'];
+const STORE_KEYS = ['rfl-progress-v1', 'rfl-state-v1', 'rfl-tests-v1', 'rfl-exam-v1', 'rfl-activity-v1', 'rfl-theme', 'rfl-lb-v1', 'rfl-notes-v1', 'rfl-done-v1'];
 function openSettings() {
   const d = document.getElementById('setDlg') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'setDlg', className: 'smalldlg' }));
   const g = GOAL();
