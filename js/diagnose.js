@@ -564,7 +564,7 @@ function editsOf(cx, raw, opts = {}) {
 
 // ---------- the search ----------
 const apply = (raw, e) => ({ ...raw, ...e.set });
-export function findFixes(cx, budgetMs = 700) {
+export function findFixes(cx, budgetMs = 700 * (globalThis.__XP_SLOW || 1)) {
   const t0 = Date.now(), over = () => Date.now() - t0 > budgetMs;
   const ok = (raw, loose) => { const v = val(raw, cx.ansRef); return loose ? cx.okLoose(v) : cx.okAns(v); };
   const rank = (e) => e.cost + (e.ref === cx.ansRef ? 0 : 0.5);
