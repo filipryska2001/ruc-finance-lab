@@ -259,7 +259,7 @@ function questionHTML(ex, inputs, extra = '') {
 }
 
 // Wires the sheet and the answer inputs. Returns helpers to grade.
-function wireQuestion(ex, st, persist) {
+function wireQuestion(ex, st, persist, where = null) {
   const dataRaw = () => {
     const raw = {};
     // each row is [label, v1, v2, ...] and fills columns A, B, C, ...
@@ -312,7 +312,7 @@ function wireQuestion(ex, st, persist) {
         if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
         const box = document.createElement('div');
         box.className = 'xpbox';
-        try { const { explain } = await lazy('explain'); box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw()); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        try { const { explain, loadRef } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw(), refSheet); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
         row.appendChild(box); btn.textContent = 'Hide explanation';
       };
       row.appendChild(btn);
@@ -706,7 +706,7 @@ function renderTest(l) {
   document.body.classList.add('hasbar');
   setFeedback('', 'One try per question', '<span class="kbd">Enter ↵</span> submits. Hints are allowed, and counted.');
 
-  const q = wireQuestion(ex, item, persist);
+  const q = wireQuestion(ex, item, persist, { lec: l.n, id: e.id });
   document.getElementById('reportBtn').onclick = () => openReport(`Lecture ${l.n} test · ${e.title} (${e.id})`, item.seed);
   const checkBtn = document.getElementById('checkBtn');
   const nextBtn = document.getElementById('nextBtn');
@@ -876,7 +876,7 @@ function renderExercise(l, e) {
   `));
   document.body.classList.add('hasbar');
 
-  const q = wireQuestion(ex, st, persist);
+  const q = wireQuestion(ex, st, persist, { lec: l.n, id: e.id });
   const goNext = document.getElementById('goNext'), checkBtn = document.getElementById('checkBtn'), solBtn = document.getElementById('solBtn');
   const check = () => {
     const res = q.grade();

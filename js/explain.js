@@ -5,6 +5,13 @@
 import { SheetModel, parse, FUNC_HELP } from './sheet.js';
 import { esc, close, parseAnswer, candidates } from './core.js';
 import { makeCx, findFixes, ast as astOf, nf } from './diagnose.js';
+import { alignFix, sev, dirtAfter } from './align.js';
+import { helper } from './refs/helper.js';
+
+// the model solution sheet of an exercise (refs/l<n>.js), or null
+export async function loadRef(lec, id, ex) {
+  try { const m = await import(`./refs/l${lec}.js`); const f = m.default[id]; return f ? f(ex, helper(ex)) : null; } catch (_) { return null; }
+}
 
 const FIN = ['PV', 'FV', 'PMT', 'NPER', 'RATE', 'NPV', 'IRR', 'EFFECT', 'NOMINAL'];
 const WHAT = {
@@ -150,7 +157,7 @@ function errNotes(cell, model, cells) {
 
 // ---- main ----
 // ex: generated exercise, ai: index of the answer, model: the student's SheetModel, typed: text in the answer box, dataRaw: the given cells
-export function explain(ex, ai, model, typed, dataRaw) {
+export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   const a = ex.answers[ai], out = [];
   const given = new SheetModel(dataRaw), givenVals = new Set(Object.values(dataRaw).map(String));
   // numbers the student typed in themselves count as given when they equal a number from the question (6% and 0.06 are the same)
@@ -230,9 +237,27 @@ export function explain(ex, ai, model, typed, dataRaw) {
     const f = fs[0], c = cells[f.ref], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
     return `<div class="xp-bad"><b>${title}</b> cell <b>${f.ref}</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : ''}${was ? ` = ${was}` : ''}<ul>${fs.map((q) => `<li>${q.say()}</li>`).join('')}</ul></div>`;
   };
-  if (rep && rep.done && rep.fixes.length) {
+  // a repair that makes the answer right but leaves an earlier cell different from every step of the model
+  // is likely a lucky match; then the line-up with the model solution gets the first word
+  let al = null, alTried = false;
+  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } } return al; };
+  if (rep && rep.done && rep.fixes.length && refSheet && globalThis.__XP_MODE !== 'diag') {
+    const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw }));
+    const dD = dirtAfter({ ...model.raw }, set, dataRaw, refSheet, ansCell.ref);
+    if (dD > 0) {
+      const q = tryAlign();
+      if (q && q.fixes.length) {
+        const aset = {}; q.fixes.forEach((f) => { aset[f.cell] = f.newRaw; });
+        if (dirtAfter({ ...model.raw }, aset, dataRaw, refSheet, ansCell.ref) < dD) return alignHtml(q, a, ansCell, refSheet, cells, nameCell);
+      }
+    }
+  }
+  if (rep && rep.done && rep.fixes.length && !(globalThis.__XP_MODE === 'align' && refSheet)) {
     const fx = rep.fixes, k = fx.length, groups = [];
     fx.forEach((f) => { const g = groups.find((q) => q[0].ref === f.ref); if (g) g.push(f); else groups.push([f]); });
+    // the biggest mistake first: a wrong formula or method before a small slip such as a missing minus
+    groups.forEach((g) => g.sort((x, y) => sev(y.kind) - sev(x.kind)));
+    groups.sort((x, y) => sev(y[0].kind) - sev(x[0].kind));
     const up = groups.filter((g) => g[0].ref !== ansCell.ref).map((g) => g[0].ref);
     if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
     if (k === 1) {
@@ -247,6 +272,9 @@ export function explain(ex, ai, model, typed, dataRaw) {
     }
     return `<div class="xp" data-dx="fix${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
   }
+  // 4c. line the cells up with the model solution sheet: find the step that goes wrong and say how
+  tryAlign();
+  if (al && al.fixes.length) return alignHtml(al, a, ansCell, refSheet, cells, nameCell);
   const sure = rep && rep.partial ? fixCard([rep.partial], 'One mistake I am sure about:') + `<p>With this change, ${rep.partial.ref} gives the value of the solution${rep.partial.target && rep.partial.target.text ? ` for: ${rep.partial.target.text}` : ''}. Something later is still different, so read on.</p>` : '';
 
   // 5. findings for one cell
@@ -378,4 +406,23 @@ export function explain(ex, ai, model, typed, dataRaw) {
     }
   }
   return `<div class="xp" data-dx="${sure ? 'partial' : 'old'}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">${myValue !== null ? `Your answer: ${a.kind === 'pct' ? (myValue * 100).toFixed(2) + '%' : num(myValue)}. ` : ''}This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
+}
+
+// ---- the step line-up as html ----
+function alignHtml(al, a, ansCell, refSheet, cells, nameCell) {
+  const out = [], fx = al.fixes.slice().sort((x, y) => sev(y.kind) - sev(x.kind)), k = fx.length;
+  const good = Object.entries(al.rightSoFar).filter(([c, r]) => c !== ansCell.ref && refSheet.names[r]).sort((x, y) => Object.keys(refSheet.cells).indexOf(x[1]) - Object.keys(refSheet.cells).indexOf(y[1]));
+  const nm = (t) => { const s = String(t || ''); const i = s.indexOf(':'); return i > 0 && i < 60 ? s.slice(0, i) : s; };
+  const how = (t) => { const s = String(t || ''); const i = s.indexOf(':'); return i > 0 && i < 60 ? s.slice(i + 1).trim() : ''; };
+  if (good.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${good.slice(0, 6).map(([c, r]) => `<li>${esc(nm(refSheet.names[r]))} <span class="muted">(your cell ${c})</span></li>`).join('')}</ul></div>`);
+  if (k === 1) {
+    if (fx[0].cell !== ansCell.ref) out.push(`<p>Your answer cell ${ansCell.ref} builds on ${fx[0].cell}. The mistake is in ${fx[0].cell}.</p>`);
+  } else out.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}. The biggest one comes first. The answer only comes out right when all of them are fixed.</p>`);
+  fx.forEach((f, i) => {
+    const c = cells[f.cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
+    const step = f.name ? `<li><b>What this step does:</b> ${esc(nm(f.name))}${how(f.name) ? `: ${esc(how(f.name))}` : ''}.</li>` : '';
+    out.push(`<div class="xp-bad"><b>${k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`}</b> cell <b>${f.cell}</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : ''}${was ? ` = ${was}` : ''}<ul><li>${f.text}</li>${step}<li>So ${f.cell} should be <code>${esc(f.newRaw)}</code>.</li></ul></div>`);
+  });
+  out.push(`<p class="xp-check">✓ I tried ${k === 1 ? 'this change' : `these ${k} changes`} on your own sheet. With ${k === 1 ? 'it' : 'all of them'}, ${ansCell.ref} gives the right answer.</p>`);
+  return `<div class="xp" data-dx="step${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check compares the cells of your spreadsheet with a model solution. It cannot see work done outside the sheet.</p></div>`;
 }
