@@ -1213,7 +1213,8 @@ export class SheetView {
     inp.style.fontFamily = f.font ? `"${f.font}", sans-serif` : '';
     inp.style.fontSize = f.fs ? `${f.fs}pt` : '';
     const line = (k) => (f[k] === 2 ? '2.5px solid var(--ink)' : f[k] ? '1.5px solid var(--ink)' : '');
-    td.style.borderTop = line('bt'); td.style.borderBottom = line('bb'); td.style.borderLeft = line('bl'); td.style.borderRight = line('br');
+    ['bt', 'bb', 'bl', 'br'].forEach((k) => { const v = line(k); if (v) td.style.setProperty(`--${k}`, v); else td.style.removeProperty(`--${k}`); });
+    td.classList.toggle('bd', !!(f.bt || f.bb || f.bl || f.br));
     // wrapped text: the text is shown in a span that can break lines; the input sits on top for editing
     let cv = td.querySelector(':scope > .cv');
     if (f.wrap) {
