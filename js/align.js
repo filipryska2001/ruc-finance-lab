@@ -126,6 +126,8 @@ export function dirtAfter(raw, set, data, ref, ansRef) {
     const known = (v) => !isNum(v) || v === 0 || Math.abs(v) === 1 || gv.some((g) => same(g, v, 1e-12) || same(-g, v, 1e-12)) || mvals.some((q) => same(q, v) || same(-q, v));
     let d = badAfter(raw, set, data, ref, ansRef);
     Object.keys(set).forEach((c) => { const t = ast(set[c]); if (t && cancels(t, S)) d += 3; });
+    // a repair that brings in a new cell holding 0 or 1 only switches a part of the formula off
+    Object.keys(set).forEach((c) => { const t = ast(set[c]), t0 = typeof raw[c] === 'string' && raw[c][0] === '=' ? ast(raw[c]) : null; if (!t) return; const old = new Set(t0 ? refsOf(t0) : []); if (refsOf(t).some((x) => !old.has(x) && (S.num(x) === 0 || Math.abs(S.num(x)) === 1))) d += 3; });
     Object.keys(set).forEach((c) => { const t = ast(set[c]); if (!t) return; nodes(t).forEach(({ n }) => { if (n.k === 'ref' || n.k === 'num' || n.k === 'pct' || n.k === 'range' || n.k === 'empty' || n.k === 'str') return; if (!known(S.ev(n))) d++; }); });
     return d;
   } catch (_) { return 99; }
@@ -259,6 +261,8 @@ export function alignFix({ raw, data, ansRef, ai, a, ref, cx, budgetMs = 900 * (
           const node = root && refsOf(p.node).includes(c) ? subst(p.node, c, root) : p.node;
           if (!node) return;
           if (n.k === 'ref' && p.node.k === 'num' && Math.abs(p.node.v) <= 1) return; // a cell swapped for 0 or 1 just switches a part off
+          // the same through a cell or a comparison that gives 0 or 1
+          if (isNum(x0) && Math.abs(x0) > 1e-12 && (p.v === 0 || (Math.abs(p.v) === 1 && p.node.k !== 'num' && Math.abs(x0) !== 1))) return;
           // a whole helper cell of the student's that is wrong: change that cell itself, not the place that uses it
           if (n.k === 'ref' && n.v !== c && chain.includes(n.v) && !m[n.v] && String(S.raw[n.v] ?? '')[0] === '=' && (!helperOk(S.num(n.v)) || idle(S, n.v, data, ref))) return;
           // the change covers up a wrong helper cell of the student's instead of fixing it there
