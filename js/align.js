@@ -40,6 +40,19 @@ class Sheet extends SheetModel {
   ev(n) { try { const v = this.evalAst(n, new Set()); return Array.isArray(v) ? NaN : v === undefined ? 0 : isNum(v) ? v : NaN; } catch (_) { return NaN; } }
 }
 const size = (n) => nodes(n).length;
+// a formula tree written with numbers in place of cells: B1*(1+B2*B3) -> 5,500*(1+10.5%*33)
+export function numText(n, S, pct = () => false) {
+  const sub = (q) => {
+    if (!q) return q;
+    if (q.k === 'ref') { const v = S.num(q.v); return isNum(v) ? { k: 'ref', v: nf(v, pct(q.v, v)).replace(/,/g, '\u0001') } : q; }
+    if (q.k === 'range') return q;
+    if (q.k === 'bin') return { ...q, l: sub(q.l), r: sub(q.r) };
+    if (q.k === 'neg' || q.k === 'pct') return { ...q, e: sub(q.e) };
+    if (q.k === 'fn') return { ...q, args: q.args.map(sub) };
+    return q;
+  };
+  return ser(sub(n)).replace(/, ?/g, '; ').replace(/\u0001/g, ',').replace(/\*/g, ' × ').replace(/\//g, ' / ');
+}
 // put a formula tree in place of every reference to one cell (null when the cell sits inside a range)
 const subst = (n, c, t) => {
   if (!n) return n;
@@ -111,6 +124,8 @@ export function badAfter(raw, set, data, ref, ansRef) {
 // a formula that cancels itself out, such as B2*B3/B2 (= B3): a repair that leads there is a lucky match
 export function cancels(tree, S) {
   return nodes(tree).some(({ n }) => {
+    // FV or PV over 0 periods gives back the amount put in: the function does nothing
+    if (n.k === 'fn' && (n.name === 'FV' || n.name === 'PV') && n.args[1] && S.ev(n.args[1]) === 0) return true;
     if (n.k !== 'bin' || (n.op !== '*' && n.op !== '/')) return false;
     const v = S.ev(n); if (!isNum(v) || v === 0 || Math.abs(v) === 1) return false;
     const ls = nodes(n).filter(({ n: q }) => q.k === 'ref');
@@ -323,13 +338,20 @@ function describe(t, raw, cx, ref, M) {
   const eq = (x, y) => same(E(x), E(y), 1e-9);
   const leaf = (n) => n.k === 'ref' || n.k === 'num' || (n.k === 'neg' && (n.e.k === 'ref' || n.e.k === 'num')) || (n.k === 'pct' && n.e.k === 'num');
   const val = (n) => { const v = E(n); return isNum(v) ? nf(v) : '?'; };
-  const piece = (n) => (leaf(n) ? say(n) : `${code(n)} (= ${val(n)})`);
+  const numOf = (n) => { const t = numText(n, S, cx ? (r, v) => cx.pctLike(r, v, raw) : undefined); return refsOf(n).length && t !== ser(n) ? ` <code>${esc(t)}</code>` : ''; };
+  const piece = (n) => (leaf(n) ? say(n) : `${code(n)} (that is${numOf(n)} = ${val(n)})`);
+  // "raise to the power 1/8" in plain words: "take the 8th root"
+  const ord = (k) => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th');
+  const powWords = (o, sayIt) => { const v = E(o); if (isNum(v) && v > 0 && v < 1) { const k = Math.round(1 / v); if (k >= 2 && Math.abs(1 / v - k) < 1e-9) { const why = o.k === 'bin' && o.op === '/' && o.l.k === 'num' && o.l.v === 1 && o.r.k !== 'num' ? `, that is raise it to the power 1 / ${sayIt(o.r)}` : ''; return (k === 2 ? 'take the square root' : `take the ${ord(k)} root`) + why; } } if (isNum(v) && v === 2) return 'square it'; return `raise it to the power ${sayIt(o)}`; };
   // data cells a formula uses, also through the student's own helper cells
   const dataUsed = (n, seen = new Set()) => { const out = new Set(); refsOf(n).forEach((c) => { if (seen.has(c)) return; seen.add(c); const r = raw[c]; if (cx && cx.isGivenCell(c)) out.add(c); else if (typeof r === 'string' && r[0] === '=') { const a2 = ast(r); if (a2) dataUsed(a2, seen).forEach((x) => out.add(x)); } }); return out; };
   const lab = (c) => (cx ? cx.cell(c) : `<code>${c}</code>`);
   // a sum written as a+b+c or SUM(a, b, c): its parts
   const terms = (n) => { if (n.k === 'fn' && n.name === 'SUM' && n.args.every((x) => x.k !== 'range')) return n.args; if (n.k === 'bin' && n.op === '+') return [...terms(n.l), ...terms(n.r)]; return [n]; };
   function diff(s, p, depth = 0) {
+    // a finance function where the step needs a plain calculation: a different method, whatever the numbers say
+    const finOf = (n) => nodes(n).some(({ n: q }) => q.k === 'fn' && FINARGS[q.name]);
+    if (depth === 0 && finOf(s) && !finOf(p)) return method(s, p);
     // the same slip in every part of a sum
     const ts = terms(s), tp = terms(p);
     if (depth < 2 && ts.length >= 2 && ts.length === tp.length && !eq(ts[0], tp[0])) {
@@ -337,7 +359,7 @@ function describe(t, raw, cx, ref, M) {
       if (ds.every((d) => d && d.kind === ds[0].kind && d.kind !== 'method' && d.text.replace(/<[^>]+>|[A-Z]+\d+|[-\d.,%]|“[^”]*”/g, '') === ds[0].text.replace(/<[^>]+>|[A-Z]+\d+|[-\d.,%]|“[^”]*”/g, ''))) return { kind: ds[0].kind, text: `<b>The same slip in each of the ${ts.length} parts</b> that you add up. Take the first part: ${ds[0].text}` };
     }
     // both start from the same piece, but then do something different with it
-    const wrap = (n) => { if (n.k === 'fn' && n.args.length === 1 && n.args[0].k !== 'range') return { x: n.args[0], how: `put it into <b>${n.name}</b>` }; if (n.k === 'bin' && !leaf(n.l) && leaf(n.r)) return { x: n.l, how: n.op === '^' && E(n.r) === 2 ? 'square it' : n.op === '^' ? `raise it to the power ${say(n.r)}` : n.op === '*' ? `multiply it by ${say(n.r)}` : n.op === '/' ? `divide it by ${say(n.r)}` : n.op === '+' ? `add ${say(n.r)}` : `subtract ${say(n.r)}` }; return null; };
+    const wrap = (n) => { if (n.k === 'fn' && n.args.length === 1 && n.args[0].k !== 'range') return { x: n.args[0], how: `put it into <b>${n.name}</b>` }; if (n.k === 'bin' && !leaf(n.l) && leaf(n.r)) return { x: n.l, how: n.op === '^' ? powWords(n.r, say) : n.op === '*' ? `multiply it by ${say(n.r)}` : n.op === '/' ? `divide it by ${say(n.r)}` : n.op === '+' ? `add ${say(n.r)}` : `subtract ${say(n.r)}` }; return null; };
     const ws = wrap(s), wp = wrap(p);
     if (ws && wp && eq(ws.x, wp.x) && ws.how !== wp.how) return { kind: 'wrongfn', text: `<b>Right start, wrong next step.</b> You start from ${piece(ws.x)} and then ${ws.how}. This step must ${wp.how} instead: ${code(p)}.` };
     if (leaf(s) && leaf(p)) {
@@ -352,7 +374,7 @@ function describe(t, raw, cx, ref, M) {
     if (pin && pin.fn) return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} still has to go into <b>${pin.fn}</b>: ${code(p)}.` };
     if (pin) {
       const o = pin.other, op = p.op;
-      const what = op === '*' ? `multiply it by ${piece(o)}` : op === '/' ? (pin.side === 'l' ? `divide it by ${piece(o)}` : `divide ${piece(o)} by it`) : op === '+' ? `add ${piece(o)}` : op === '-' ? (pin.side === 'l' ? `subtract ${piece(o)}` : `take ${piece(o)} minus it`) : pin.side === 'l' ? `raise it to the power ${piece(o)}` : `use it as the power: ${code(p)}`;
+      const what = op === '*' ? `multiply it by ${piece(o)}` : op === '/' ? (pin.side === 'l' ? `divide it by ${piece(o)}` : `divide ${piece(o)} by it`) : op === '+' ? `add ${piece(o)}` : op === '-' ? (pin.side === 'l' ? `subtract ${piece(o)}` : `take ${piece(o)} minus it`) : pin.side === 'l' ? powWords(o, piece) : `use it as the power: ${code(p)}`;
       return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} is only part of the way. You still need to ${what}. Together: ${code(p)}.` };
     }
     // several steps missing: the student's piece sits deeper inside the model's piece
@@ -366,7 +388,7 @@ function describe(t, raw, cx, ref, M) {
       };
       const small0 = s, steps = walkIn(p, 0);
       if (steps && steps.length >= 2) {
-        const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `take ${piece(st.other)} minus it`) : st.side === 'l' ? `raise it to the power ${piece(st.other)}` : `use it as the power`;
+        const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `take ${piece(st.other)} minus it`) : st.side === 'l' ? powWords(st.other, piece) : `use it as the power`;
         return { kind: 'missing', text: `<b>${steps.length === 2 ? 'Two steps are' : 'Some steps are'} missing.</b> ${piece(s)} is only the start. Then you still need to: <ol>${steps.map((st) => `<li>${say(st)}</li>`).join('')}</ol>Together: ${code(p)}.` };
       }
     }
@@ -394,13 +416,21 @@ function describe(t, raw, cx, ref, M) {
       const d = p.args.map((x, i) => i).filter((i) => !s.args[i] || !eq(s.args[i], p.args[i]));
       if (d.length === 1 && s.args[d[0]] && depth < 3) return diff(s.args[d[0]], p.args[d[0]], depth + 1);
     }
+    return method(s, p);
+  }
+  function method(s, p) {
     // a different method: say which numbers it uses that it should not, and which it leaves out
     const ds = dataUsed(s), dp = dataUsed(p), miss = [...dp].filter((c) => !ds.has(c)), extra = [...ds].filter((c) => !dp.has(c));
     const notes = [];
-    if (s.k === 'fn' && FINARGS[s.name] && !(p.k === 'fn' && p.name === s.name)) notes.push(`${s.name} reads its numbers like this: ${s.args.map((x, i) => x.k === 'empty' ? '' : `${FINARGS[s.name][i] || 'place ' + (i + 1)} = ${say(x)}${FINROLE[FINARGS[s.name][i]] ? ` (${FINROLE[FINARGS[s.name][i]]})` : ''}`).filter(Boolean).join('; ')}. That does not fit this step.`);
+    if (!cx && s.k === 'fn' && FINARGS[s.name] && !(p.k === 'fn' && p.name === s.name)) notes.push(`${s.name} reads its numbers like this: ${s.args.map((x, i) => x.k === 'empty' ? '' : `${FINARGS[s.name][i] || 'place ' + (i + 1)} = ${say(x)}${FINROLE[FINARGS[s.name][i]] ? ` (${FINROLE[FINARGS[s.name][i]]})` : ''}`).filter(Boolean).join('; ')}. That does not fit this step.`);
+    const finIn = (n) => nodes(n).map(({ n: q }) => q).find((q) => q.k === 'fn' && FINARGS[q.name]);
+    const fs = finIn(s), fp = finIn(p);
+    if (fs && !fp) notes.push(`${fs.name} works with compound interest (interest is added to the amount every period, and then earns interest itself). This step needs no ${fs.name}: it is a plain calculation.`);
+    if (fs && fs.args[1] && E(fs.args[1]) === 0 && (fs.name === 'FV' || fs.name === 'PV')) notes.push(`With 0 as the number of periods, ${fs.name} just gives back the amount you put in, so the formula does nothing.`);
     if (miss.length && miss.length <= 3) notes.push(`It leaves out ${miss.map(lab).join(' and ')}, which this step needs.`);
     if (extra.length && extra.length <= 3) notes.push(`It uses ${extra.map(lab).join(' and ')}, which this step does not need.`);
-    return { kind: 'method', text: `<b>A different method than this step needs.</b> You have ${code(s)} = ${val(s)}. The step needs ${code(p)} = ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
+    const inNum = (n) => { const t = numText(n, S, cx ? (r, v) => cx.pctLike(r, v, raw) : undefined); return refsOf(n).length && t !== ser(n) ? `, in numbers <code>${esc(t)}</code>,` : ','; };
+    return { kind: 'method', text: `<b>A different method than this step needs.</b> You have ${code(s)}${inNum(s)} which gives ${val(s)}. This step needs ${code(p)}${inNum(p)} which gives ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
   }
   let r;
   if (t.typed) r = { kind: 'input', text: `You typed ${nf(t.s.v)} in this cell. It should be worked out with a formula: ${code(t.p.node)} = ${nf(t.p.v)}${lookalike(t.s.v, t.p.v) ? '. Your number looks like a mistyped or rounded copy of it' : ''}.` };
@@ -422,4 +452,27 @@ function lookalike(u, v) {
   if (sd >= 2 && Math.abs(u - v) <= 0.6 * Math.pow(10, Math.floor(Math.log10(Math.abs(u))) - sd + 1)) return true;
   const a = String(Math.abs(u)).replace('.', ''), b = String(+Math.abs(v).toPrecision(a.length)).replace('.', '');
   return a.length >= 3 && a.length === b.length && [...a].filter((ch, i) => ch !== b[i]).length === 1;
+}
+
+// the model's steps on the way to one answer, in order, each with the student's cell that shows it (or null)
+// the model's step values with a short plain name each (the part before ':'), to name the student's helper cells
+export function stepNamesOf(data, ref) {
+  try {
+    const M = new Sheet({ ...data, ...ref.cells }), out = [];
+    Object.keys(ref.cells).forEach((q) => { const nm = ref.names && ref.names[q]; const v = M.num(q); if (!nm || !isNum(v)) return; const x = String(nm), i = x.indexOf(':'); const short = (i > 0 && i < 50 ? x.slice(0, i) : x).trim(); if (short.length <= 50) out.push({ v, name: short }); });
+    return out;
+  } catch (_) { return []; }
+}
+export function stepPath(raw, data, ref, ai) {
+  try {
+    const M = new Sheet({ ...data, ...ref.cells }), S = new Sheet(raw), rAns = ref.answers[ai];
+    const order = Object.keys(ref.cells), deps = chainOf({ ...data, ...ref.cells }, rAns).filter((c) => ref.cells[c] !== undefined);
+    deps.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+    const used = new Set();
+    return deps.map((q) => {
+      const v = M.num(q), mine = Object.keys(raw).find((c) => data[c] === undefined && !used.has(c) && String(raw[c])[0] === '=' && same(S.num(c), v, 1e-9));
+      if (mine) used.add(mine);
+      return { ref: q, name: ref.names && ref.names[q], formula: ref.cells[q], value: v, cell: mine || null };
+    });
+  } catch (_) { return []; }
 }

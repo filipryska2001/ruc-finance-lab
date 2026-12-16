@@ -134,7 +134,7 @@ export const nf = (x, pct) => {
 // ---------- the context of one explanation ----------
 // raw: all cells of the student, data: the given cells, ansRef: the answer cell, a: the answer {value, kind, dp},
 // targets: values of the solution steps [{value, tol, exact, text}]
-export function makeCx({ raw, data, ansRef, a, targets, soft, text }) {
+export function makeCx({ raw, data, ansRef, a, targets, soft, text, stepNames }) {
   const dataModel = new Trial(data);
   const head = (c) => { const t = data[c + '1']; return typeof t === 'string' && !isNum(parseLiteral(t)) ? t : ''; };
   const dataLabel = (ref) => {
@@ -159,7 +159,12 @@ export function makeCx({ raw, data, ansRef, a, targets, soft, text }) {
   };
   cx.pctLike = (ref, v, r = raw) => (ref && /%\s*$/.test(String(r[ref] ?? ''))) || givens.some((q) => q.pct && tight(q.v, v));
   // "B2 (7.25%, “Quoted yearly rate”)"
-  cx.cell = (ref, r = raw) => { const v = val(r, ref), lb = cx.label(ref, v, r); return `<code>${ref}</code> (${nf(v, cx.pctLike(ref, v, r))}${lb ? `, “${esc(lb)}”` : ''})`; };
+  // a cell is shown as its number first, then what it is and where it sits: 14,500 (amount lent, cell B1)
+  const low = (t) => (t && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+  // for showing only (never for the search's own choices): a helper cell of the student's that holds a step of
+  // the model solution is named after that step
+  const stepName = (ref, v, r) => { if (!ref || !stepNames || !isNum(v) || Math.abs(v) < 1e-12 || !cx.isFormula(ref, r)) return ''; const m = stepNames.filter((q) => tight(q.v, v)); return m.length && m.every((q) => q.name === m[0].name) ? m[0].name : ''; };
+  cx.cell = (ref, r = raw) => { const v = val(r, ref), lb = cx.label(ref, v, r) || stepName(ref, v, r), shown = typeof v === 'number' ? nf(v, cx.pctLike(ref, v, r)) : 'empty'; return `<b>${shown}</b> (${lb ? `${esc(low(lb))}, ` : ''}cell <code>${ref}</code>)`; };
   cx.num = (v) => { const lb = cx.label(null, v); return `${nf(v, cx.pctLike(null, v))}${lb ? ` (“${esc(lb)}”)` : ''}`; };
   cx.say = (n, r = raw) => {
     if (n.k === 'ref') return cx.cell(n.v, r);

@@ -661,6 +661,17 @@ table.grid td.refhl input { cursor: cell; }
 .xp-next { border-left-color: var(--near); }
 .xp-check { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 12%, transparent); font-size: .88rem; }
 .xp-bad li b:first-child { color: var(--ink); }
+.xp-steps { margin: 8px 0 4px; padding-left: 22px; }
+.xp-steps > li { margin: 8px 0; }
+.xp-steps > li > b:first-child { display: block; color: var(--ink); }
+.xp-steps code { white-space: normal; overflow-wrap: anywhere; }
+.xp-path { margin: 12px 0 4px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.xp-path summary { cursor: pointer; }
+.xp-path ol { margin: 8px 0 0; padding-left: 22px; }
+.xp-path li { margin: 5px 0; }
+.xp-ok, .xp-no { display: inline-block; margin-left: 4px; font-size: .86rem; font-weight: 600; }
+.xp-ok { color: var(--ok); }
+.xp-no { color: var(--bad); }
 
 /* ===== quality of life ===== */
 .searchbtn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--paper); color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }
