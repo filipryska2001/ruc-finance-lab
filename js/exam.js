@@ -351,7 +351,7 @@ export function renderExam(app, opts) {
                   const old = row.querySelector('.xpbox');
                   if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
                   const box = document.createElement('div'); box.className = 'xpbox';
-                  try { const { explain } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, typed, raw); }
+                  try { const { explain, linkCells } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, typed, raw); try { linkCells(box, view); } catch (_) {} }
                   catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
                   row.appendChild(box); btn.textContent = 'Hide explanation';
                 };

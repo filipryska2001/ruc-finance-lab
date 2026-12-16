@@ -312,7 +312,7 @@ function wireQuestion(ex, st, persist, where = null) {
         if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
         const box = document.createElement('div');
         box.className = 'xpbox';
-        try { const { explain, loadRef } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw(), refSheet); } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        try { const { explain, loadRef, linkCells } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw(), refSheet); try { linkCells(box, view); } catch (_) {} } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
         row.appendChild(box); btn.textContent = 'Hide explanation';
       };
       row.appendChild(btn);

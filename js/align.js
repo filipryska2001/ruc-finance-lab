@@ -351,7 +351,9 @@ function describe(t, raw, cx, ref, M) {
   function diff(s, p, depth = 0) {
     // a finance function where the step needs a plain calculation: a different method, whatever the numbers say
     const finOf = (n) => nodes(n).some(({ n: q }) => q.k === 'fn' && FINARGS[q.name]);
-    if (depth === 0 && finOf(s) && !finOf(p)) return method(s, p);
+    // FV/PV with 0 periods just gives back the amount: the formula is no real start, so explain the method as a whole
+    const idleFin = (n) => nodes(n).some(({ n: q }) => q.k === 'fn' && (q.name === 'FV' || q.name === 'PV') && q.args[1] && S.ev(q.args[1]) === 0);
+    if (depth === 0 && finOf(s) && (!finOf(p) || (idleFin(s) && !idleFin(p)))) return method(s, p);
     // the same slip in every part of a sum
     const ts = terms(s), tp = terms(p);
     if (depth < 2 && ts.length >= 2 && ts.length === tp.length && !eq(ts[0], tp[0])) {
@@ -374,7 +376,7 @@ function describe(t, raw, cx, ref, M) {
     if (pin && pin.fn) return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} still has to go into <b>${pin.fn}</b>: ${code(p)}.` };
     if (pin) {
       const o = pin.other, op = p.op;
-      const what = op === '*' ? `multiply it by ${piece(o)}` : op === '/' ? (pin.side === 'l' ? `divide it by ${piece(o)}` : `divide ${piece(o)} by it`) : op === '+' ? `add ${piece(o)}` : op === '-' ? (pin.side === 'l' ? `subtract ${piece(o)}` : `take ${piece(o)} minus it`) : pin.side === 'l' ? powWords(o, piece) : `use it as the power: ${code(p)}`;
+      const what = op === '*' ? `multiply it by ${piece(o)}` : op === '/' ? (pin.side === 'l' ? `divide it by ${piece(o)}` : `divide ${piece(o)} by it`) : op === '+' ? `add ${piece(o)}` : op === '-' ? (pin.side === 'l' ? `subtract ${piece(o)}` : `subtract it from ${piece(o)}`) : pin.side === 'l' ? powWords(o, piece) : `use it as the power: ${code(p)}`;
       return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} is only part of the way. You still need to ${what}. Together: ${code(p)}.` };
     }
     // several steps missing: the student's piece sits deeper inside the model's piece
@@ -388,7 +390,7 @@ function describe(t, raw, cx, ref, M) {
       };
       const small0 = s, steps = walkIn(p, 0);
       if (steps && steps.length >= 2) {
-        const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `take ${piece(st.other)} minus it`) : st.side === 'l' ? powWords(st.other, piece) : `use it as the power`;
+        const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `subtract it from ${piece(st.other)}`) : st.side === 'l' ? powWords(st.other, piece) : `use it as the power`;
         return { kind: 'missing', text: `<b>${steps.length === 2 ? 'Two steps are' : 'Some steps are'} missing.</b> ${piece(s)} is only the start. Then you still need to: <ol>${steps.map((st) => `<li>${say(st)}</li>`).join('')}</ol>Together: ${code(p)}.` };
       }
     }
