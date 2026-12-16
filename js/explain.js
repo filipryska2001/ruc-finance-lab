@@ -481,3 +481,32 @@ function alignHtml(al, a, ansCell, refSheet, cells, nameCell, stepCard, pathHtml
   out.push(`<p class="xp-check">✓ I tried ${k === 1 ? 'this change' : `these ${k} changes`} on your own sheet. With ${k === 1 ? 'it' : 'all of them'}, ${ansCell.ref} gives the right answer.</p>`);
   return `<div class="xp" data-dx="step${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check compares the cells of your spreadsheet with a model solution. It cannot see work done outside the sheet.</p></div>`;
 }
+
+// Cell names in an explanation become links: a click selects that cell in the sheet, scrolls to it and makes it
+// flash, so the student finds it at once. Works on the finished HTML, so every kind of explanation gets it.
+export function linkCells(box, view) {
+  if (!box || !view || !view.inputs) return;
+  const ok = (r) => !!view.inputs[r];
+  const RE = /\$?\b([A-Z])\$?(\d{1,3})\b/g;
+  const go = (ref) => {
+    const inp = view.inputs[ref]; if (!inp) return;
+    try { view.clearRange?.(); } catch (_) {}
+    inp.focus({ preventScroll: true });
+    inp.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    const td = inp.parentElement; td.classList.remove('xp-flash'); void td.offsetWidth; td.classList.add('xp-flash');
+    setTimeout(() => td.classList.remove('xp-flash'), 1800);
+  };
+  const link = (ref, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'xp-cell'; b.dataset.cell = ref; b.textContent = text; b.title = `Show cell ${ref} in the sheet`; return b; };
+  const walk = (root) => {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('.xp-cell, button, a, summary') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const list = []; while (tw.nextNode()) list.push(tw.currentNode);
+    list.forEach((tn) => {
+      const s = tn.nodeValue; RE.lastIndex = 0; if (!RE.test(s)) return; RE.lastIndex = 0;
+      const frag = document.createDocumentFragment(); let at = 0, m, hit = false;
+      while ((m = RE.exec(s))) { const ref = m[1] + m[2]; if (!ok(ref)) continue; hit = true; frag.append(s.slice(at, m.index), link(ref, m[0])); at = m.index + m[0].length; }
+      if (!hit) return; frag.append(s.slice(at)); tn.replaceWith(frag);
+    });
+  };
+  walk(box);
+  box.addEventListener('click', (e) => { const b = e.target.closest('.xp-cell'); if (b && box.contains(b)) { e.preventDefault(); go(b.dataset.cell); } });
+}
