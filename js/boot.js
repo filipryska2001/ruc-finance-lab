@@ -8,7 +8,7 @@
 // app.js, so the app starts with the moved progress already in place.
 (function () {
   var BRIDGE = 'https://filipryska2001.github.io/ruc-finance-lab/';
-  if (!/(^|\.)studygreenhouse\.me$/.test(location.hostname)) return;
+  if (location.protocol !== 'https:' || !/(^|\.)studygreenhouse\.me$/.test(location.hostname)) return; // http has its own storage: wait for https
   try {
     var has = function () { return ['rfl-progress-v1', 'rfl-state-v1', 'rfl-activity-v1', 'rfl-notes-v1', 'rfl-tests-v1', 'rfl-exam-v1'].some(function (k) { return localStorage.getItem(k); }); };
     var m = /^#move=([A-Za-z0-9_-]*)(?:&to=(.*))?$/.exec(location.hash);
