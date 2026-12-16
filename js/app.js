@@ -313,6 +313,7 @@ function wireQuestion(ex, st, persist, where = null) {
         const box = document.createElement('div');
         box.className = 'xpbox';
         try { const { explain, loadRef, linkCells } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw(), refSheet); try { linkCells(box, view); } catch (_) {} } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'hintx'; x.textContent = '×'; x.title = 'Close the explanation'; x.setAttribute('aria-label', 'Close the explanation'); x.onclick = () => btn.click(); box.prepend(x);
         row.appendChild(box); btn.textContent = 'Hide explanation';
       };
       row.appendChild(btn);
@@ -333,14 +334,19 @@ function wireQuestion(ex, st, persist, where = null) {
     // exercise-wide hints keep one shared counter; per-answer hints count per answer
     const hk = Array.isArray(ex.answers[ai].hints) || !Array.isArray(ex.hints) ? ai : 'ex';
     const open = Math.min(st.hintsOpen[hk] || 0, list.length);
+    st.hintsHid = st.hintsHid || {}; const hid = st.hintsHid[hk] || [];
     const doneBefore = ai > 0 ? `You have ${ai === 1 ? 'the first part' : `the first ${ai} parts`} right. ` : '';
     hintsEl.innerHTML = `<h3>Hints</h3>
       <p class="muted small">${doneBefore}${ex.answers.length > 1 ? (hk === 'ex' ? `Next to solve: <b>${esc(ex.answers[ai].label)}</b>.` : `These hints are for <b>${esc(ex.answers[ai].label)}</b>.`) : 'Open a hint only when you are stuck.'}</p>
       ${list.map((t, i) => i < open
-        ? `<div class="hint open"><span class="hn">${i + 1}</span><div>${t}</div></div>`
+        ? (hid.includes(i)
+          ? `<button type="button" class="hint reopen" data-i="${i}"><span class="hn">${i + 1}</span><span>Hint ${i + 1} is closed</span><span class="hk">Show it again</span></button>`
+          : `<div class="hint open"><span class="hn">${i + 1}</span><div>${t}</div><button type="button" class="hintx" data-i="${i}" aria-label="Close hint ${i + 1}" title="Close this hint">×</button></div>`)
         : `<button class="hint closed" data-i="${i}" ${i === open ? '' : 'disabled'}><span class="hn">${i + 1}</span><span>${i === open ? `Show hint ${i + 1}` : `Hint ${i + 1}`}</span><span class="hk">${['Where to start', 'How to set it up', 'The last step'][i] || ''}</span></button>`).join('')}`;
     const b = hintsEl.querySelector('.hint.closed:not([disabled])');
     if (b) b.onclick = () => { st.hintsOpen[hk] = open + 1; persist(); renderHints(); };
+    // a hint once opened can be closed (×) and opened again; it still counts as used
+    hintsEl.querySelectorAll('.hintx, .hint.reopen').forEach((x) => { x.onclick = () => { const i = +x.dataset.i, h = new Set(st.hintsHid[hk] || []); if (x.classList.contains('hintx')) h.add(i); else h.delete(i); st.hintsHid[hk] = [...h]; persist(); renderHints(); }; });
   };
   renderHints();
   let hintTimer;

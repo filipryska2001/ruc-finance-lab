@@ -274,6 +274,11 @@ body.hasbar .foot { display: none; }
 .hint.closed:hover:not([disabled]) { border-color: var(--clay); background: var(--clay2); }
 .hint.closed[disabled] { opacity: .45; cursor: not-allowed; }
 .hint.open { background: var(--clay2); border-color: var(--clay3); animation: pop .25s ease-out; }
+.hint.open { position: relative; padding-right: 40px; }
+.hintx { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.hintx:hover, .hintx:focus-visible { background: var(--clay3); color: var(--ink); }
+.hint.reopen { cursor: pointer; align-items: center; background: var(--field); border-style: dashed; }
+.hint.reopen:hover { border-color: var(--clay); background: var(--clay2); }
 .hn { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--clay); color: #fff; display: grid; place-items: center; font-size: .78rem; font-weight: 600; }
 .hk { margin-left: auto; font-size: .78rem; color: var(--muted); }
 .answers, .solution { margin-top: 16px; }
@@ -650,6 +655,9 @@ table.grid td.refhl input { cursor: cell; }
 
 /* explain */
 .xpbtn { margin-top: 8px; }
+.xpbox { position: relative; }
+.xpbox > .hintx { top: 8px; right: 8px; }
+.xpbox > .xp > h4 { padding-right: 32px; }
 .xpbox { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper, #f4f1ea); color: var(--ink); font-size: .92rem; line-height: 1.5; }
 .xpbox h4 { margin: 0 0 8px; font-size: .95rem; }
 .xpbox ul { margin: 6px 0 0; padding-left: 20px; }
