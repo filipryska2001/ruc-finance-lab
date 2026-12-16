@@ -4,8 +4,8 @@
 // Rule of the house: say less rather than guess. A cell is only called wrong when there is a concrete finding.
 import { SheetModel, parse, FUNC_HELP } from './sheet.js';
 import { esc, close, parseAnswer, candidates } from './core.js';
-import { makeCx, findFixes, ast as astOf, nf } from './diagnose.js';
-import { alignFix, sev, dirtAfter } from './align.js';
+import { makeCx, findFixes, ast as astOf, ser as serOf, nf } from './diagnose.js';
+import { alignFix, sev, dirtAfter, stepPath, stepNamesOf, numText } from './align.js';
 import { helper } from './refs/helper.js';
 
 // the model solution sheet of an exercise (refs/l<n>.js), or null
@@ -227,15 +227,69 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
 
   // 4b. try small repairs of the student's own formulas: a finding counts only when the sheet then gives the right answer
   let rep = null, cx = null;
-  try { cx = makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell ? ansCell.ref : '', a, targets: [], soft, text: '' }); } catch (_) { cx = null; }
+  const stepNames = refSheet ? stepNamesOf(dataRaw, refSheet) : null;
+  try { cx = makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell ? ansCell.ref : '', a, targets: [], soft, text: '', stepNames }); } catch (_) { cx = null; }
   const nameCell = (ref) => { try { return cx ? cx.cell(ref) : `<code>${ref}</code>`; } catch (_) { return `<code>${ref}</code>`; } };
+  // ----- step-by-step pieces of a finding -----
+  const ROLE = { rate: 'the interest rate per period', nper: 'the number of periods', pmt: 'the payment every period', pv: 'the amount today', fv: 'the amount at the end', type: 'payments at the end (0) or start (1)', number1: 'a number', number2: 'another number' };
+  // a formula read out in words: which cells it uses and, inside a function, which job each number has
+  const wordsOf = (raw) => {
+    const t = typeof raw === 'string' && raw[0] === '=' ? astOf(raw) : null; if (!t) return '';
+    const parts = [];
+    (function go(n) {
+      if (!n) return;
+      if (n.k === 'fn' && FUNC_HELP[n.name] && n.args.length && n.args.length <= 6 && n.args.every((x) => x.k !== 'range')) {
+        const names = FUNC_HELP[n.name][0].split(',').map((x) => x.trim().replace(/[[\]]/g, ''));
+        if (names.length >= n.args.length && !names.some((x) => x === '...')) {
+          parts.push(`<b>${n.name}</b> gets ${n.args.map((x, i) => `${ROLE[names[i]] ? `${names[i]} (${ROLE[names[i]]})` : names[i]} = ${x.k === 'ref' ? nameCell(x.v) : x.k === 'neg' && x.e.k === 'ref' ? `minus ${nameCell(x.e.v)}` : `<code>${esc(serOf(x))}</code>`}`).join(', ')}.`);
+          return;
+        }
+      }
+      ['l', 'r', 'e'].forEach((k) => n[k] && go(n[k])); (n.args || []).forEach(go);
+    })(t);
+    if (parts.length) return parts.join(' ');
+    const refs = [...new Set((raw.match(/\$?[A-Z]\$?\d+/g) || []).map((x) => x.replace(/\$/g, '')))].slice(0, 5);
+    return refs.length ? `It works with ${refs.map(nameCell).join(', ')}.` : '';
+  };
+  // a formula written with its numbers instead of cell names: =B1*(1+B2*B3) -> 5,500 × (1 + 10.5% × 33)
+  const numsOf = (raw) => {
+    const t = typeof raw === 'string' && raw[0] === '=' ? astOf(raw) : null; if (!t || !/[A-Z]\$?\d/.test(raw)) return '';
+    try { return numText(t, { num: (r) => { const v = model.value(r); return typeof v === 'number' ? v : NaN; } }, (r, v) => (cx ? cx.pctLike(r, v, model.raw) : false)); } catch (_) { return ''; }
+  };
+  // the value a cell shows after a change
+  const afterVal = (cell, set) => { try { const v = new SheetModel({ ...model.raw, ...set }).value(cell); return typeof v === 'number' ? nf(v) + (a.kind === 'pct' && ansCell && cell === ansCell.ref && Math.abs(v) < 10 ? ` (that is ${+(v * 100).toFixed(2)}%)` : '') : ''; } catch (_) { return ''; } };
+  // one mistake as numbered steps: what you wrote, what goes wrong, what the step should do, how to fix it
+  const stepCard = (title, cell, whatWrong, stepName, set) => {
+    const c = cells[cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
+    const newRaw = set && set[cell], nv = set ? afterVal(cell, set) : '', w = c && c.isF ? wordsOf(c.raw) : '';
+    const li = [];
+    const nw = c && c.isF ? numsOf(c.raw) : '';
+    li.push(`<li><b>What you wrote:</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : c ? `the number ${esc(String(c.raw))}` : 'nothing'}${nw ? `, in numbers <code>${esc(nw)}</code>` : ''}${was ? `, which gives ${was}` : ''}.${w ? ` ${w}` : ''}</li>`);
+    li.push(`<li><b>What goes wrong:</b> ${whatWrong.join(' ')}</li>`);
+    if (stepName) li.push(`<li><b>What this step should do:</b> ${stepName}.</li>`);
+    const nn = newRaw ? numsOf(newRaw) : '';
+    if (newRaw) li.push(`<li><b>How to fix it:</b> change ${cell} to <code>${esc(newRaw)}</code>${nn ? `, in numbers <code>${esc(nn)}</code>` : ''}.${nv ? ` Then ${cell} shows ${nv}${was ? ` instead of ${was}` : ''}.` : ''}</li>`);
+    return `<div class="xp-bad"><b>${title}</b> cell <b>${cell}</b><ol class="xp-steps">${li.join('')}</ol></div>`;
+  };
+  // the whole way to the answer: every step of the model, with the student's cell that shows it
+  const pathHtml = (bad) => {
+    if (!refSheet) return '';
+    const ps = stepPath({ ...model.raw }, dataRaw, refSheet, ai); if (ps.length < 2) return '';
+    const nm = (t) => { const x = String(t || ''); const i = x.indexOf(':'); return i > 0 && i < 60 ? [x.slice(0, i), x.slice(i + 1).trim()] : [x, '']; };
+    const rows = ps.map((p, i) => {
+      const [n, h] = nm(p.name);
+      const mark = p.cell ? `<span class="xp-ok">✓ done right in your cell ${p.cell}</span>` : `<span class="xp-no">✗ not on your sheet yet: this step should give ${nf(p.value)}</span>`;
+      return `<li><b>${esc(n || 'Step ' + (i + 1))}</b>${h ? `: ${esc(h)}` : ''} ${mark}</li>`;
+    });
+    return `<details class="xp-path" open><summary><b>The whole way to the answer, step by step</b></summary><ol>${rows.join('')}</ol></details>`;
+  };
   if (ansCell && !hit(ansCell.v, myCp)) {
     const targets = relevant.filter((c) => c !== myCp).map((c) => ({ value: c.value, tol: c.tol, exact: c.exact, text: c.ans !== undefined ? `“${esc(ex.answers[c.ans].label)}”` : short(c.st.t, 70), strong: (c.exact !== undefined || (c.sd || 0) >= 4) && !givenNums.some((g) => near(g, c.value, c.tol)) && Math.abs(c.value) > 1e-9 }));
-    try { rep = findFixes(makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, a, targets, soft, text: strip((ex.text || '') + ' ' + ex.steps.map((st) => st.t).join(' ')) })); } catch (_) { rep = null; }
+    try { rep = findFixes(makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, a, targets, soft, text: strip((ex.text || '') + ' ' + ex.steps.map((st) => st.t).join(' ')), stepNames })); } catch (_) { rep = null; }
   }
   const fixCard = (fs, title) => {
-    const f = fs[0], c = cells[f.ref], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
-    return `<div class="xp-bad"><b>${title}</b> cell <b>${f.ref}</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : ''}${was ? ` = ${was}` : ''}<ul>${fs.map((q) => `<li>${q.say()}</li>`).join('')}</ul></div>`;
+    const f = fs[0], set = {}; fs.forEach((q) => Object.assign(set, q.set || { [q.ref]: q.raw }));
+    return stepCard(title, f.ref, fs.map((q) => q.say()), '', set);
   };
   // a repair that makes the answer right but leaves an earlier cell different from every step of the model
   // is likely a lucky match; then the line-up with the model solution gets the first word
@@ -248,7 +302,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       const q = tryAlign();
       if (q && q.fixes.length) {
         const aset = {}; q.fixes.forEach((f) => { aset[f.cell] = f.newRaw; });
-        if (dirtAfter({ ...model.raw }, aset, dataRaw, refSheet, ansCell.ref) < dD) return alignHtml(q, a, ansCell, refSheet, cells, nameCell);
+        if (dirtAfter({ ...model.raw }, aset, dataRaw, refSheet, ansCell.ref) < dD) return alignHtml(q, a, ansCell, refSheet, cells, nameCell, stepCard, pathHtml);
       }
     }
   }
@@ -270,11 +324,12 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       groups.forEach((g) => { out.push(fixCard(g, g.length > 1 ? `Mistakes ${no + 1} and ${no + g.length} of ${k}:` : `Mistake ${no + 1} of ${k}:`)); no += g.length; });
       out.push(`<p class="xp-check">✓ I tried these ${k} changes on your own sheet. With all of them, ${ansCell.ref} gives the right answer.</p>`);
     }
+    out.push(pathHtml(groups.map((g) => g[0].ref)));
     return `<div class="xp" data-dx="fix${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check reads the cells of your spreadsheet. It cannot see work done outside the sheet.</p></div>`;
   }
   // 4c. line the cells up with the model solution sheet: find the step that goes wrong and say how
   tryAlign();
-  if (al && al.fixes.length) return alignHtml(al, a, ansCell, refSheet, cells, nameCell);
+  if (al && al.fixes.length) return alignHtml(al, a, ansCell, refSheet, cells, nameCell, stepCard, pathHtml);
   const sure = rep && rep.partial ? fixCard([rep.partial], 'One mistake I am sure about:') + `<p>With this change, ${rep.partial.ref} gives the value of the solution${rep.partial.target && rep.partial.target.text ? ` for: ${rep.partial.target.text}` : ''}. Something later is still different, so read on.</p>` : '';
 
   // 5. findings for one cell
@@ -409,7 +464,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
 }
 
 // ---- the step line-up as html ----
-function alignHtml(al, a, ansCell, refSheet, cells, nameCell) {
+function alignHtml(al, a, ansCell, refSheet, cells, nameCell, stepCard, pathHtml) {
   const out = [], fx = al.fixes.slice().sort((x, y) => sev(y.kind) - sev(x.kind)), k = fx.length;
   const good = Object.entries(al.rightSoFar).filter(([c, r]) => c !== ansCell.ref && refSheet.names[r]).sort((x, y) => Object.keys(refSheet.cells).indexOf(x[1]) - Object.keys(refSheet.cells).indexOf(y[1]));
   const nm = (t) => { const s = String(t || ''); const i = s.indexOf(':'); return i > 0 && i < 60 ? s.slice(0, i) : s; };
@@ -419,10 +474,10 @@ function alignHtml(al, a, ansCell, refSheet, cells, nameCell) {
     if (fx[0].cell !== ansCell.ref) out.push(`<p>Your answer cell ${ansCell.ref} builds on ${fx[0].cell}. The mistake is in ${fx[0].cell}.</p>`);
   } else out.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}. The biggest one comes first. The answer only comes out right when all of them are fixed.</p>`);
   fx.forEach((f, i) => {
-    const c = cells[f.cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
-    const step = f.name ? `<li><b>What this step does:</b> ${esc(nm(f.name))}${how(f.name) ? `: ${esc(how(f.name))}` : ''}.</li>` : '';
-    out.push(`<div class="xp-bad"><b>${k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`}</b> cell <b>${f.cell}</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : ''}${was ? ` = ${was}` : ''}<ul><li>${f.text}</li>${step}<li>So ${f.cell} should be <code>${esc(f.newRaw)}</code>.</li></ul></div>`);
+    const step = f.name ? `${esc(nm(f.name))}${how(f.name) ? `: ${esc(how(f.name))}` : ''}` : '';
+    out.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, f.cell, [f.text], step, { ...(f.extraRaw || {}), [f.cell]: f.newRaw }));
   });
+  out.push(pathHtml(fx.map((f) => f.cell)));
   out.push(`<p class="xp-check">✓ I tried ${k === 1 ? 'this change' : `these ${k} changes`} on your own sheet. With ${k === 1 ? 'it' : 'all of them'}, ${ansCell.ref} gives the right answer.</p>`);
   return `<div class="xp" data-dx="step${k}:${fx.map((f) => f.kind).join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${out.join('')}<p class="muted small">This check compares the cells of your spreadsheet with a model solution. It cannot see work done outside the sheet.</p></div>`;
 }
