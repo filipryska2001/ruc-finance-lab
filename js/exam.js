@@ -121,7 +121,10 @@ export function renderExam(app, opts) {
       const list = hintOf[key], open = usedOf(key);
       if (done) return `<div class="exhl">Hints for this question${open ? ` (you used ${open} of ${list.length})` : ' (you used none)'}</div>` + list.map((t, i) =>
         `<div class="hint open ${i < open ? 'used' : 'unused'}"><span class="hn">${i + 1}</span><div class="ht">${t}</div><span class="hk">${i < open ? 'you used this hint' : 'not used'}</span></div>`).join('');
-      return list.slice(0, open).map((t, i) => `<div class="hint open"><span class="hn">${i + 1}</span><div class="ht">${t}</div></div>`).join('')
+      cur.hintsHid = cur.hintsHid || {}; const hid = cur.hintsHid[key] || [];
+      return list.slice(0, open).map((t, i) => (hid.includes(i)
+        ? `<button type="button" class="hint reopen" data-i="${i}"><span class="hn">${i + 1}</span><span>Hint ${i + 1} is closed</span><span class="hk">Show it again</span></button>`
+        : `<div class="hint open"><span class="hn">${i + 1}</span><div class="ht">${t}</div><button type="button" class="hintx" data-i="${i}" aria-label="Close hint ${i + 1}" title="Close this hint">×</button></div>`)).join('')
         + (open < list.length ? `<button type="button" class="hint closed" data-key="${key}"><span class="hn">${open + 1}</span><span>Show hint ${open + 1}</span><span class="hk">${HINT_KIND[open] || ''} · ${open + 1} of ${list.length}</span></button>` : '');
     };
     const hintsHTML = (key) => (hintOf[key] ? `<div class="exhints${done ? ' done' : ''}" data-h="${key}">${hintsInner(key)}</div>` : '');
@@ -353,6 +356,7 @@ export function renderExam(app, opts) {
                   const box = document.createElement('div'); box.className = 'xpbox';
                   try { const { explain, linkCells } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, typed, raw); try { linkCells(box, view); } catch (_) {} }
                   catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+                  const x = document.createElement('button'); x.type = 'button'; x.className = 'hintx'; x.textContent = '×'; x.title = 'Close the explanation'; x.setAttribute('aria-label', 'Close the explanation'); x.onclick = () => btn.click(); box.prepend(x);
                   row.appendChild(box); btn.textContent = 'Hide explanation';
                 };
                 row.appendChild(btn);
@@ -408,8 +412,10 @@ export function renderExam(app, opts) {
 
       // ---- hints: opened one at a time
       app.querySelectorAll('.exhints').forEach((box) => box.addEventListener('click', (ev) => {
-        const b = ev.target.closest('.hint.closed'); if (!b) return;
         const key = box.dataset.h;
+        const x = ev.target.closest('.hintx, .hint.reopen');
+        if (x) { const i = +x.dataset.i, h = new Set(cur.hintsHid[key] || []); if (x.classList.contains('hintx')) h.add(i); else h.delete(i); cur.hintsHid[key] = [...h]; persist(); box.innerHTML = hintsInner(key); return; }
+        const b = ev.target.closest('.hint.closed'); if (!b) return;
         cur.hintsOpen[key] = usedOf(key) + 1; persist();
         box.innerHTML = hintsInner(key);
       }));
