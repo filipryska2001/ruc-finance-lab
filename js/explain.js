@@ -249,7 +249,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     })(t);
     if (parts.length) return parts.join(' ');
     const refs = [...new Set((raw.match(/\$?[A-Z]\$?\d+/g) || []).map((x) => x.replace(/\$/g, '')))].slice(0, 5);
-    return refs.length ? `It works with ${refs.map(nameCell).join(', ')}.` : '';
+    return refs.length ? `It uses ${refs.map(nameCell).join(', ')}.` : '';
   };
   // a formula written with its numbers instead of cell names: =B1*(1+B2*B3) -> 5,500 × (1 + 10.5% × 33)
   const numsOf = (raw) => {
@@ -261,15 +261,24 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   // one mistake as numbered steps: what you wrote, what goes wrong, what the step should do, how to fix it
   const stepCard = (title, cell, whatWrong, stepName, set) => {
     const c = cells[cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
-    const newRaw = set && set[cell], nv = set ? afterVal(cell, set) : '', w = c && c.isF ? wordsOf(c.raw) : '';
-    const li = [];
-    const nw = c && c.isF ? numsOf(c.raw) : '';
-    li.push(`<li><b>What you wrote:</b> ${c && c.isF ? `<code>${esc(c.raw)}</code>` : c ? `the number ${esc(String(c.raw))}` : 'nothing'}${nw ? `, in numbers <code>${esc(nw)}</code>` : ''}${was ? `, which gives ${was}` : ''}.${w ? ` ${w}` : ''}</li>`);
-    li.push(`<li><b>What goes wrong:</b> ${whatWrong.join(' ')}</li>`);
-    if (stepName) li.push(`<li><b>What this step should do:</b> ${stepName}.</li>`);
-    const nn = newRaw ? numsOf(newRaw) : '';
-    if (newRaw) li.push(`<li><b>How to fix it:</b> change ${cell} to <code>${esc(newRaw)}</code>${nn ? `, in numbers <code>${esc(nn)}</code>` : ''}.${nv ? ` Then ${cell} shows ${nv}${was ? ` instead of ${was}` : ''}.` : ''}</li>`);
-    return `<div class="xp-bad"><b>${title}</b> cell <b>${cell}</b><ol class="xp-steps">${li.join('')}</ol></div>`;
+    const newRaw = set && set[cell], nv = set ? afterVal(cell, set) : '';
+    const out = [`<div class="xp-bad"><b>${title}</b> cell <b>${cell}</b>`];
+    out.push(`<p class="xp-what"><b>What is wrong:</b> ${whatWrong.join(' ')}</p>`);
+    if (newRaw) {
+      // most of the text: how to fix it, one small step at a time, with the numbers
+      const nn = numsOf(newRaw), w = wordsOf(newRaw), li = [];
+      li.push(`<li>Click cell ${cell}${was ? ` (it shows ${was} now)` : ''}.</li>`);
+      if (stepName) { const i = stepName.indexOf(':'), head = i > 0 && i < 60 ? stepName.slice(0, i) : stepName, rest = i > 0 && i < 60 ? stepName.slice(i + 1).trim() : ''; li.push(`<li>This cell should work out the <b>${head.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}</b>${rest ? `: ${rest}` : ''}.</li>`); }
+      li.push(`<li>Type this formula instead: <code>${esc(newRaw)}</code></li>`);
+      if (nn) li.push(`<li>In numbers: <code>${esc(nn)}</code>.${w ? ` ${w}` : ''}</li>`);
+      else if (w) li.push(`<li>${w}</li>`);
+      const extra = Object.keys(set).filter((r) => r !== cell);
+      if (extra.length) li.push(`<li>It needs ${extra.length > 1 ? 'these helper cells' : 'a helper cell'} too: ${extra.map((r) => `${r} <code>${esc(set[r])}</code>`).join(', ')}.</li>`);
+      li.push(`<li>Press Enter.${nv ? ` ${cell} now shows <b>${nv}</b>${was ? ` instead of ${was}` : ''}.` : ''}</li>`);
+      if (ansCell && ansCell.ref !== cell) { const av = afterVal(ansCell.ref, set); if (av) li.push(`<li>Your answer cell ${ansCell.ref} then shows ${av}.</li>`); }
+      out.push(`<p class="xp-how"><b>How to fix it, step by step:</b></p><ol class="xp-steps">${li.join('')}</ol>`);
+    }
+    return out.join('') + '</div>';
   };
   // the whole way to the answer: every step of the model, with the student's cell that shows it
   const pathHtml = (bad) => {
@@ -281,7 +290,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       const mark = p.cell ? `<span class="xp-ok">✓ done right in your cell ${p.cell}</span>` : `<span class="xp-no">✗ not on your sheet yet: this step should give ${nf(p.value)}</span>`;
       return `<li><b>${esc(n || 'Step ' + (i + 1))}</b>${h ? `: ${esc(h)}` : ''} ${mark}</li>`;
     });
-    return `<details class="xp-path" open><summary><b>The whole way to the answer, step by step</b></summary><ol>${rows.join('')}</ol></details>`;
+    return `<details class="xp-path"><summary><b>The whole way to the answer, step by step</b></summary><ol>${rows.join('')}</ol></details>`;
   };
   if (ansCell && !hit(ansCell.v, myCp)) {
     const targets = relevant.filter((c) => c !== myCp).map((c) => ({ value: c.value, tol: c.tol, exact: c.exact, text: c.ans !== undefined ? `“${esc(ex.answers[c.ans].label)}”` : short(c.st.t, 70), strong: (c.exact !== undefined || (c.sd || 0) >= 4) && !givenNums.some((g) => near(g, c.value, c.tol)) && Math.abs(c.value) > 1e-9 }));
@@ -313,7 +322,6 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     groups.forEach((g) => g.sort((x, y) => sev(y.kind) - sev(x.kind)));
     groups.sort((x, y) => sev(y[0].kind) - sev(x[0].kind));
     const up = groups.filter((g) => g[0].ref !== ansCell.ref).map((g) => g[0].ref);
-    if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
     if (k === 1) {
       if (up.length) out.push(`<p>Your answer cell ${ansCell.ref} builds on ${up[0]}. The mistake is in ${up[0]}.</p>`);
       out.push(fixCard(groups[0], 'Where it goes wrong:'));
@@ -397,7 +405,6 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   const showCell = (c) => `cell <b>${c.ref}</b>${c.isF ? ` <code>${esc(c.raw)}</code>` : ''}${typeof c.v === 'number' ? ` = ${num(c.v)}` : ''}`;
   const stepBox = (title, cp) => `<div class="xp-next"><b>${title}</b> ${cp.ans !== undefined && cp.j >= 1000 ? esc(ex.answers[cp.ans].label) : cp.st.t}${cp.st.x ? ` <code>${esc(cp.st.x)}</code>` : ''}</div>`;
 
-  if (found.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${found.map((x) => `<li>${x.c.ans !== undefined ? esc(ex.answers[x.c.ans].label) : short(x.c.st.t)} <span class="muted">(your cell ${x.cell.ref})</span></li>`).join('')}</ul></div>`);
   if (sure) out.push(sure);
   if (errCell) {
     const e = errCell.err;
@@ -469,7 +476,6 @@ function alignHtml(al, a, ansCell, refSheet, cells, nameCell, stepCard, pathHtml
   const good = Object.entries(al.rightSoFar).filter(([c, r]) => c !== ansCell.ref && refSheet.names[r]).sort((x, y) => Object.keys(refSheet.cells).indexOf(x[1]) - Object.keys(refSheet.cells).indexOf(y[1]));
   const nm = (t) => { const s = String(t || ''); const i = s.indexOf(':'); return i > 0 && i < 60 ? s.slice(0, i) : s; };
   const how = (t) => { const s = String(t || ''); const i = s.indexOf(':'); return i > 0 && i < 60 ? s.slice(i + 1).trim() : ''; };
-  if (good.length) out.push(`<div class="xp-good"><b>Right so far</b><ul>${good.slice(0, 6).map(([c, r]) => `<li>${esc(nm(refSheet.names[r]))} <span class="muted">(your cell ${c})</span></li>`).join('')}</ul></div>`);
   if (k === 1) {
     if (fx[0].cell !== ansCell.ref) out.push(`<p>Your answer cell ${ansCell.ref} builds on ${fx[0].cell}. The mistake is in ${fx[0].cell}.</p>`);
   } else out.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}. The biggest one comes first. The answer only comes out right when all of them are fixed.</p>`);

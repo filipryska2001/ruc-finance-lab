@@ -671,7 +671,7 @@ table.grid td.refhl input { cursor: cell; }
 .xp-bad li b:first-child { color: var(--ink); }
 .xp-steps { margin: 8px 0 4px; padding-left: 22px; }
 .xp-steps > li { margin: 8px 0; }
-.xp-steps > li > b:first-child { display: block; color: var(--ink); }
+.xp-what, .xp-how { margin: 8px 0 4px; }
 .xp-steps code { white-space: normal; overflow-wrap: anywhere; }
 .xp-path { margin: 12px 0 4px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; }
 .xp-path summary { cursor: pointer; }
@@ -1461,3 +1461,11 @@ html.nomotion .pgghost, html.nomotion .confetti { display: none !important; }
 /* "I am human" check (Cloudflare Turnstile): only shows when Cloudflare needs a click */
 .tsbox { margin-top: 10px; min-height: 0; }
 .tsbox:empty { display: none; }
+/* a number from the sheet glides into an answer box (js/ansfield.js) */
+.ansfly { position: fixed; z-index: 90; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; box-sizing: border-box; border-radius: 6px; background: var(--paper, #f6f3ec); border: 2px solid var(--sage); color: var(--ink); font-weight: 600; font-size: .92rem; box-shadow: 0 6px 18px rgb(0 0 0 / .18); pointer-events: none; white-space: nowrap; }
+input.ansglow { animation: ansGlow .9s ease-out; }
+@keyframes ansGlow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sage) 55%, transparent); } 40% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--sage) 30%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+html.nomotion input.ansglow, html.still input.ansglow { animation: none; }
+td.pasted { animation: pastedGlow .8s ease-out; }
+@keyframes pastedGlow { 0% { background: color-mix(in srgb, var(--sage) 28%, transparent); } 100% { background: transparent; } }
+html.nomotion td.pasted, html.still td.pasted { animation: none; }
