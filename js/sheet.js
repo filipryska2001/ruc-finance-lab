@@ -954,6 +954,11 @@ export class SheetView {
     this.dirty = false;
     this.refresh();
     this.setRange(refName(c0, r0), refName(Math.min(this.nc - 1, c0 + w), Math.min(this.nr - 1, r0 + h)));
+    // the pasted cells glow softly once, so it is easy to see where the copy landed
+    for (let r = r0; r <= Math.min(this.nr - 1, r0 + h); r++) for (let c = c0; c <= Math.min(this.nc - 1, c0 + w); c++) {
+      const td = this.inputs[refName(c, r)]?.parentElement; if (!td) continue;
+      td.classList.remove('pasted'); void td.offsetWidth; td.classList.add('pasted'); setTimeout(() => td.classList.remove('pasted'), 800);
+    }
   }
 
   dragTo(ref) {

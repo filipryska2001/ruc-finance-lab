@@ -4,6 +4,7 @@ import { SheetModel, SheetView } from './sheet.js';
 import { wireLayout } from './layout.js';
 import { buildExam } from './exam-problems.js';
 import { openReport } from './report.js';
+import { wireAnswer, answerFrom } from './ansfield.js';
 
 const KEY = 'rfl-exam-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } };
@@ -211,6 +212,7 @@ export function renderExam(app, opts) {
       ${study && !done ? '<dialog id="recapDlg" class="drawer" aria-label="Formulas"><div class="dlghead"><b id="recapTitle">Formulas</b><button class="btn small ghost" id="closeDlg">Close</button></div><div class="recapbody" id="recapBody"></div></dialog>' : ''}`));
 
     // spreadsheet (made once; slides and pause only hide and show it)
+    let refreshFields = () => {};
     const model = new SheetModel(cur.sheet || {});
     const view = new SheetView(document.getElementById('sheet'), model, (raw) => { cur.sheet = { ...raw }; snapRefs(); persist(); }, { sizes: cur.sizes, onSizes: (sz) => { cur.sizes = JSON.parse(JSON.stringify(sz)); persist(); }, fmt: cur.fmt, onFmt: (f) => { cur.fmt = JSON.parse(JSON.stringify(f)); persist(); } });
     wireLayout(app.querySelector('.examgrid'), 'exam', { work: !done });
@@ -248,8 +250,11 @@ export function renderExam(app, opts) {
         const r = isRef(cur.inputs[id]) ? resolve(cur.inputs[id]) : null;
         if (r && typeof r.v === 'number') cur.refv[id] = r.v; else delete cur.refv[id];
       });
+      refreshFields();
     }
-    const answerOf = (id, typed) => (isRef(typed) && typeof cur.refv[id] === 'number' ? { v: cur.refv[id], pct: false } : resolve(typed));
+    cur.links = cur.links || {};
+    const answerOf = (id, typed) => answerFrom(typed, cur.links[id], (t) => (isRef(t) && typeof cur.refv[id] === 'number' ? { v: cur.refv[id], pct: false } : resolve(t)));
+    const linkedRef = (id, typed) => { const l = cur.links[id]; return l && l.ref && String(typed || '').trim() === l.txt ? l.ref : typed; };
 
     if (!done) {
       // ---- clock: add up the time the exam is open and not paused
@@ -354,7 +359,7 @@ export function renderExam(app, opts) {
                   const old = row.querySelector('.xpbox');
                   if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
                   const box = document.createElement('div'); box.className = 'xpbox';
-                  try { const { explain, linkCells } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, typed, raw); try { linkCells(box, view); } catch (_) {} }
+                  try { const { explain, linkCells } = await import('./explain.js'); box.innerHTML = explain({ answers: part.answers, steps: pr.steps }, ai, model, linkedRef(id, typed), raw); try { linkCells(box, view); } catch (_) {} }
                   catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
                   const x = document.createElement('button'); x.type = 'button'; x.className = 'hintx'; x.textContent = '×'; x.title = 'Close the explanation'; x.setAttribute('aria-label', 'Close the explanation'); x.onclick = () => btn.click(); box.prepend(x);
                   row.appendChild(box); btn.textContent = 'Hide explanation';
@@ -424,9 +429,13 @@ export function renderExam(app, opts) {
       app.querySelectorAll('input.num').forEach((inp) => inp.addEventListener('input', () => { cur.inputs[inp.dataset.id] = inp.value; snapRefs(); persist(); countLeft(); }));
       app.querySelectorAll('textarea.expl').forEach((ta) => ta.addEventListener('input', () => { cur.texts[ta.dataset.id] = ta.value; persist(); countLeft(); }));
       app.querySelectorAll('.mcq input').forEach((rb) => rb.addEventListener('change', () => { cur.mc[rb.name.slice(2)] = +rb.value; persist(); countLeft(); }));
+      // a linked box follows its cell only while its own problem is on screen (one sheet serves the whole exam)
+      const fieldOf = {};
+      app.querySelectorAll('input.num').forEach((inp) => { const id = inp.dataset.id; fieldOf[id] = wireAnswer(inp, id, { view, links: cur.links, save: persist, canRefresh: () => id.startsWith(`${cur.slide}-`) }); });
+      refreshFields = () => Object.values(fieldOf).forEach((f) => f.refresh());
       app.querySelectorAll('.cellbtn').forEach((b) => {
         b.addEventListener('mousedown', (ev) => ev.preventDefault());
-        b.onclick = () => { const inp = document.getElementById('x' + b.dataset.id); inp.value = view.sel; cur.inputs[b.dataset.id] = view.sel; snapRefs(); persist(); countLeft(); };
+        b.onclick = () => fieldOf[b.dataset.id].linkTo(view.sel, b);
       });
 
       hb.onclick = () => {

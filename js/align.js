@@ -377,7 +377,7 @@ function describe(t, raw, cx, ref, M) {
     if (pin) {
       const o = pin.other, op = p.op;
       const what = op === '*' ? `multiply it by ${piece(o)}` : op === '/' ? (pin.side === 'l' ? `divide it by ${piece(o)}` : `divide ${piece(o)} by it`) : op === '+' ? `add ${piece(o)}` : op === '-' ? (pin.side === 'l' ? `subtract ${piece(o)}` : `subtract it from ${piece(o)}`) : pin.side === 'l' ? powWords(o, piece) : `use it as the power: ${code(p)}`;
-      return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} is only part of the way. You still need to ${what}. Together: ${code(p)}.` };
+      return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} is only part of the way. You still need to ${what}.` };
     }
     // several steps missing: the student's piece sits deeper inside the model's piece
     if (!pin && !sin) {
@@ -391,7 +391,7 @@ function describe(t, raw, cx, ref, M) {
       const small0 = s, steps = walkIn(p, 0);
       if (steps && steps.length >= 2) {
         const say = (st) => st.fn ? `put it into <b>${st.fn}</b>` : st.op === '*' ? `multiply by ${piece(st.other)}` : st.op === '/' ? (st.side === 'l' ? `divide by ${piece(st.other)}` : `divide ${piece(st.other)} by it`) : st.op === '+' ? `add ${piece(st.other)}` : st.op === '-' ? (st.side === 'l' ? `subtract ${piece(st.other)}` : `subtract it from ${piece(st.other)}`) : st.side === 'l' ? powWords(st.other, piece) : `use it as the power`;
-        return { kind: 'missing', text: `<b>${steps.length === 2 ? 'Two steps are' : 'Some steps are'} missing.</b> ${piece(s)} is only the start. Then you still need to: <ol>${steps.map((st) => `<li>${say(st)}</li>`).join('')}</ol>Together: ${code(p)}.` };
+        return { kind: 'missing', text: `<b>${steps.length === 2 ? 'Two steps are' : 'Some steps are'} missing.</b> ${piece(s)} is only the start. Then you still need to: <ol>${steps.map((st) => `<li>${say(st)}</li>`).join('')}</ol>` };
       }
     }
     // several steps too many: the model's piece sits deeper inside the student's piece
@@ -432,7 +432,7 @@ function describe(t, raw, cx, ref, M) {
     if (miss.length && miss.length <= 3) notes.push(`It leaves out ${miss.map(lab).join(' and ')}, which this step needs.`);
     if (extra.length && extra.length <= 3) notes.push(`It uses ${extra.map(lab).join(' and ')}, which this step does not need.`);
     const inNum = (n) => { const t = numText(n, S, cx ? (r, v) => cx.pctLike(r, v, raw) : undefined); return refsOf(n).length && t !== ser(n) ? `, in numbers <code>${esc(t)}</code>,` : ','; };
-    return { kind: 'method', text: `<b>A different method than this step needs.</b> You have ${code(s)}${inNum(s)} which gives ${val(s)}. This step needs ${code(p)}${inNum(p)} which gives ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
+    return { kind: 'method', text: `<b>A different method than this step needs.</b> Your formula gives ${val(s)}, but this step should give ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
   }
   let r;
   if (t.typed) r = { kind: 'input', text: `You typed ${nf(t.s.v)} in this cell. It should be worked out with a formula: ${code(t.p.node)} = ${nf(t.p.v)}${lookalike(t.s.v, t.p.v) ? '. Your number looks like a mistyped or rounded copy of it' : ''}.` };

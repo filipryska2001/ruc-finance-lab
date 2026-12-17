@@ -19,6 +19,7 @@ import { lbEnabled, lbAward, lbFlush, lbSettingsHTML, wireLbSettings, renderLead
 import { renderPrivacy } from './privacy.js';
 import { COURSES } from './courses.js';
 import { wireLayout } from './layout.js';
+import { wireAnswer, answerFrom } from './ansfield.js';
 
 const TEST_SIZES = [3, 5, 10];
 
@@ -271,16 +272,20 @@ function wireQuestion(ex, st, persist, where = null) {
   // the sheet starts empty: finding the numbers in the text is part of the exercise (Paste the data fills them in on request)
   if (!st.sheet) { st.sheet = {}; persist(); }
   const model = new SheetModel(st.sheet);
-  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); }, { sizes: st.sizes, onSizes: (sz) => { st.sizes = JSON.parse(JSON.stringify(sz)); persist(); }, fmt: st.fmt, onFmt: (f) => { st.fmt = JSON.parse(JSON.stringify(f)); persist(); } });
+  let refreshFields = () => {};
+  const view = new SheetView(document.getElementById('sheet'), model, (raw) => { st.sheet = { ...raw }; persist(); refreshFields(); }, { sizes: st.sizes, onSizes: (sz) => { st.sizes = JSON.parse(JSON.stringify(sz)); persist(); }, fmt: st.fmt, onFmt: (f) => { st.fmt = JSON.parse(JSON.stringify(f)); persist(); } });
   wireLayout(app.querySelector('.exgrid'));
   document.getElementById('loadBtn').onclick = () => { const m = { ...model.raw, ...dataRaw() }; view.setAll(m); st.sheet = m; persist(); };
   document.getElementById('clearBtn').onclick = () => { view.setAll({}); view.resetFmt(); st.sheet = {}; persist(); };
 
   const inputs = ex.answers.map((_, i) => document.getElementById('ans' + i));
   inputs.forEach((inp, i) => inp.addEventListener('input', () => { st.inputs = st.inputs || {}; st.inputs[i] = inp.value; persist(); }));
+  st.links = st.links || {};
+  const fields = inputs.map((inp, i) => wireAnswer(inp, i, { view, links: st.links, save: persist }));
+  refreshFields = () => fields.forEach((f) => f.refresh());
   app.querySelectorAll('.cellbtn').forEach((b) => {
     b.addEventListener('mousedown', (ev) => ev.preventDefault());
-    b.onclick = () => { const i = +b.dataset.i; inputs[i].value = view.sel; st.inputs = st.inputs || {}; st.inputs[i] = view.sel; persist(); };
+    b.onclick = () => { const i = +b.dataset.i; fields[i].linkTo(view.sel, b); };
   });
 
   const resolve = (txt) => {
@@ -296,7 +301,8 @@ function wireQuestion(ex, st, persist, where = null) {
   };
 
   const grade = () => ex.answers.map((a, i) => {
-    const r = gradeOne(a, resolve(inputs[i].value));
+    refreshFields();
+    const r = gradeOne(a, answerFrom(inputs[i].value, st.links[i], resolve));
     const fb = document.getElementById('fb' + i), row = fb.parentElement;
     row.classList.remove('ok', 'bad', 'near');
     row.classList.add(r.ok ? 'ok' : 'bad');
@@ -312,7 +318,7 @@ function wireQuestion(ex, st, persist, where = null) {
         if (old) { old.remove(); btn.textContent = 'Explain my mistake'; return; }
         const box = document.createElement('div');
         box.className = 'xpbox';
-        try { const { explain, loadRef, linkCells } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, inputs[i].value, dataRaw(), refSheet); try { linkCells(box, view); } catch (_) {} } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
+        try { const { explain, loadRef, linkCells } = await lazy('explain'); const refSheet = where ? await loadRef(where.lec, where.id, ex) : null; box.innerHTML = explain(ex, i, model, (st.links[i] && st.links[i].ref && inputs[i].value.trim() === st.links[i].txt) ? st.links[i].ref : inputs[i].value, dataRaw(), refSheet); try { linkCells(box, view); } catch (_) {} } catch (_) { box.innerHTML = '<p>Sorry, I could not read this spreadsheet. Compare your steps with the solution.</p>'; }
         const x = document.createElement('button'); x.type = 'button'; x.className = 'hintx'; x.textContent = '×'; x.title = 'Close the explanation'; x.setAttribute('aria-label', 'Close the explanation'); x.onclick = () => btn.click(); box.prepend(x);
         row.appendChild(box); btn.textContent = 'Hide explanation';
       };
@@ -324,7 +330,7 @@ function wireQuestion(ex, st, persist, where = null) {
   const hintsEl = document.getElementById('hints');
   st.hintsOpen = st.hintsOpen || {};
   const firstOpen = () => {
-    const i = ex.answers.findIndex((a, j) => !gradeOne(a, resolve(inputs[j].value)).ok);
+    const i = ex.answers.findIndex((a, j) => !gradeOne(a, answerFrom(inputs[j].value, st.links[j], resolve)).ok);
     return i;
   };
   const renderHints = () => {
