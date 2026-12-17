@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://studygreenhouse.me/sitemap.xml
