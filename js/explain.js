@@ -302,8 +302,35 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   };
   // a repair that makes the answer right but leaves an earlier cell different from every step of the model
   // is likely a lucky match; then the line-up with the model solution gets the first word
+  // a lucky repair gives the right number only for these numbers (a cell that happens to be 1 or 0, two prices that
+  // happen to be equal, LN(1) = 0 ...). Test every repair on the same sheet with slightly changed question numbers:
+  // it must still give what the model solution gives there.
+  const robust = (set) => {
+    if (!refSheet || !ansCell || !Array.isArray(refSheet.answers) || !refSheet.answers[ai]) return true;
+    const dataCells = Object.keys(dataRaw);
+    if (dataCells.some((c) => String(model.raw[c] ?? '') !== String(dataRaw[c]))) return true; // the student moved or changed the data: no fair test
+    const givens = dataCells.map((c) => parseFloat(String(dataRaw[c]).replace('%', ''))).filter((v) => isFinite(v) && Math.abs(v) > 1 && ![12, 100, 365, 360].includes(Math.abs(v)));
+    const typedIn = Object.entries({ ...model.raw, ...set }).some(([c, r]) => typeof r === 'string' && r[0] === '=' && (r.match(/(?<![A-Z$\d.])\d+(\.\d+)?/g) || []).some((t) => givens.includes(+t)));
+    if (typedIn) return true; // numbers of the question typed into a formula would not move with the data
+    for (const seed of [7, 13]) {
+      let k = seed; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+      const pd = {};
+      dataCells.forEach((c) => {
+        const r = String(dataRaw[c]), pct = /%\s*$/.test(r), v = parseFloat(r.replace('%', ''));
+        if (!isFinite(v) || !/^\s*-?[\d.]+\s*%?\s*$/.test(r)) { pd[c] = r; return; }
+        if (!pct && Number.isInteger(v) && Math.abs(v) < 100) { pd[c] = r; return; } // years, counts, shares: keep
+        const nv = v * (1 + 0.02 + 0.06 * rnd()); pd[c] = pct ? `${+nv.toFixed(6)}%` : String(+nv.toPrecision(10));
+      });
+      let mv, sv;
+      try { mv = new SheetModel({ ...pd, ...refSheet.cells }).value(refSheet.answers[ai]); sv = new SheetModel({ ...model.raw, ...set, ...pd }).value(ansCell.ref); } catch (_) { return true; }
+      if (typeof mv !== 'number' || !isFinite(mv)) return true;
+      if (typeof sv !== 'number' || !isFinite(sv) || Math.abs(sv - mv) > 1e-6 * Math.max(1, Math.abs(mv))) return false;
+    }
+    return true;
+  };
+  if (rep && rep.done && rep.fixes.length && globalThis.__XP_ROBUST !== 0) { const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw })); if (!robust(set)) rep = null; }
   let al = null, alTried = false;
-  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } } return al; };
+  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } if (al && al.fixes.length && globalThis.__XP_ROBUST !== 0) { const aset = {}; al.fixes.forEach((f) => Object.assign(aset, f.extraRaw || {}, { [f.cell]: f.newRaw })); if (!robust(aset)) al = null; } } return al; };
   if (rep && rep.done && rep.fixes.length && refSheet && globalThis.__XP_MODE !== 'diag') {
     const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw }));
     const dD = dirtAfter({ ...model.raw }, set, dataRaw, refSheet, ansCell.ref);

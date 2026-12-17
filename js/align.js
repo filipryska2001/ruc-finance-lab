@@ -432,7 +432,21 @@ function describe(t, raw, cx, ref, M) {
     if (miss.length && miss.length <= 3) notes.push(`It leaves out ${miss.map(lab).join(' and ')}, which this step needs.`);
     if (extra.length && extra.length <= 3) notes.push(`It uses ${extra.map(lab).join(' and ')}, which this step does not need.`);
     const inNum = (n) => { const t = numText(n, S, cx ? (r, v) => cx.pctLike(r, v, raw) : undefined); return refsOf(n).length && t !== ser(n) ? `, in numbers <code>${esc(t)}</code>,` : ','; };
-    return { kind: 'method', text: `<b>A different method than this step needs.</b> Your formula gives ${val(s)}, but this step should give ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
+    // the smallest part of the formula where the two differ: "the part X (= 1.2) should be Y (= 0.8)"
+    const kids = (n) => (n.k === 'bin' ? [n.l, n.r] : n.k === 'neg' || n.k === 'pct' ? [n.e] : n.k === 'fn' ? n.args : []);
+    const sameShape = (x, y) => x.k === y.k && (x.k !== 'bin' || x.op === y.op) && (x.k !== 'fn' || (x.name === y.name && x.args.length === y.args.length));
+    const spot = (x, y) => { if (!sameShape(x, y)) return [x, y]; const kx = kids(x), ky = kids(y), d = kx.map((q, i) => (eq(q, ky[i]) ? -1 : i)).filter((i) => i >= 0); return d.length === 1 ? spot(kx[d[0]], ky[d[0]]) : [x, y]; };
+    const [ss, pp] = spot(s, p);
+    if (ss !== s && size(ss) < size(s)) notes.unshift(`The problem is the part ${code(ss)}${inNum(ss).replace(/,$/, '')} which gives ${val(ss)}. Here the step needs ${code(pp)}${inNum(pp).replace(/,$/, '')} which gives ${val(pp)}.`);
+    const opsOf = (n) => new Set(nodes(n).map(({ n: q }) => (q.k === 'bin' ? q.op : q.k === 'fn' ? q.name : '')).filter(Boolean));
+    const os = opsOf(s), op = opsOf(p), WORD = { '^': 'a power (^)', '/': 'a division', '*': 'a multiplication', '-': 'a subtraction', '+': 'an addition' };
+    if (ss === s || size(ss) >= size(s)) {
+      const lost = [...op].filter((x) => !os.has(x)).map((x) => WORD[x] || `<b>${x}</b>`), more = [...os].filter((x) => !op.has(x) && !(fs && !fp && FINARGS[x])).map((x) => WORD[x] || `<b>${x}</b>`);
+      if (lost.length && lost.length <= 2) notes.push(`This step needs ${lost.join(' and ')}, and your formula has none.`);
+      if (more.length && more.length <= 2) notes.push(`Your formula has ${more.join(' and ')} that this step does not need.`);
+    }
+    const whole = !t.cell || same(E(s), S.num(t.cell), 1e-9);
+    return { kind: 'method', text: `<b>A different method than this step needs.</b> ${whole ? 'Your formula gives' : `The part ${code(s)} of your formula gives`} ${val(s)}, but this step should give ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
   }
   let r;
   if (t.typed) r = { kind: 'input', text: `You typed ${nf(t.s.v)} in this cell. It should be worked out with a formula: ${code(t.p.node)} = ${nf(t.p.v)}${lookalike(t.s.v, t.p.v) ? '. Your number looks like a mistyped or rounded copy of it' : ''}.` };
