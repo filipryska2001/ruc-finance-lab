@@ -361,6 +361,21 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     try { const A = new SheetModel({ ...model.raw, ...set }); if (Object.keys(model.raw).some((c) => c !== R && dataRaw[c] === undefined && isStep(model.value(c)) && !isStep(A.value(c)))) return null; } catch (_) { return null; }
     return rightAt(set) && robust(set) ? { cell: R, raw: raw2, from: cell } : null;
   };
+  const safeFormula = () => {
+    try {
+      if (!refSheet || !refSheet.answers || !refSheet.answers[ai]) return null;
+      if (Object.keys(dataRaw).some((c) => String(model.raw[c] ?? '') !== String(dataRaw[c]))) return null;
+      const cells = refSheet.cells, seen = new Set();
+      const inl = (q, d) => { if (d > 8) throw 0; if (q.k === 'ref') { const R = q.v.replace(/\$/g, ''); if (cells[R] !== undefined && dataRaw[R] === undefined) { if (seen.has(R) && d > 8) throw 0; const t = astOf(String(cells[R])); if (!t) throw 0; return inl(t, d + 1); } return q; } if (q.k === 'range') { if (refsOf(q).some((R) => cells[R] !== undefined && dataRaw[R] === undefined)) throw 0; return q; } return q.k === 'bin' ? { ...q, l: inl(q.l, d), r: inl(q.r, d) } : q.k === 'neg' || q.k === 'pct' ? { ...q, e: inl(q.e, d) } : q.k === 'fn' ? { ...q, args: q.args.map((x) => inl(x, d)) } : q; };
+      const root = astOf(String(cells[refSheet.answers[ai]])); if (!root) return null;
+      const raw2 = tidy('=' + serOf(inl(root, 0)));
+      if (raw2.length > 110) return null;
+      const v = new SheetModel({ ...dataRaw, [ansCell.ref]: raw2 }).value(ansCell.ref);
+      if (typeof v !== 'number' || !hit(v, myCp) && !close(v, a.value)) return null;
+      const t2 = astOf(raw2), S2 = new SheetModel({ ...dataRaw });
+      return { raw: raw2, v, num: t2 ? numText(t2, { ev: () => NaN, num: (c) => S2.value(c) }) : raw2 };
+    } catch (_) { return null; }
+  };
   const movedNote = (pd) => `<b>The mistake sits in your helper cell ${pd.cell}.</b> ${pd.from} uses ${pd.cell}, so fix it at the source: then every cell that uses ${pd.cell} is right too.`;
   if (rep && rep.done && rep.fixes.length && globalThis.__XP_ROBUST !== 0) { const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw })); if (!robust(set)) rep = null; }
     if (rep && rep.done && rep.fixes.length === 1 && (!rep.fixes[0].set || (Object.keys(rep.fixes[0].set).length === 1 && rep.fixes[0].set[rep.fixes[0].ref] !== undefined))) { const f = rep.fixes[0], pd = pushDown(f.ref, f.set ? f.set[f.ref] : f.raw); if (pd) { const say0 = f.say; rep.fixes = [{ ...f, ref: pd.cell, raw: pd.raw, set: { [pd.cell]: pd.raw }, say: () => `${movedNote(pd)} ${say0()}` }]; } }
@@ -535,6 +550,10 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       } else {
         out.push(`<div class="xp-bad"><b>Where it goes wrong:</b> ${showCell(ansCell)}<ul><li>This does not match the solution. Compare it with the step below, part by part.</li></ul></div>`);
       }
+      // nothing specific found: give one formula that surely works, built from the solution and the question's
+      // numbers only (they sit in the same cells on every sheet), so the student can compare it part by part
+      const safe = globalThis.__XP_SAFE !== 0 && !hitCell && ansCell && ansCell.isF ? safeFormula() : null;
+      if (safe) out.push(`<div class="xp-how"><b>One formula that works for this box:</b><ul><li>Type in cell ${ansCell.ref}: <code>${esc(safe.raw)}</code></li><li>In numbers: <code>${esc(safe.num)}</code></li><li>It gives ${num(safe.v)}. Compare it with your formula, part by part: the first part that differs is where your way goes wrong.</li></ul></div>`);
       if (mis && !(!hitCell && ansCell && chain.length === 1 && ansCell.isF && refsOf(ansCell.ast).length)) out.push(`<p><b>A likely reason:</b> ${mis.msg}</p>`);
       const shares = ansCell && ansCell.ast && finNames(myCp.st.x).some((f) => fnsOf(ansCell.ast).some((q) => q.name === f));
       const tgt = hitCell && hitCell !== ansCell && !notes.source ? nextStep : missing.length <= 1 || shares ? myCp : nextStep;
