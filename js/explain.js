@@ -360,7 +360,20 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   if (rep && rep.done && rep.fixes.length && globalThis.__XP_ROBUST !== 0) { const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw })); if (!robust(set)) rep = null; }
     if (rep && rep.done && rep.fixes.length === 1 && (!rep.fixes[0].set || (Object.keys(rep.fixes[0].set).length === 1 && rep.fixes[0].set[rep.fixes[0].ref] !== undefined))) { const f = rep.fixes[0], pd = pushDown(f.ref, f.set ? f.set[f.ref] : f.raw); if (pd) { const say0 = f.say; rep.fixes = [{ ...f, ref: pd.cell, raw: pd.raw, set: { [pd.cell]: pd.raw }, say: () => `${movedNote(pd)} ${say0()}` }]; } }
   let al = null, alTried = false;
-  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } if (al && al.fixes.length && globalThis.__XP_ROBUST !== 0) { const aset = {}; al.fixes.forEach((f) => Object.assign(aset, f.extraRaw || {}, { [f.cell]: f.newRaw })); if (!robust(aset)) al = null; } if (al && al.fixes.length) al.fixes = al.fixes.map((f) => { if (f.extraRaw && Object.keys(f.extraRaw).length) return f; const pd = pushDown(f.cell, f.newRaw); return pd ? { ...f, cell: pd.cell, newRaw: pd.raw, text: `${movedNote(pd)} ${f.text}` } : f; }); } return al; };
+  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } if (al && al.fixes.length && globalThis.__XP_ROBUST !== 0) { const aset = {}; al.fixes.forEach((f) => Object.assign(aset, f.extraRaw || {}, { [f.cell]: f.newRaw })); if (!robust(aset)) al = null; } if (al && al.fixes.length) al.fixes = al.fixes.map((f) => { if (f.extraRaw && Object.keys(f.extraRaw).length) return f; const pd = pushDown(f.cell, f.newRaw); return pd ? { ...f, cell: pd.cell, newRaw: pd.raw, text: `${movedNote(pd)} ${f.text}` } : f; }); if (al && al.fixes.length === 1 && al.fixes[0].kind === 'method' && globalThis.__XP_LOCAL !== 0) al.fixes = [localSlip(al.fixes[0]) || al.fixes[0]]; } return al; };
+  // "a different method" says little. Often the student's own formula is one small slip away from what this step
+  // needs (a power one too low, a lost bracket, a wrong sign): look for that slip with the cell's model value as target
+  function localSlip(f) {
+    if (f.extraRaw && Object.keys(f.extraRaw).length) return null;
+    let target; try { target = new SheetModel({ ...model.raw, [f.cell]: f.newRaw }).value(f.cell); } catch (_) { return null; }
+    if (typeof target !== 'number' || !isFinite(target)) return null;
+    let r2; try { r2 = findFixes(makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: f.cell, a: { value: target, kind: 'num' }, targets: [], soft, text: '', stepNames })); } catch (_) { return null; }
+    if (!r2 || !r2.done || r2.fixes.length !== 1) return null;
+    const g = r2.fixes[0], set = g.set || { [g.ref]: g.raw };
+    if (Object.keys(set).length !== 1 || set[f.cell] === undefined) return null;
+    if (!rightAt(set) || !robust(set)) return null;
+    return { ...f, newRaw: set[f.cell], kind: g.kind || 'slip', text: g.say() };
+  }
   if (rep && rep.done && rep.fixes.length && refSheet && globalThis.__XP_MODE !== 'diag') {
     const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw }));
     const dD = dirtAfter({ ...model.raw }, set, dataRaw, refSheet, ansCell.ref);
