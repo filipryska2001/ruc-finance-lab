@@ -401,7 +401,13 @@ function describe(t, raw, cx, ref, M) {
       if (core && core !== s && (core.k === 'ref' || size(core) >= 2) && refsOf(s).length > refsOf(core).length) return { kind: 'extra', text: `<b>Steps too many.</b> In ${code(s)} only ${piece(core)} is needed here. The rest around it (${esc(ser(s).replace(ser(core), '…'))}) should not be there.` };
     }
     if (sin && sin.fn) return { kind: 'extra', text: `<b>One step too many.</b> This place needs ${piece(p)} as it is, without ${sin.fn} around it.` };
-    if (sin) return { kind: 'extra', text: `<b>One step too many.</b> In ${code(s)} the part <code>${esc(s.op)} ${esc(ser(sin.other, 4))}</code> should not be there. This place needs only ${piece(p)}.` };
+    if (sin) {
+      const ex = ser(sin.other, 4), keep = s.k === 'bin' ? (ser(s.r) === ser(sin.other) ? s.l : ser(s.l) === ser(sin.other) ? s.r : null) : null;
+      const whole = t.cell && typeof raw[t.cell] === 'string' ? ast(raw[t.cell]) : null;
+      const twice = s.op === '+' && ((keep && terms(keep).some((q) => ser(q) === ser(sin.other))) || (whole && terms(whole).filter((q) => ser(q) === ser(sin.other)).length >= 2));
+      if (twice) return { kind: 'extra', text: `<b>Counted twice.</b> You add ${piece(sin.other)} two times. It belongs in the sum only once, so take one of them out.` };
+      return { kind: 'extra', text: `<b>One step too many.</b> In ${code(s)} the part <code>${esc(s.op)} ${esc(ex)}</code> should not be there.${keep ? ` Keep only ${piece(keep)}.` : ` This place needs only ${piece(p)}.`}` };
+    }
     if (s.k === 'bin' && p.k === 'bin') {
       const L = eq(s.l, p.l), Rr = eq(s.r, p.r), X1 = eq(s.l, p.r), X2 = eq(s.r, p.l);
       if (X1 && X2 && s.op === p.op) return { kind: 'order', text: `<b>The wrong way round.</b> ${code(s)} must be ${code(p)}.` };
