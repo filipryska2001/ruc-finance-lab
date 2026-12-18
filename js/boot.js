@@ -11,6 +11,9 @@ document.documentElement.classList.add('js');
 (function () {
   var BRIDGE = 'https://filipryska2001.github.io/ruc-finance-lab/';
   if (location.protocol !== 'https:' || !/(^|\.)studygreenhouse\.me$/.test(location.hostname)) return; // http has its own storage: wait for https
+  // Search engines never have saved progress, so they would always be sent to the hand-off page, which says
+  // "noindex". Google then dropped the home page from search. Never send robots there.
+  if (navigator.webdriver || /bot|crawl|spider|slurp|google|bingpreview|lighthouse|headlesschrome/i.test(navigator.userAgent || '')) return;
   try {
     var has = function () { return ['rfl-progress-v1', 'rfl-state-v1', 'rfl-activity-v1', 'rfl-notes-v1', 'rfl-tests-v1', 'rfl-exam-v1'].some(function (k) { return localStorage.getItem(k); }); };
     var m = /^#move=([A-Za-z0-9_-]*)(?:&to=(.*))?$/.exec(location.hash);
