@@ -270,7 +270,8 @@ const gordon = {
   },
 };
 
-const HOWB = 'The dividend grows at the same rate forever, so this is the dividend growth model (Gordon): P0 = D0(1 + g)/(R − g). It has four numbers: price, dividend, required return and growth. The text gives you three. Put them in and solve for the one that is missing.';
+const HOWB = 'The dividend grows at the same rate forever, so use the dividend growth model (Gordon model): P0 = D1 / (R − g). D1 is next year\'s dividend. If you know the dividend just paid (D0), first find D1 = D0 × (1 + g). The model links four numbers: price, dividend, required return R and growth g. The text gives you three. Put them in and solve for the missing one.';
+const dec = (x) => `${ps(x)} = ${+x.toFixed(6)}`;
 
 const backOut = {
   id: 'gordon-solve', title: 'Dividend growth model: solve for D0, R or g', ch: 'Ch 7',
@@ -279,35 +280,56 @@ const backOut = {
     const D0t = r.step(0.8, 6, 0.05), gt = r.step(0.02, 0.06, 0.005), Rt = +(gt + r.step(0.04, 0.09, 0.005)).toFixed(4);
     const P = Math.round(D0t * (1 + gt) / (Rt - gt) * 100) / 100;
     if (what === 'D0') {
-      const D0 = P * (Rt - gt) / (1 + gt);
+      const D1 = P * (Rt - gt), D0 = D1 / (1 + gt);
       return {
         text: `<p>A share sells for ${n(P)}. The required return is ${ps(Rt)} and dividends grow at ${ps(gt)} per year forever. What dividend was <b>just paid</b> (D<sub>0</sub>)?</p>`,
-        how: HOWB, vars: `P0 = ${n(P)} (today's price) · R = ${ps(Rt)} · g = ${ps(gt)} · unknown: D0, the dividend already paid`,
+        how: HOWB, vars: `P0 = ${n(P)} (today's price) · R = ${ps(Rt)} · g = ${ps(gt)} · unknown: D0, the dividend already paid. Use the rates as decimals: ${dec(Rt)}, ${dec(gt)}.`,
         data: [['Share price', P], ['Required return', ps(Rt)], ['Dividend growth', ps(gt)]],
-        answers: [{ label: 'Dividend just paid D0', value: D0, kind: 'money', mistakes: [{ value: P * (Rt - gt), msg: 'That is next year\'s dividend D1. Divide by (1 + g) to get the one just paid.' }] }],
-        steps: [{ t: `Turn Gordon around to get next year's dividend: D1 = P0 × (R − g) = ${n(P)} × (${Rt} − ${gt})`, v: n(P * (Rt - gt), 4) }, { t: 'The question asks for the dividend just paid. Go one year back: D0 = D1 / (1 + g)', v: n(D0) }],
+        answers: [{ label: 'Dividend just paid D0', value: D0, kind: 'money',
+          setup: `<ol><li>Next year's dividend: D1 = P0 × (R − g) = ${n(P)} × (${Rt} − ${gt})</li><li>Go one year back to the dividend just paid: D0 = D1 / (1 + g) = D1 / (1 + ${gt})</li></ol>`,
+          mistakes: [
+            { value: D1, msg: 'That is next year\'s dividend D1. The question asks for the dividend just paid, one year earlier. Divide by (1 + g).' },
+            { value: D1 * (1 + gt), msg: 'You went one year forward. D0 is one year BEFORE D1, so divide by (1 + g) instead of multiplying.' },
+            { value: P * (Rt + gt) / (1 + gt), msg: 'The formula uses R minus g, not R plus g: D1 = P0 × (R − g).' },
+            { value: P * Rt, msg: 'You left out the growth. Use D1 = P0 × (R − g), then D0 = D1 / (1 + g).' },
+            { value: P * Rt / (1 + gt), msg: 'You left out the growth in the first step. Use D1 = P0 × (R − g), then D0 = D1 / (1 + g).' },
+            { value: D0 * 100, msg: 'Use the rates as decimals: 9% is 0.09, not 9.' }] }],
+        steps: [
+          { t: `Rearrange the formula P0 = D1 / (R − g) to get next year's dividend: D1 = P0 × (R − g) = ${n(P)} × (${Rt} − ${gt})`, v: n(D1, 4) },
+          { t: `The question asks for the dividend just paid, one year earlier. Divide by (1 + g): D0 = D1 / (1 + g) = ${n(D1, 4)} / ${+(1 + gt).toFixed(4)}`, v: n(D0) }],
       };
     }
     if (what === 'R') {
-      const R = D0t * (1 + gt) / P + gt;
+      const D1 = D0t * (1 + gt), R = D1 / P + gt;
       return {
         text: `<p>A share sells for ${n(P)}. It just paid a dividend of ${n(D0t)}, and dividends grow at ${ps(gt)} per year forever. What return do investors require?</p>`,
-        how: HOWB, vars: `P0 = ${n(P)} · D0 = ${n(D0t)} (just paid, so D1 = D0 × (1 + g)) · g = ${ps(gt)} · unknown: R`,
+        how: HOWB, vars: `P0 = ${n(P)} · D0 = ${n(D0t)} (just paid, so D1 = D0 × (1 + g)) · g = ${ps(gt)} · unknown: R. Use the growth rate as a decimal: ${dec(gt)}.`,
         data: [['Share price', P], ['Dividend just paid', D0t], ['Dividend growth', ps(gt)]],
-        answers: [{ label: 'Required return R', value: R, kind: 'pct', mistakes: [
-          { value: D0t / P + gt, msg: 'Use next year\'s dividend D1 = D0 × (1 + g) in the dividend yield.' },
-          { value: D0t * (1 + gt) / P, msg: 'That is only the dividend yield. Add the growth rate (capital-gains yield).' }] }],
-        steps: [{ t: `The dividend was just paid, so first find next year's dividend: D1 = ${n(D0t)} × (1 + ${gt}) = ${n(D0t * (1 + gt), 4)}` }, { t: `Required return = dividend yield + growth: R = D1 / P0 + g = ${n(D0t * (1 + gt), 4)} / ${n(P)} + ${gt}`, v: p(R) }],
+        answers: [{ label: 'Required return R', value: R, kind: 'pct',
+          setup: `<ol><li>Next year's dividend: D1 = D0 × (1 + g) = ${n(D0t)} × (1 + ${gt})</li><li>Required return = dividend yield + growth: R = D1 / P0 + g = D1 / ${n(P)} + ${gt}</li></ol>`,
+          mistakes: [
+            { value: D0t / P + gt, msg: 'You used the dividend just paid (D0). The dividend yield needs next year\'s dividend: D1 = D0 × (1 + g). Then R = D1 / P0 + g.' },
+            { value: D1 / P, msg: 'That is only the dividend yield (D1 / P0). The return also includes the growth of the price, which is g. Add g: R = D1 / P0 + g.' },
+            { value: D0t / P, msg: 'That is only the dividend yield, and with the old dividend. Use D1 = D0 × (1 + g), then add g: R = D1 / P0 + g.' },
+            { value: D1 / P - gt, msg: 'Add g, do not take it away: R = D1 / P0 + g.' }] }],
+        steps: [
+          { t: `The dividend was just paid, so first find next year's dividend: D1 = D0 × (1 + g) = ${n(D0t)} × (1 + ${gt})`, v: n(D1, 4) },
+          { t: `Required return = dividend yield + growth: R = D1 / P0 + g = ${n(D1, 4)} / ${n(P)} + ${gt}`, v: p(R) }],
       };
     }
     const g = (P * Rt - D0t) / (P + D0t);
     return {
-      text: `<p>A share sells for ${n(P)}. It just paid a dividend of ${n(D0t)} and investors require a return of ${ps(Rt)}. What constant growth rate of dividends does the market expect?</p>`,
-      how: HOWB, vars: `P0 = ${n(P)} · D0 = ${n(D0t)} (just paid) · R = ${ps(Rt)} · unknown: g`,
+      text: `<p>A share sells for ${n(P)}. It just paid a dividend of ${n(D0t)} and investors require a return of ${ps(Rt)}. What growth rate of the dividend (the same every year, forever) does the market expect?</p>`,
+      how: HOWB, vars: `P0 = ${n(P)} · D0 = ${n(D0t)} (just paid) · R = ${ps(Rt)} · unknown: g. Use the rate as a decimal: ${dec(Rt)}.`,
       data: [['Share price', P], ['Dividend just paid', D0t], ['Required return', ps(Rt)]],
-      answers: [{ label: 'Growth rate g', value: g, kind: 'pct', mistakes: [{ value: Rt - D0t / P, msg: 'That would be right if the dividend given was next year\'s. It was just paid, so P0 = D0(1 + g)/(R − g). Solve that for g.' }] }],
+      answers: [{ label: 'Growth rate g', value: g, kind: 'pct',
+        setup: `<ol><li>Solve P0 = D0 × (1 + g) / (R − g) for g. You get g = (P0 × R − D0) / (P0 + D0)</li><li>Put in the numbers: g = (${n(P)} × ${Rt} − ${n(D0t)}) / (${n(P)} + ${n(D0t)})</li></ol>`,
+        mistakes: [
+          { value: Rt - D0t / P, msg: 'Not quite. Either you used D0 as if it were next year\'s dividend, or you forgot to add D0 in the bottom of the formula. The dividend was just paid, so the formula is g = (P0 × R − D0) / (P0 + D0).' },
+          { value: (P * Rt - D0t) / (P - D0t), msg: 'Check the bottom of the formula: it is P0 + D0, not P0 − D0.' },
+          { value: D0t / P, msg: 'That is the dividend yield, not the growth rate. Use g = (P0 × R − D0) / (P0 + D0).' }] }],
       steps: [
-        { t: 'Start from P0 = D0(1 + g)/(R − g). Multiply both sides by (R − g): P0·R − P0·g = D0 + D0·g. Collect the terms with g on one side: g = (P0·R − D0) / (P0 + D0)' },
+        { t: 'Start from P0 = D0 × (1 + g) / (R − g). Multiply both sides by (R − g): P0·R − P0·g = D0 + D0·g. Move all g terms to one side: P0·R − D0 = P0·g + D0·g = g × (P0 + D0). Divide by (P0 + D0): g = (P0·R − D0) / (P0 + D0)' },
         { t: `Put in the numbers: g = (${n(P)} × ${Rt} − ${n(D0t)}) / (${n(P)} + ${n(D0t)})`, v: p(g) },
       ],
     };

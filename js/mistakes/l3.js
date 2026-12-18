@@ -248,8 +248,30 @@ export default {
           'You rounded next year\'s dividend before using it, so the answer is off. Keep full precision in the middle steps.',
           'Do not round; change only the number format if you want fewer decimals.'],
       ];
+      first.push(
+        ['price-times-growth', `${P}*${g}`, 'stop',
+          'You took the dividend as a simple share of the price (price times the growth rate, like a rule of thumb). The Gordon formula gives next year\'s dividend as price times (required return − growth).',
+          'Multiply the price by (required return − growth rate).'],
+      );
+      // D1 entries first: when the student's own D1 cell shows the mistake, it is named there (not in D2).
+      // "D2: =D1" lets the same entry explain a sheet that stops at D1; the fix then also names the step back.
       const L = [];
       for (const [id, X, mode, why, fix] of first) {
+        const over = mode === 'none' ? { D1: `=${X}` } : { D1: `=${X}`, D2: '=D1' };
+        L.push({ id: `${id}-d1`, step: 'D1', wrong: `=${X}`, over, why,
+          fix: mode === 'none' ? fix : `${fix} That gives next year's dividend; the dividend just paid is one year earlier, so divide it by (1 + growth rate).` });
+      }
+      // the step back to D0 done wrong on top of a wrong next-year dividend (D2 worked out with the wrong D1)
+      const d2m = [
+        ['grew', '=D1*(1+' + g + ')', 'In the step back you multiplied by one plus the growth (one more year forward) instead of dividing. The dividend just paid is one year BEFORE next year\'s dividend.', 'Divide next year\'s dividend by (1 + growth rate).'],
+        ['back-r', '=D1/(1+' + R + ')', 'In the step back you divided by one plus the required return. Dividends change by the growth rate from year to year, so you divide by one plus the growth.', 'Divide next year\'s dividend by (1 + growth rate).'],
+      ];
+      const combos = [];
+      for (const [id, X] of first) for (const [k, W, why, fix] of d2m) {
+        combos.push({ id: `${id}-then-${k}`, step: 'D2', wrong: W, over: { D1: `=${X}`, D2: W }, why, fix });
+      }
+      for (const [id, X, mode, why, fix] of first) {
+        if (mode === 'none') continue;
         if (mode !== 'stop') L.push({ id, step: 'D2', wrong: `=(${X})/(1+${g})`, why: `In next year's dividend: ${why}`, fix: `${fix} ${back}` });
         if (mode !== 'go') L.push({ id: `${id}-stopped`, step: 'D2', wrong: `=${X}`, why: why + stop, fix: fix + stopFix });
       }
@@ -289,6 +311,7 @@ export default {
           why: 'Price times (required return − growth) gives NEXT year\'s dividend. The question asks for the dividend just paid, which is one year earlier.',
           fix: 'Divide next year\'s dividend by (1 + growth rate).' },
       );
+      L.push(...combos); // after the plain step-back mistakes, so a sheet with a right D1 gets those
       return L;
     }
     const D0 = d.at(/Dividend just paid/);
@@ -297,9 +320,46 @@ export default {
       const g = d.at(/Dividend growth/);
       const noG = ' On top of that you forgot to add the growth rate: the required return is the dividend yield PLUS the growth.';
       return [
-        { id: 'used-d0', step: 'D2', wrong: `=${D0}/${P}+${g}`,
-          why: 'You used the dividend just paid. The Gordon formula needs NEXT year\'s dividend (the dividend just paid times one plus the growth) divided by today\'s price. (Dividing next year\'s dividend by a price grown one year gives the same wrong number: the price must not be grown.)',
-          fix: 'Multiply the dividend just paid by (1 + growth), divide by today\'s price, then add the growth rate.' },
+        // a mistake in next year's dividend (model D1): named in the student's D1 cell
+        { id: 'discounted-d0-d1', step: 'D1', wrong: `=${D0}/(1+${g})`,
+          why: 'You went the wrong way in time: you divided the dividend just paid by (1 + growth). Next year\'s dividend is one year LATER, so it is bigger: multiply.',
+          fix: 'Multiply the dividend just paid by (1 + growth rate).' },
+        { id: 'two-years-d1', step: 'D1', wrong: `=${D0}*(1+${g})^2`,
+          why: 'You grew the dividend two years. Next year\'s dividend is only one year after the dividend just paid.',
+          fix: 'Multiply the dividend just paid by (1 + growth rate) once.' },
+        { id: 'added-growth-d1', step: 'D1', wrong: `=${D0}+${g}`,
+          why: 'You added the growth rate to the dividend in money. Growth is a percent of the dividend, so you multiply the dividend by (1 + growth).',
+          fix: 'Multiply the dividend just paid by (1 + growth rate).' },
+        { id: 'growth-whole-number-d1', step: 'D1', wrong: `=${D0}*(1+${g}*100)`,
+          why: 'You typed the growth as a whole number (for example 2.5 instead of 2.5%) when growing the dividend, so the dividend grew far too much.',
+          fix: 'Use the growth rate cell as it is (it is already a percent).' },
+        { id: 'growth-no-one-d1', step: 'D1', wrong: `=${D0}*${g}`,
+          why: 'You left out the 1 in (1 + growth): dividend times growth is only the increase of the dividend, not next year\'s dividend.',
+          fix: 'Multiply the dividend just paid by (1 + growth rate).' },
+        { id: 'divided-by-dividend', step: 'D2', wrong: `=D1/${D0}+${g}`,
+          why: 'You divided next year\'s dividend by the dividend just paid instead of by the share price. The dividend yield is the dividend divided by the price.',
+          fix: 'Divide next year\'s dividend by the share price, then add the growth rate.' },
+        { id: 'no-brackets-one-formula', step: 'D2', wrong: `=${D0}*1+${g}/${P}+${g}`,
+          why: 'The brackets are missing: the spreadsheet multiplies and divides first, so only the growth rate is divided by the price and the dividend is never divided.',
+          fix: 'Write dividend just paid × (1 + growth) / price + growth, with the bracket around 1 + growth.' },
+        { id: 'r-grown-d1', step: 'D1', wrong: `=${D0}*(1+${D0}/${P})`,
+          why: 'You grew the dividend by the dividend yield. The dividend grows by the growth rate.',
+          fix: 'Multiply the dividend just paid by (1 + growth rate).' },
+        // a wrong next-year dividend AND the growth left out or subtracted in the last step
+        ...[['discounted-d0', `=${D0}/(1+${g})`], ['two-years', `=${D0}*(1+${g})^2`], ['added-growth', `=${D0}+${g}`]].flatMap(([k, X]) => [
+          { id: `${k}-then-no-g`, step: 'D2', wrong: `=D1/${P}`, over: { D1: X, D2: `=D1/${P}` },
+            why: 'Next year\'s dividend divided by the price is only the dividend yield. Investors also earn the growth of the share, so the required return is the dividend yield plus the growth rate.',
+            fix: 'Add the growth rate to next year\'s dividend divided by the price.' },
+          { id: `${k}-then-minus-g`, step: 'D2', wrong: `=D1/${P}-${g}`, over: { D1: X, D2: `=D1/${P}-${g}` },
+            why: 'You subtracted the growth. From price = D1/(R − g) you get R − g = D1/price, so R = D1/price PLUS g.',
+            fix: 'Add the growth rate to next year\'s dividend divided by the price.' },
+        ]),
+        { id: 'yield-one-year-short', step: 'D2', wrong: `=${D0}/${P}+${g}`,
+          why: 'Your dividend yield is one year of growth too small. The yield in the Gordon formula is NEXT year\'s dividend (the dividend just paid times (1 + growth)) divided by TODAY\'s price, as it is.',
+          fix: 'Divide next year\'s dividend by today\'s price, then add the growth rate.' },
+        { id: 'used-d0-minus-g', step: 'D2', wrong: `=${D0}/${P}-${g}`,
+          why: 'Two slips: you used the dividend just paid instead of next year\'s dividend (the dividend just paid times (1 + growth)), and you subtracted the growth. From price = D1/(R − g) you get R = D1/price PLUS g.',
+          fix: 'Multiply the dividend just paid by (1 + growth), divide by the price, then add the growth rate.' },
         { id: 'no-growth-at-all', step: 'D2', wrong: `=${D0}/${P}`,
           why: 'You used the no-growth formula (dividend divided by price). With growing dividends you need next year\'s dividend, and the required return is the dividend yield plus the growth rate.',
           fix: 'Multiply the dividend just paid by (1 + growth), divide by the price, then add the growth rate.' },
@@ -309,15 +369,13 @@ export default {
         { id: 'discounted-d0-no-g', step: 'D2', wrong: `=${D0}/(1+${g})/${P}`,
           why: 'You went the wrong way in time: you divided the dividend just paid by (1 + growth) instead of multiplying.' + noG,
           fix: 'Multiply the dividend just paid by (1 + growth), divide by the price, then add the growth rate.' },
-        { id: 'two-years-or-compounded', step: 'D2', wrong: `=${D0}*(1+${g})^2/${P}+${g}`,
-          why: 'Your answer is too high. This happens if you grew the dividend two years instead of one, or if you compounded the dividend yield with the growth instead of simply adding them (both give this same number).',
-          fix: 'Grow the dividend just paid by one year only, divide by the price, then add the growth rate.' },
+        // compounding gives the same number as a dividend grown two years; with that D1 hit the D2 hit is dropped
+        { id: 'compounded', step: 'D2', wrong: `=${D0}*(1+${g})^2/${P}+${g}`, over: { D1: `=${D0}*(1+${g})^2`, D2: `=D1/${P}+${g}` },
+          why: 'You compounded the dividend yield and the growth ((1 + yield) times (1 + growth), minus 1). In the Gordon formula they are simply added: required return = dividend yield + growth.',
+          fix: 'Write next year\'s dividend / price + growth rate.' },
         { id: 'two-years-no-g', step: 'D2', wrong: `=${D0}*(1+${g})^2/${P}`,
           why: 'You grew the dividend two years; next year\'s dividend is only one year after the dividend just paid.' + noG,
           fix: 'Multiply the dividend just paid by (1 + growth) once, divide by the price, then add the growth rate.' },
-        { id: 'growth-whole-number', step: 'D2', wrong: `=${D0}*(1+${g}*100)/${P}+${g}`,
-          why: 'You typed the growth as a whole number (for example 2.5 instead of 2.5%) when growing the dividend, so the dividend grew far too much.',
-          fix: 'Use the growth rate cell as it is (it is already a percent).' },
         { id: 'forgot-growth', step: 'D2', wrong: `=D1/${P}`,
           why: 'Next year\'s dividend divided by the price is only the dividend yield. Investors also earn the growth of the share, so the required return is the dividend yield plus the growth rate.',
           fix: 'Add the growth rate to next year\'s dividend divided by the price.' },
@@ -358,6 +416,36 @@ export default {
         fix: 'Use g = (price × R − D0) / (price + D0).' },
       { id: 'r-plus-yield', step: 'D1', wrong: `=${R}+${D0}/${P}`,
         why: 'You added the dividend yield to the required return. The required return is the dividend yield plus growth, so the growth is what is left after taking the dividend yield off the required return.',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'yield-as-growth', step: 'D1', wrong: `=${D0}/${P}`,
+        why: 'You took the dividend yield (dividend divided by price) as the growth rate. The yield is the part of the return paid out as dividend; the growth is the rest of the required return.',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'yield-minus-r', step: 'D1', wrong: `=${D0}/${P}-${R}`,
+        why: 'Two slips: you used the dividend just paid as if it were next year\'s dividend, and you subtracted the wrong way round (yield minus required return), so the growth came out negative. The growth is the required return minus the yield, and next year\'s dividend is the dividend just paid times (1 + growth).',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'yield-rounded', step: 'D1', wrong: `=${R}-ROUND(${D0}/${P},2)`,
+        why: 'Two slips: you rounded the dividend yield before subtracting it, and you used the dividend just paid as if it were next year\'s dividend (next year\'s dividend is the dividend just paid times (1 + growth), so the growth appears there too).',
+        fix: 'Use g = (price × R − D0) / (price + D0), with the full numbers.' },
+      { id: 'numerator-plus', step: 'D1', wrong: `=(${P}*${R}+${D0})/(${P}+${D0})`,
+        why: 'Sign slip in the top part: you added the dividend. From price × (R − g) = D0 × (1 + g) you get price × R − D0 on top.',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'denominator-r', step: 'D1', wrong: `=(${P}*${R}-${D0})/(${P}+${R})`,
+        why: 'Wrong cell in the bottom part: you added the required return to the price. Collecting the growth terms gives price PLUS the dividend just paid.',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'r-not-times-price', step: 'D1', wrong: `=(${R}-${D0})/(${P}+${D0})`,
+        why: 'In the top part you subtracted the dividend (money) from the required return (a rate). The required return must first be multiplied by the price.',
+        fix: 'Use g = (price × R − D0) / (price + D0).' },
+      { id: 'brackets-denominator', step: 'D1', wrong: `=(${P}*${R}-${D0})/${P}+${D0}`,
+        why: 'The bracket around the bottom part is missing: the spreadsheet divides by the price only and then adds the dividend.',
+        fix: 'Put brackets around price + dividend: (price × R − D0) / (price + D0).' },
+      { id: 'no-brackets', step: 'D1', wrong: `=${P}*${R}-${D0}/(${P}+${D0})`,
+        why: 'The bracket around the top part is missing: the spreadsheet divides only the dividend by the bottom part.',
+        fix: 'Put brackets around the top part: (price × R − D0) / (price + D0).' },
+      { id: 'd0-grown-by-r', step: 'D1', wrong: `=(${P}*${R}-${D0}*(1+${R}))/(${P}+${D0}*(1+${R}))`,
+        why: 'You grew the dividend with the required return first and then used that in the formula. The formula g = (price × R − D0) / (price + D0) already uses the dividend just paid as it is.',
+        fix: 'Use the dividend just paid directly: g = (price × R − D0) / (price + D0).' },
+      { id: 'grown-by-r-plus', step: 'D1', wrong: `=${R}+${D0}*(1+${R})/${P}`,
+        why: 'Two slips: you grew the dividend with the required return instead of the growth rate, and you added the dividend yield to the required return instead of subtracting it. Solving price = D0 × (1 + g) / (R − g) for g gives the formula below.',
         fix: 'Use g = (price × R − D0) / (price + D0).' },
     ];
   },

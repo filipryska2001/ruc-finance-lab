@@ -93,8 +93,8 @@ export default {
       cells: { D1: `=${P}*(${R}-${g})`, D2: `=D1/(1+${g})` },
       answers: ['D2'],
       names: {
-        D1: 'Next year dividend D1: share price times the required return minus the dividend growth rate',
-        D2: 'Dividend just paid D0: next year dividend divided by one plus the dividend growth rate',
+        D1: 'Next year\'s dividend: share price times (required return minus dividend growth)',
+        D2: 'Dividend just paid: next year\'s dividend divided by (1 + dividend growth)',
       },
     };
   }
@@ -106,8 +106,8 @@ export default {
       cells: { D1: `=${D0}*(1+${g})`, D2: `=D1/${P}+${g}` },
       answers: ['D2'],
       names: {
-        D1: 'Next year dividend D1: the dividend just paid times one plus the dividend growth rate',
-        D2: 'Required return R: next year dividend divided by the share price, plus the dividend growth rate',
+        D1: 'Next year\'s dividend: the dividend just paid times (1 + dividend growth)',
+        D2: 'Required return: next year\'s dividend divided by the share price, plus the dividend growth',
       },
     };
   }

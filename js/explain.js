@@ -276,7 +276,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     out.push(`<p class="xp-what"><b>What is wrong:</b> ${whatWrong.join(' ')}</p>`);
     if (newRaw) {
       // most of the text: how to fix it, one small step at a time, with the numbers
-      const nn = numsOf(newRaw, prior), w = wordsOf(newRaw), li = [];
+      const nn = numsOf(newRaw, prior), w = prior && Object.keys(prior).length ? '' : wordsOf(newRaw), li = [];
       li.push(`<li>Click cell ${cell}${was ? ` (it shows ${was} now)` : ''}.</li>`);
       if (stepName) { const i = stepName.indexOf(':'), head = i > 0 && i < 60 ? stepName.slice(0, i) : stepName, rest = i > 0 && i < 60 ? stepName.slice(i + 1).trim() : ''; li.push(`<li>This cell should work out the <b>${head.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}</b>${rest ? `: ${rest}` : ''}.</li>`); }
       li.push(`<li>Type this formula instead: <code>${esc(newRaw)}</code></li>`);
@@ -318,10 +318,11 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       const fixed = {};
       lm.hits.forEach((h, i) => {
         const prior = { ...fixed };
-        const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fixed }, h.step, h.cell);
+        const whole = h.cell === ansCell.ref && h.step !== refSheet.answers[ai];
+        const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fixed }, whole ? refSheet.answers[ai] : h.step, h.cell);
         const set = f ? { [h.cell]: f } : null;
         if (set) Object.assign(fixed, set);
-        o.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, h.cell, [`${h.why}${h.fix ? ` <b>To fix it:</b> ${h.fix}` : ''}`], refSheet.names && refSheet.names[h.step], set, prior));
+        o.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, h.cell, [`${h.why}${h.fix ? ` <b>To fix it:</b> ${h.fix}` : ''}`], refSheet.names && refSheet.names[whole ? refSheet.answers[ai] : h.step], set, prior));
       });
       o.push(pathHtml(lm.hits.map((h) => h.cell)));
       o.push(`<p class="xp-check">✓ Your number${k > 1 ? 's match' : ' matches'} exactly ${k > 1 ? 'these known mistakes' : 'this known mistake'}, also when I change the numbers of the question a little.</p>`);
