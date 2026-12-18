@@ -331,9 +331,36 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     }
     return true;
   };
+  // a repair at a cell that only patches what a helper cell gives (D4 -> D4*B1, D3 -> D2*B6) belongs IN that helper cell:
+  // the mistake is there. Move it there when the sheet then still gives the right answer, also with changed numbers.
+  const rightAt = (set) => { try { const mv = new SheetModel({ ...dataRaw, ...refSheet.cells }).value(refSheet.answers[ai]), sv = new SheetModel({ ...model.raw, ...set }).value(ansCell.ref); return typeof mv === 'number' && typeof sv === 'number' && Math.abs(mv - sv) <= 1e-6 * Math.max(1, Math.abs(mv)); } catch (_) { return false; } };
+  const modelVals = (() => { try { const M = new SheetModel({ ...dataRaw, ...(refSheet ? refSheet.cells : {}) }); return refSheet ? Object.keys(refSheet.cells).map((c) => M.value(c)).filter((v) => typeof v === 'number') : []; } catch (_) { return []; } })();
+  const pushDown = (cell, newRaw) => {
+    if (!refSheet || !ansCell || typeof newRaw !== 'string' || newRaw[0] !== '=') return null;
+    const o = astOf(String(model.raw[cell] || '')), n = astOf(newRaw); if (!o || !n) return null;
+    const kids = (q) => (q.k === 'bin' ? [q.l, q.r] : q.k === 'neg' || q.k === 'pct' ? [q.e] : q.k === 'fn' ? q.args : []);
+    const sameShape = (x, y) => x.k === y.k && (x.k !== 'bin' || x.op === y.op) && (x.k !== 'fn' || (x.name === y.name && x.args.length === y.args.length)) && (x.k !== 'ref' || x.v === y.v) && (x.k !== 'num' || x.v === y.v);
+    const spot = (x, y) => { if (!sameShape(x, y)) return [x, y]; const kx = kids(x), ky = kids(y), d = kx.map((q, i) => (serOf(q) === serOf(ky[i]) ? -1 : i)).filter((i) => i >= 0); return d.length === 1 ? spot(kx[d[0]], ky[d[0]]) : null; };
+    const sp = spot(o, n); if (!sp) return null;
+    const [os, ns] = sp; if (os.k !== 'ref') return null;
+    const R = os.v.replace(/\$/g, ''), rr = model.raw[R];
+    if (typeof rr !== 'string' || rr[0] !== '=' || dataRaw[R] !== undefined) return null;
+    const rAst = astOf(rr); if (!rAst) return null;
+    const subst = (q) => (q.k === 'ref' && q.v.replace(/\$/g, '') === R ? rAst : q.k === 'bin' ? { ...q, l: subst(q.l), r: subst(q.r) } : q.k === 'neg' || q.k === 'pct' ? { ...q, e: subst(q.e) } : q.k === 'fn' ? { ...q, args: q.args.map(subst) } : q);
+    const raw2 = tidy('=' + serOf(subst(ns))), set = { [R]: raw2 };
+    if (new RegExp(`(^|[^A-Z$])\\$?${R[0]}\\$?${R.slice(1)}(?!\\d)`).test(raw2.slice(1))) return null; // would point at itself
+    let v; try { v = new SheetModel({ ...model.raw, ...set }).value(R); } catch (_) { return null; }
+    const isStep = (x) => typeof x === 'number' && modelVals.some((m) => Math.abs(m - x) <= 1e-9 * Math.max(1, Math.abs(m)));
+    if (typeof v !== 'number' || isStep(model.value(R))) return null; // a helper that shows a step of the model is right: leave it
+    // every other cell that shows a step of the model must still show it
+    try { const A = new SheetModel({ ...model.raw, ...set }); if (Object.keys(model.raw).some((c) => c !== R && dataRaw[c] === undefined && isStep(model.value(c)) && !isStep(A.value(c)))) return null; } catch (_) { return null; }
+    return rightAt(set) && robust(set) ? { cell: R, raw: raw2, from: cell } : null;
+  };
+  const movedNote = (pd) => `<b>The mistake sits in your helper cell ${pd.cell}.</b> ${pd.from} uses ${pd.cell}, so fix it at the source: then every cell that uses ${pd.cell} is right too.`;
   if (rep && rep.done && rep.fixes.length && globalThis.__XP_ROBUST !== 0) { const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw })); if (!robust(set)) rep = null; }
+    if (rep && rep.done && rep.fixes.length === 1 && (!rep.fixes[0].set || (Object.keys(rep.fixes[0].set).length === 1 && rep.fixes[0].set[rep.fixes[0].ref] !== undefined))) { const f = rep.fixes[0], pd = pushDown(f.ref, f.set ? f.set[f.ref] : f.raw); if (pd) { const say0 = f.say; rep.fixes = [{ ...f, ref: pd.cell, raw: pd.raw, set: { [pd.cell]: pd.raw }, say: () => `${movedNote(pd)} ${say0()}` }]; } }
   let al = null, alTried = false;
-  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } if (al && al.fixes.length && globalThis.__XP_ROBUST !== 0) { const aset = {}; al.fixes.forEach((f) => Object.assign(aset, f.extraRaw || {}, { [f.cell]: f.newRaw })); if (!robust(aset)) al = null; } } return al; };
+  const tryAlign = () => { if (alTried) return al; alTried = true; if (refSheet && ansCell && !hit(ansCell.v, myCp)) { try { al = alignFix({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, ai, a, ref: refSheet, cx }); } catch (_) { al = null; } if (al && al.fixes.length && globalThis.__XP_ROBUST !== 0) { const aset = {}; al.fixes.forEach((f) => Object.assign(aset, f.extraRaw || {}, { [f.cell]: f.newRaw })); if (!robust(aset)) al = null; } if (al && al.fixes.length) al.fixes = al.fixes.map((f) => { if (f.extraRaw && Object.keys(f.extraRaw).length) return f; const pd = pushDown(f.cell, f.newRaw); return pd ? { ...f, cell: pd.cell, newRaw: pd.raw, text: `${movedNote(pd)} ${f.text}` } : f; }); } return al; };
   if (rep && rep.done && rep.fixes.length && refSheet && globalThis.__XP_MODE !== 'diag') {
     const set = {}; rep.fixes.forEach((f) => Object.assign(set, f.set || { [f.ref]: f.raw }));
     const dD = dirtAfter({ ...model.raw }, set, dataRaw, refSheet, ansCell.ref);
