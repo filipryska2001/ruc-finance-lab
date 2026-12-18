@@ -370,7 +370,7 @@ function describe(t, raw, cx, ref, M) {
       return { kind: 'input', text: `<b>Wrong number in this place.</b> You used ${say(s)}. This place needs ${say(p)}.` };
     }
     if (s.k === 'num' || (s.k === 'neg' && s.e.k === 'num')) return { kind: 'input', text: `You typed the number ${nf(E(s))} here. This place needs ${code(p)} = ${val(p)}${lookalike(E(s), E(p)) ? '. Your number looks like a mistyped or rounded copy of it: let the sheet work it out' : ''}.` };
-    if (same(E(s), -E(p), 1e-9)) return { kind: 'sign', text: `<b>Sign.</b> ${code(s)} has the right size, but plus and minus are swapped. ${s.k === 'bin' && s.op === '-' ? 'Turn the subtraction around.' : 'Put a minus in front.'}` };
+    if (same(E(s), -E(p), 1e-9)) return { kind: 'sign', text: `<b>Sign.</b> ${code(s)} has the right size, but plus and minus are swapped. ${s.k === 'bin' && s.op === '-' ? 'Turn the subtraction around.' : s.k === 'neg' ? 'Take the minus away.' : 'Put a minus in front.'}` };
     const partOf = (big, small) => { if (big.k === 'bin') { if (eq(big.l, small)) return { side: 'l', other: big.r }; if (eq(big.r, small)) return { side: 'r', other: big.l }; } if (big.k === 'fn' && big.args.length && ['EXP', 'LN', 'SQRT', 'ABS'].includes(big.name) && eq(big.args[0], small)) return { fn: big.name }; return null; };
     const pin = partOf(p, s), sin = partOf(s, p);
     if (pin && pin.fn) return { kind: 'missing', text: `<b>A step is missing.</b> ${piece(s)} still has to go into <b>${pin.fn}</b>: ${code(p)}.` };
@@ -406,7 +406,7 @@ function describe(t, raw, cx, ref, M) {
       const whole = t.cell && typeof raw[t.cell] === 'string' ? ast(raw[t.cell]) : null;
       const twice = s.op === '+' && ((keep && terms(keep).some((q) => ser(q) === ser(sin.other))) || (whole && terms(whole).filter((q) => ser(q) === ser(sin.other)).length >= 2));
       if (twice) return { kind: 'extra', text: `<b>Counted twice.</b> You add ${piece(sin.other)} two times. It belongs in the sum only once, so take one of them out.` };
-      return { kind: 'extra', text: `<b>One step too many.</b> In ${code(s)} the part <code>${esc(s.op)} ${esc(ex)}</code> should not be there.${keep ? ` Keep only ${piece(keep)}.` : ` This place needs only ${piece(p)}.`}` };
+      return { kind: 'extra', text: `<b>One step too many.</b> In ${code(s)} the part <code>${esc(s.op)} ${esc(ex)}</code> should not be there.${keep ? ` Take it out, so that only ${code(keep)} is left.` : ` This place needs only ${piece(p)}.`}` };
     }
     if (s.k === 'bin' && p.k === 'bin') {
       const L = eq(s.l, p.l), Rr = eq(s.r, p.r), X1 = eq(s.l, p.r), X2 = eq(s.r, p.l);
@@ -433,7 +433,7 @@ function describe(t, raw, cx, ref, M) {
     if (!cx && s.k === 'fn' && FINARGS[s.name] && !(p.k === 'fn' && p.name === s.name)) notes.push(`${s.name} reads its numbers like this: ${s.args.map((x, i) => x.k === 'empty' ? '' : `${FINARGS[s.name][i] || 'place ' + (i + 1)} = ${say(x)}${FINROLE[FINARGS[s.name][i]] ? ` (${FINROLE[FINARGS[s.name][i]]})` : ''}`).filter(Boolean).join('; ')}. That does not fit this step.`);
     const finIn = (n) => nodes(n).map(({ n: q }) => q).find((q) => q.k === 'fn' && FINARGS[q.name]);
     const fs = finIn(s), fp = finIn(p);
-    if (fs && !fp) notes.push(`${fs.name} works with compound interest (interest is added to the amount every period, and then earns interest itself). This step needs no ${fs.name}: it is a plain calculation.`);
+
     if (fs && fs.args[1] && E(fs.args[1]) === 0 && (fs.name === 'FV' || fs.name === 'PV')) notes.push(`With 0 as the number of periods, ${fs.name} just gives back the amount you put in, so the formula does nothing.`);
     if (miss.length && miss.length <= 3) notes.push(`It leaves out ${miss.map(lab).join(' and ')}, which this step needs.`);
     if (extra.length && extra.length <= 3) notes.push(`It uses ${extra.map(lab).join(' and ')}, which this step does not need.`);
@@ -453,13 +453,8 @@ function describe(t, raw, cx, ref, M) {
     if (ss !== s && size(ss) < size(s)) notes.unshift(`The problem is the part ${code(ss)}${inNum(ss).replace(/,$/, '')} which gives ${val(ss)}. Here the step needs ${code(pp)}${inNum(pp).replace(/,$/, '')} which gives ${val(pp)}.`);
     const opsOf = (n) => new Set(nodes(n).map(({ n: q }) => (q.k === 'bin' ? q.op : q.k === 'fn' ? q.name : '')).filter(Boolean));
     const os = opsOf(s), op = opsOf(p), WORD = { '^': 'a power (^)', '/': 'a division', '*': 'a multiplication', '-': 'a subtraction', '+': 'an addition' };
-    if (ss === s || size(ss) >= size(s)) {
-      const lost = [...op].filter((x) => !os.has(x)).map((x) => WORD[x] || `<b>${x}</b>`), more = [...os].filter((x) => !op.has(x) && !(fs && !fp && FINARGS[x])).map((x) => WORD[x] || `<b>${x}</b>`);
-      if (lost.length && lost.length <= 2) notes.push(`This step needs ${lost.join(' and ')}, and your formula has none.`);
-      if (more.length && more.length <= 2) notes.push(`Your formula has ${more.join(' and ')} that this step does not need.`);
-    }
     const whole = !t.cell || same(E(s), S.num(t.cell), 1e-9);
-    const head = `${whole ? 'Your formula gives' : `The part ${code(s)} of your formula gives`} ${val(s)}, but this step should give ${val(p)}.`;
+    const head = val(s) === '?' || val(p) === '?' ? '' : `${whole ? 'Your formula gives' : `The part ${code(s)} of your formula gives`} ${val(s)}, but this step should give ${val(p)}.`;
     // name the slip from the numbers: off by an exact growth factor, a tax factor, 12 times, or one number too much
     const off = offBy(s, p);
     if (off) return { kind: 'method', text: `<b>${off.title}</b> ${head} ${off.text}${off.keep ? notes.filter((x) => /^The problem is the part/.test(x)).map((x) => ' ' + x).join('') : ''}` };

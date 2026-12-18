@@ -669,11 +669,14 @@ export function tidy(raw) {
       if ((n.op === '+' || n.op === '-') && l.k === 'bin' && (l.op === '+' || l.op === '-') && l.op !== n.op && key(l.r) === key(r)) return l.l;
       // x + (a - a)
       if ((n.op === '+' || n.op === '-') && r.k === 'bin' && r.op === '-' && key(r.l) === key(r.r)) return l;
+      // x + -y, x - -y
+      if ((n.op === '+' || n.op === '-') && r.k === 'neg') return { ...n, op: n.op === '+' ? '-' : '+', l, r: r.e };
       // x * a / a
       if (n.op === '/' && l.k === 'bin' && l.op === '*' && key(l.r) === key(r)) return l.l;
       return { ...n, l, r };
     }
-    if (n.k === 'neg' || n.k === 'pct') return { ...n, e: go(n.e) };
+    if (n.k === 'neg') { const e = go(n.e); return e.k === 'neg' ? e.e : { ...n, e }; }
+    if (n.k === 'pct') return { ...n, e: go(n.e) };
     if (n.k === 'fn') {
       const args = n.args.map(go);
       if ((n.name === 'AVERAGE' || n.name === 'MAX' || n.name === 'MIN') && args.length >= 2 && args.every((x) => x.k !== 'range' && key(x) === key(args[0]))) return args[0];
