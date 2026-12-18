@@ -134,16 +134,27 @@ export const nf = (x, pct) => {
 // ---------- the context of one explanation ----------
 // raw: all cells of the student, data: the given cells, ansRef: the answer cell, a: the answer {value, kind, dp},
 // targets: values of the solution steps [{value, tol, exact, text}]
+// the question's data cells a cell is built from, also through helper cells, as a sorted text "B1,B3"
+export function dataOf(raw, c, data, seen = new Set()) {
+  const out = new Set();
+  (function go(q) { if (seen.has(q)) return; seen.add(q); const r = raw[q]; if (data[q] !== undefined && !(typeof r === 'string' && r[0] === '=')) { out.add(q); return; } if (typeof r === 'string' && r[0] === '=') (String(r).toUpperCase().match(/\$?[A-Z]\$?\d+(?::\$?[A-Z]\$?\d+)?/g) || []).forEach((t) => { const m = t.replace(/\$/g, '').split(':'); if (m.length === 1) go(m[0]); else { const [a, b] = m, c1 = a.charCodeAt(0), c2 = b.charCodeAt(0), r1 = +a.slice(1), r2 = +b.slice(1); for (let cc = Math.min(c1, c2); cc <= Math.max(c1, c2); cc++) for (let rr = Math.min(r1, r2); rr <= Math.max(r1, r2); rr++) go(String.fromCharCode(cc) + rr); } }); })(c);
+  return [...out].sort().join(',');
+}
 export function makeCx({ raw, data, ansRef, a, targets, soft, text, stepNames }) {
   const dataModel = new Trial(data);
-  const head = (c) => { const t = data[c + '1']; return typeof t === 'string' && !isNum(parseLiteral(t)) ? t : ''; };
+  // the header row of a table: the first row whose cells in A and B are both words (like "Year | A | B");
+  // a row such as "Discount rate | 12%" above it is data, not a header
+  const isTxt = (v) => typeof v === 'string' && v.trim() !== '' && !isNum(parseLiteral(v));
+  const hr = (() => { for (let r = 1; r <= 12; r++) if (isTxt(data['A' + r]) && isTxt(data['B' + r])) return r; return 0; })();
+  const head = (c) => (hr && isTxt(data[c + hr]) ? data[c + hr] : '');
   const dataLabel = (ref) => {
-    const c = ref[0], r = ref.slice(1);
-    if (c === 'A') return head('A') && r !== '1' && isNum(parseLiteral(data[ref])) ? `${head('A')} ${data[ref]}` : '';
+    const c = ref[0], r = +ref.slice(1), inTable = hr && r > hr;
+    if (c === 'A') return inTable && head('A') && isNum(parseLiteral(data[ref])) ? `${head('A')} ${data[ref]}` : '';
     const left = data['A' + r], leftNum = left !== undefined && isNum(parseLiteral(left));
-    const row = left === undefined ? '' : leftNum ? (head('A') ? `${head('A')} ${left}` : '') : String(left);
-    const col = r !== '1' && head(c) && (data['C1'] !== undefined || leftNum) ? head(c) : '';
-    return row && col ? `${row}, ${col}` : row || col;
+    const row = left === undefined ? '' : leftNum ? (inTable && head('A') ? `${head('A')} ${left}` : '') : String(left);
+    // a column name only inside the table, and only where the row has more than one value column
+    const col = inTable && head(c) && (leftNum || data['C' + r] !== undefined) ? head(c) : '';
+    return row && col ? (leftNum ? `${col}, ${row}` : `${row}, ${col}`) : row || col;
   };
   const givens = [];
   Object.keys(data).forEach((ref) => { const v = dataModel.value(ref); if (isNum(v)) givens.push({ ref, v, label: dataLabel(ref), pct: /%\s*$/.test(String(data[ref])) }); });
@@ -154,16 +165,17 @@ export function makeCx({ raw, data, ansRef, a, targets, soft, text, stepNames })
   cx.label = (ref, v, r = raw) => {
     if (ref && cx.isGivenCell(ref, r)) return dataLabel(ref);
     if (isNum(v)) { const g = givens.filter((q) => tight(q.v, v) && q.label); if (g.length && g.every((q) => q.label === g[0].label)) return g[0].label; }
-    if (ref && ref[0] > 'A') { const t = r[String.fromCharCode(ref.charCodeAt(0) - 1) + ref.slice(1)]; if (typeof t === 'string' && t[0] !== '=' && !isNum(parseLiteral(t)) && t.length <= 40) return t; }
+    if (ref && ref[0] > 'A' && data[String.fromCharCode(ref.charCodeAt(0) - 1) + ref.slice(1)] === undefined) { const t = r[String.fromCharCode(ref.charCodeAt(0) - 1) + ref.slice(1)]; if (typeof t === 'string' && t[0] !== '=' && !isNum(parseLiteral(t)) && t.length <= 40) return t; }
     return '';
   };
   cx.pctLike = (ref, v, r = raw) => (ref && /%\s*$/.test(String(r[ref] ?? ''))) || givens.some((q) => q.pct && tight(q.v, v));
   // "B2 (7.25%, “Quoted yearly rate”)"
   // a cell is shown as its number first, then what it is and where it sits: 14,500 (amount lent, cell B1)
-  const low = (t) => (t && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+  const low = (t) => (t && /^[A-Z][a-z]+(\s|$)/.test(t) && !/[A-Z]/.test(t.slice(1)) ? t[0].toLowerCase() + t.slice(1) : t); // keep names like "Tangkrogen Robotics"
   // for showing only (never for the search's own choices): a helper cell of the student's that holds a step of
   // the model solution is named after that step
-  const stepName = (ref, v, r) => { if (!ref || !stepNames || !isNum(v) || Math.abs(v) < 1e-12 || !cx.isFormula(ref, r)) return ''; const m = stepNames.filter((q) => tight(q.v, v)); return m.length && m.every((q) => q.name === m[0].name) ? m[0].name : ''; };
+  const dataOfCell = (r, c) => { try { return dataOf(r, c, data); } catch (_) { return '?'; } };
+  const stepName = (ref, v, r) => { if (!ref || !stepNames || !isNum(v) || Math.abs(v) < 1e-12 || !cx.isFormula(ref, r)) return ''; const mine = dataOfCell(r, ref), m = stepNames.filter((q) => tight(q.v, v) && (!q.uses || q.uses === mine)); return m.length && m.every((q) => q.name === m[0].name) ? m[0].name : ''; };
   cx.cell = (ref, r = raw) => { const v = val(r, ref), lb = cx.label(ref, v, r) || stepName(ref, v, r), shown = typeof v === 'number' ? nf(v, cx.pctLike(ref, v, r)) : 'empty'; return `<b>${shown}</b> (${lb ? `${esc(low(lb))}, ` : ''}cell <code>${ref}</code>)`; };
   cx.num = (v) => { const lb = cx.label(null, v); return `${nf(v, cx.pctLike(null, v))}${lb ? ` (“${esc(lb)}”)` : ''}`; };
   cx.say = (n, r = raw) => {
@@ -635,4 +647,39 @@ export function findFixes(cx, budgetMs = 700 * (globalThis.__XP_SLOW || 1)) {
   }
   if (fixes) { const order = chainOf(cx.raw, cx.ansRef); fixes = fixes.map((f, i) => ({ f, i })).sort((x, y) => order.indexOf(x.f.ref) - order.indexOf(y.f.ref) || x.i - y.i).map((x) => x.f); }
   return { fixes: fixes || [], done, partial };
+}
+
+// a repaired formula made plain for a beginner: x*1, x/1, x+0, x+B3-B3, -1+1, AVERAGE(x, x) and (2*6) go away.
+// The caller checks that the cell still gives the same number.
+export function tidy(raw) {
+  const t = ast(raw); if (!t) return raw;
+  const isN = (n, v) => n && n.k === 'num' && n.v === v;
+  const key = (n) => ser(n);
+  const go = (n) => {
+    if (!n) return n;
+    if (n.k === 'bin') {
+      const l = go(n.l), r = go(n.r);
+      if (l.k === 'num' && r.k === 'num' && (n.op === '*' || n.op === '+' || n.op === '-')) { const v = n.op === '*' ? l.v * r.v : n.op === '+' ? l.v + r.v : l.v - r.v; if (v >= 0 && Number.isInteger(v)) return { k: 'num', v }; }
+      if (n.op === '*' && isN(r, 1)) return l;
+      if (n.op === '*' && isN(l, 1)) return r;
+      if (n.op === '/' && isN(r, 1)) return l;
+      if ((n.op === '+' || n.op === '-') && isN(r, 0)) return l;
+      if (n.op === '+' && isN(l, 0)) return r;
+      // (x - a) + a, (x + a) - a, (x - 1) + 1
+      if ((n.op === '+' || n.op === '-') && l.k === 'bin' && (l.op === '+' || l.op === '-') && l.op !== n.op && key(l.r) === key(r)) return l.l;
+      // x + (a - a)
+      if ((n.op === '+' || n.op === '-') && r.k === 'bin' && r.op === '-' && key(r.l) === key(r.r)) return l;
+      // x * a / a
+      if (n.op === '/' && l.k === 'bin' && l.op === '*' && key(l.r) === key(r)) return l.l;
+      return { ...n, l, r };
+    }
+    if (n.k === 'neg' || n.k === 'pct') return { ...n, e: go(n.e) };
+    if (n.k === 'fn') {
+      const args = n.args.map(go);
+      if ((n.name === 'AVERAGE' || n.name === 'MAX' || n.name === 'MIN') && args.length >= 2 && args.every((x) => x.k !== 'range' && key(x) === key(args[0]))) return args[0];
+      return { ...n, args };
+    }
+    return n;
+  };
+  try { return '=' + ser(go(t)); } catch (_) { return raw; }
 }
