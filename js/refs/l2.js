@@ -44,7 +44,7 @@ export default {
       D4: 'Monthly rate, second period: the yearly rate of the second period divided by 12',
       D5: 'Value of block 1 today: PV of the first period payments with the first monthly rate',
       D6: 'Value of block 2 at the start of the second period: PV of the second period payments with the second monthly rate',
-      D7: 'Value of block 2 today: the value from D6 moved back through the first period with the first monthly rate',
+      D7: 'Value of block 2 today: the value of block 2 at the start of the second period, moved back through the first period with the first monthly rate',
       D8: 'Present value of the lease: block 1 today plus block 2 today',
     },
   };

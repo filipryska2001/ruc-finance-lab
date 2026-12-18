@@ -361,4 +361,389 @@ export default {
         fix: 'Use g = (price × R − D0) / (price + D0).' },
     ];
   },
+  'pull-to-par': function lib(ex, d, ref) {
+    const face = d.at(/Face value/), cpn = d.at(/Coupon rate/), ytm = d.at(/YTM/), n = d.at(/Years to maturity/), t = d.at(/Years from now/);
+    return [
+      // D1 yearly coupon
+      { id: 'coupon-rate-as-money', step: 'D1', wrong: `=${cpn}`,
+        why: 'You used the coupon rate itself as the coupon. The coupon is money: the coupon rate is a percent of the face value, so it must be multiplied by the face value.',
+        fix: 'Compute the yearly coupon as the face value times the coupon rate.' },
+      // D2 price today
+      { id: 'perpetuity-today', step: 'D2', wrong: `=D1/${ytm}`,
+        why: 'You divided the coupon by the yield, which is the price of a bond that pays coupons forever. This bond stops paying after a fixed number of years and then repays its face value.',
+        fix: 'Use PV with the yield, the years to maturity, the coupon and the face value.' },
+      { id: 'simple-disc-today', step: 'D2', wrong: `=(D1*${n}+${face})/(1+${ytm}*${n})`,
+        why: 'You added up all the coupons and the face value and divided once by (1 + yield × years). That is simple interest. Each payment must be discounted with compound interest for its own year.',
+        fix: 'Use PV with the yield and the years to maturity; it discounts every payment for its own year.' },
+      { id: 'coupon-rate-as-yield-today', step: 'D2', wrong: `=-PV(${cpn},${n},D1,${face})`,
+        why: 'Your price today is exactly the face value. That happens when you discount with the coupon rate instead of the yield, or simply take the face value. A bond is only worth its face value when its coupon rate equals the yield (YTM); here they differ.',
+        fix: 'Use PV with the yield to maturity as the rate, over the years to maturity.' },
+      { id: 'face-not-discounted-today', step: 'D2', wrong: `=-PV(${ytm},${n},D1)+${face}`,
+        why: 'You added the face value at full size after the PV. The face value is only repaid at maturity, so it must be discounted like the coupons.',
+        fix: 'Put the face value inside PV as the 4th argument instead of adding it afterwards.' },
+      { id: 'no-face-today', step: 'D2', wrong: `=-PV(${ytm},${n},D1)`,
+        why: 'You left the face value out of PV, so only the coupons are counted. The bond also repays its face value at maturity.',
+        fix: 'Put the face value as the 4th argument of PV.' },
+      { id: 'one-coupon-today', step: 'D2', wrong: `=-PV(${ytm},${n},0,${face})+D1`,
+        why: 'You put 0 as the payment in PV and added just one coupon. The bond pays a coupon every year until maturity, and all of them must be discounted.',
+        fix: 'Put the yearly coupon as the 3rd argument of PV; PV then counts every coupon.' },
+      { id: 'coupons-not-discounted-today', step: 'D2', wrong: `=-PV(${ytm},${n},0,${face})+D1*${n}`,
+        why: 'You discounted only the face value and added all the coupons at full size. Coupons paid in later years are worth less today, so they must be discounted too.',
+        fix: 'Put the yearly coupon as the 3rd argument of PV instead of adding the coupons afterwards.' },
+      { id: 'extra-coupon-today', step: 'D2', wrong: `=-PV(${ytm},${n},D1,${face})+D1`,
+        why: 'You added one coupon on top of the PV. PV already counts every coupon, including the first one, so that coupon is counted twice.',
+        fix: 'Use the PV result as the price, without adding a coupon.' },
+      { id: 'years-left-as-today', step: 'D2', wrong: `=-PV(${ytm},${n}-${t},D1,${face})`,
+        why: 'For the price today you used the years left at the later date. Today the bond still has its full years to maturity.',
+        fix: 'Use the years to maturity as the number of periods for the price today.' },
+      { id: 'pv-sign-today', step: 'D2', wrong: `=PV(${ytm},${n},D1,${face})`,
+        why: 'PV gives a negative number when the payments are positive (it shows what you must pay). Without the minus sign the price is negative.',
+        fix: 'Put a minus sign in front of PV so the price is positive.' },
+      { id: 'coupon-percent-whole', step: 'D2', wrong: `=-PV(${ytm},${n},${cpn}*100,${face})`,
+        why: 'You typed the coupon rate as the coupon (for example 5 instead of 5% of the face value). The coupon is the face value times the coupon rate.',
+        fix: 'Use the face value times the coupon rate as the payment in PV.' },
+      // D3 years left
+      { id: 'years-from-now-as-left', step: 'D3', wrong: `=${t}`,
+        why: 'You used the years from now as the years left. At that later date the bond has the years to maturity minus the years that have passed still to run.',
+        fix: 'Compute the years left as years to maturity minus years from now.' },
+      // D4 price at the later date
+      { id: 'perpetuity-later', step: 'D4', wrong: `=D1/${ytm}`,
+        why: 'You divided the coupon by the yield, which is the price of a bond that pays coupons forever. At the later date the bond still ends after the years left and repays its face value.',
+        fix: 'Use PV with the yield, the years left, the coupon and the face value.' },
+      { id: 'coupon-rate-as-yield-later', step: 'D4', wrong: `=-PV(${cpn},D3,D1,${face})`,
+        why: 'Your price at the later date is exactly the face value. That happens when you discount with the coupon rate instead of the yield, or simply take the face value. While the coupon rate and the yield differ, the price stays above or below face value until maturity.',
+        fix: 'Use PV with the yield to maturity as the rate, over the years left.' },
+      { id: 'years-from-now-in-pv', step: 'D4', wrong: `=-PV(${ytm},${t},D1,${face})`,
+        why: 'You used the years from now as the number of years in PV. At that later date the bond still has the years to maturity minus the years from now to run.',
+        fix: 'Use years to maturity minus years from now as the number of periods.' },
+      { id: 'grow-price-compound', step: 'D4', wrong: `=D2*(1+${ytm})^${t}`,
+        why: 'You grew today\'s price with interest. But the bond pays coupons along the way, so its price does not grow at the yield. The price at a later date is the value of the payments still to come.',
+        fix: 'Price the bond again with PV at the yield, using the years left at that date.' },
+      { id: 'grow-price-simple', step: 'D4', wrong: `=D2*(1+${ytm}*${t})`,
+        why: 'You grew today\'s price with simple interest. The price at a later date is not today\'s price moved forward; it is the value of the coupons and face value still to come.',
+        fix: 'Price the bond again with PV at the yield, using the years left at that date.' },
+      { id: 'price-plus-coupons', step: 'D4', wrong: `=D2+D1*${t}`,
+        why: 'You added the coupons of the years that passed to today\'s price. Coupons already paid out belong to the owner, not to the bond; the later price is the value of the payments still to come.',
+        fix: 'Price the bond again with PV at the yield, using the years left at that date.' },
+      { id: 'price-minus-coupons', step: 'D4', wrong: `=D2-D1*${t}`,
+        why: 'You took the coupons of the years that passed off today\'s price. That does not give the later price; the later price is the value of the coupons and face value still to come.',
+        fix: 'Price the bond again with PV at the yield, using the years left at that date.' },
+      { id: 'later-same-as-today', step: 'D4', wrong: '=D2',
+        why: 'You used today\'s price again. As time passes the bond has fewer years left, and its price moves towards face value, so it must be priced again.',
+        fix: 'Use PV with the yield and the years left at the later date.' },
+      { id: 'no-face-later', step: 'D4', wrong: `=-PV(${ytm},D3,D1)`,
+        why: 'You left the face value out of PV, so only the coupons are counted. The bond also repays its face value at maturity.',
+        fix: 'Put the face value as the 4th argument of PV.' },
+      { id: 'extra-discount-later', step: 'D4', wrong: `=-PV(${ytm},D3,D1,${face})/(1+${ytm})`,
+        why: 'You divided the PV by (1 + yield) once more. PV already gives the value at that later date, so this discounts it a year too far.',
+        fix: 'Use the PV result as the price, without dividing again.' },
+      { id: 'years-left-minus-twice', step: 'D4', wrong: `=-PV(${ytm},${n}-2*${t},D1,${face})`,
+        why: 'You took the years from now off twice. The years left at the later date are the years to maturity minus the years from now, only once.',
+        fix: 'Use years to maturity minus years from now as the number of periods.' },
+      { id: 'rate-nper-swapped-later', step: 'D4', wrong: `=-PV(D3,${ytm},D1,${face})`,
+        why: 'You swapped the rate and the number of years in PV. PV needs the rate first and the number of periods second.',
+        fix: 'Write PV(yield, years left, coupon, face value).' },
+      // D5 one year before maturity
+      { id: 'coupon-not-discounted-last', step: 'D5', wrong: `=D1+${face}/(1+${ytm})`,
+        why: 'You discounted only the face value. The last coupon is paid at the same time as the face value, one year from then, so it must be discounted too.',
+        fix: 'Put the coupon and the face value together in brackets, then divide by (1 + yield).' },
+      { id: 'face-not-discounted-last', step: 'D5', wrong: `=D1/(1+${ytm})+${face}`,
+        why: 'You discounted only the coupon. The face value is paid at the same time as the last coupon, one year from then, so it must be discounted too.',
+        fix: 'Put the coupon and the face value together in brackets, then divide by (1 + yield).' },
+      { id: 'no-last-coupon', step: 'D5', wrong: `=${face}/(1+${ytm})`,
+        why: 'You discounted only the face value and forgot the last coupon. At maturity the bond pays its last coupon together with the face value.',
+        fix: 'Add the coupon to the face value before you divide by (1 + yield).' },
+      { id: 'not-discounted-last', step: 'D5', wrong: `=D1+${face}`,
+        why: 'You added the last coupon and the face value but did not discount them. They are paid one year later, so they are worth less one year before maturity.',
+        fix: 'Divide (coupon + face value) by (1 + yield).' },
+      { id: 'pv-years-minus-one', step: 'D5', wrong: `=-PV(${ytm},${n}-1,D1,${face})`,
+        why: 'You priced the bond with the years to maturity minus one, which is its price one year from now. One year before maturity only one year, with one last coupon, is left.',
+        fix: 'Discount the last coupon plus the face value for just one year: (coupon + face value) / (1 + yield).' },
+      { id: 'price-today-as-face', step: 'D5', wrong: `=(D1+D2)/(1+${ytm})`,
+        why: 'You used today\'s price where the face value belongs. At maturity the bond repays its face value, not a market price.',
+        fix: 'Use the face value: (coupon + face value) / (1 + yield).' },
+      { id: 'later-price-as-face', step: 'D5', wrong: `=(D1+D4)/(1+${ytm})`,
+        why: 'You used the price at the later date where the face value belongs. At maturity the bond repays its face value, not a market price.',
+        fix: 'Use the face value: (coupon + face value) / (1 + yield).' },
+      { id: 'discount-twice-last', step: 'D5', wrong: `=(D1+${face})/(1+${ytm})^2`,
+        why: 'You discounted two years. One year before maturity the last payment is only one year away.',
+        fix: 'Divide by (1 + yield) only once.' },
+      { id: 'yield-not-plus-one-last', step: 'D5', wrong: `=(D1+${face})/${ytm}`,
+        why: 'You divided by the yield instead of by (1 + yield). Discounting one year means dividing by 1 plus the rate.',
+        fix: 'Divide by (1 + yield).' },
+      { id: 'coupon-rate-as-yield-last', step: 'D5', wrong: `=(D1+${face})/(1+${cpn})`,
+        why: 'Your price one year before maturity is exactly the face value. That happens when you discount with the coupon rate instead of the yield, or simply take the face value. The last coupon plus the face value must be discounted one year at the yield (YTM).',
+        fix: 'Divide (last coupon + face value) by (1 + yield).' },
+      { id: 'brackets-last', step: 'D5', wrong: `=(D1+${face})/1+${ytm}`,
+        why: 'The brackets around (1 + yield) are missing, so the sheet divides by 1 and then adds the yield.',
+        fix: 'Write the bottom part in brackets: /(1 + yield).' },
+    ];
+  },
+  'two-stage': function lib(ex, d, ref) {
+    const D0 = d.at(/Dividend just paid/), g1 = d.at(/Growth years/), T = d.at(/Years of fast/), g2 = d.at(/Growth after/), R = d.at(/Required return/);
+    const y = +d.raw[T], Dy = `D${y}`, all = `D1:D${y}`;
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    // the fast-growth dividends
+    add({ id: 'brackets-growth', step: 'D1', wrong: `=${D0}*1+${g1}`,
+      why: 'The brackets around (1 + growth) are missing, so the sheet multiplies by 1 and then adds the growth rate.',
+      fix: 'Write the dividend times (1 + fast growth rate), with the brackets.' });
+    add({ id: 'growth-percent-whole', step: 'D1', wrong: `=${D0}*(1+${g1}*100)`,
+      why: 'You typed the growth rate as a whole number (for example 20 instead of 20%), so the dividend becomes far too big.',
+      fix: 'Use the growth cell as it is (it is already a percent).' });
+    if (y >= 2) add({ id: 'fast-growth-too-short', step: Dy, wrong: `=D${y - 1}*(1+${g2})`,
+      why: 'You started the slow growth one year too early: the dividend of the last fast year must still grow at the fast rate. Only the dividend of the year after the fast years grows at the slow rate.',
+      fix: 'Grow every dividend of the fast years with the fast growth rate.' });
+    // E1 the first slow-growth dividend
+    const gd = `=E1/(${R}-${g2})`;
+    add({ id: 'next-div-fast-growth', step: 'E2', over: { E1: `=${Dy}*(1+${g1})`, E2: gd }, wrong: `=${Dy}*(1+${g1})/(${R}-${g2})`,
+      why: 'You grew the first dividend after the fast years with the fast growth rate. From that year on the dividend grows with the slow rate.',
+      fix: 'Multiply the last fast-growth dividend by (1 + slow growth rate).' });
+    add({ id: 'next-div-grown-twice', step: 'E2', over: { E1: `=${Dy}*(1+${g2})^2`, E2: gd }, wrong: `=${Dy}*(1+${g2})^2/(${R}-${g2})`,
+      why: 'You grew the dividend by the slow growth rate twice. The first dividend after the fast years is just one year of slow growth after the last fast dividend.',
+      fix: 'Multiply the last fast-growth dividend by (1 + slow growth rate) once.' });
+    add({ id: 'simple-growth', step: 'E2', over: { E1: `=${D0}*(1+${g1}*${T})*(1+${g2})`, E2: gd }, wrong: `=${D0}*(1+${g1}*${T})*(1+${g2})/(${R}-${g2})`,
+      why: 'You grew the dividend with simple growth (rate × years). Dividends grow on top of last year\'s dividend, so growth is compound: (1 + rate) to the power of the years.',
+      fix: 'Grow the dividend by (1 + fast growth) once for every fast year, or use ^ with the number of years.' });
+    add({ id: 'average-growth', step: 'E2', over: { E1: `=${D0}*(1+AVERAGE(${g1},${g2}))^${T}*(1+${g2})`, E2: gd }, wrong: `=${D0}*(1+AVERAGE(${g1},${g2}))^${T}*(1+${g2})/(${R}-${g2})`,
+      why: 'You used the average of the two growth rates. In the fast years the dividend grows at the fast rate only; the slow rate starts after them. Averaging mixes the two stages.',
+      fix: 'Grow the dividend at the fast rate for the fast years, then once at the slow rate.' });
+    if (y >= 2) add({ id: 'one-year-short', step: 'E2', over: { E1: `=D${y - 1}*(1+${g2})`, E2: gd }, wrong: `=D${y - 1}*(1+${g2})/(${R}-${g2})`,
+      why: 'You started the slow growth from the dividend one year too early, so the last fast year of growth is missing. The first slow-growth dividend comes one year after the last fast-growth dividend.',
+      fix: 'Multiply the dividend of the last fast year by (1 + slow growth rate).' });
+    // E2 price at the end of the fast years
+    add({ id: 'no-next-dividend', step: 'E2', wrong: `=${Dy}/(${R}-${g2})`,
+      why: 'You divided the last fast-growth dividend by (required return − growth). The growing-perpetuity formula needs the NEXT dividend, one year of slow growth later.',
+      fix: 'First grow the last fast dividend by (1 + slow growth), then divide by (required return − slow growth).' });
+    add({ id: 'gordon-from-d0', step: 'E2', wrong: `=${D0}*(1+${g2})/(${R}-${g2})`,
+      why: 'You put the dividend just paid, grown only at the slow rate, into the growth formula, so the fast-growth years are left out. The price at the end of the fast years needs the dividend of the year after them, which is much larger after the fast growth.',
+      fix: 'Use the first dividend after the fast years: last fast dividend × (1 + slow growth).' });
+    add({ id: 'gordon-today-grown', step: 'E2', wrong: `=${D0}*(1+${g2})/(${R}-${g2})*(1+${R})^${T}`,
+      why: 'You used (1 + required return) to the power of the fast years to move forward in time. The required return is only for discounting. During the fast years the dividend grows with the fast growth rate, and the price at the end of them comes from the dividend of the year after.',
+      fix: 'Grow the dividend at the fast rate for the fast years and once at the slow rate, then divide by (required return − slow growth).' });
+    add({ id: 'no-minus-g', step: 'E2', wrong: `=E1/${R}`,
+      why: 'You divided by the required return alone. For a dividend that keeps growing, the formula divides by (required return − growth).',
+      fix: 'Divide by (required return − slow growth rate).' });
+    add({ id: 'plus-g', step: 'E2', wrong: `=E1/(${R}+${g2})`,
+      why: 'You added the growth rate in the bottom part. The growing-perpetuity formula takes the growth off the required return.',
+      fix: 'Divide by (required return − slow growth rate).' });
+    add({ id: 'brackets-gordon', step: 'E2', wrong: `=E1/${R}-${g2}`,
+      why: 'The brackets around (required return − growth) are missing, so the sheet divides by the required return and then takes the growth off the result.',
+      fix: 'Write the bottom part in brackets: /(required return − slow growth).' });
+    add({ id: 'fast-g-in-gordon', step: 'E2', wrong: `=E1/(${R}-${g1})`,
+      why: 'You used the fast growth rate in the bottom part. The formula is for the years after the fast growth, so it needs the slow growth rate.',
+      fix: 'Divide by (required return − slow growth rate).' });
+    add({ id: 'cum-dividend', step: 'E2', wrong: `=${Dy}+E1/(${R}-${g2})`,
+      why: 'You added the last fast-growth dividend into the price at the end of the fast years. That dividend is already counted with the other dividends, so it is now counted twice.',
+      fix: 'The price at the end of the fast years is only the next dividend divided by (required return − slow growth).' });
+    // E3 present value of the fast-growth dividends
+    add({ id: 'no-discount-divs', step: 'E3', wrong: `=SUM(${all})`,
+      why: 'You added up the dividends without discounting them. Money paid in later years is worth less today, so each dividend must be discounted.',
+      fix: 'Use NPV with the required return on the dividends of the fast years.' });
+    add({ id: 'annuity-divs', step: 'E3', wrong: `=PV(${R},${T},-D1)`,
+      why: 'You treated the dividends as the same amount every year (an annuity). They grow fast every year, so each one must be discounted on its own.',
+      fix: 'Use NPV with the required return on the list of the growing dividends.' });
+    add({ id: 'growth-as-rate', step: 'E3', wrong: `=NPV(${g1},${all})`,
+      why: 'You discounted with the growth rate. Dividends grow with the growth rate but are discounted with the required return.',
+      fix: 'Put the required return as the rate in NPV.' });
+    add({ id: 'shifted-divs', step: 'E3', wrong: `=NPV(${R},${all})*(1+${g1})`,
+      why: 'Your dividends are one year too late: you used the dividends from year 2 to one year past the fast years (the same as growing the whole sum once more by the fast rate). The price today needs the dividends of year 1 up to the last fast year.',
+      fix: 'Use NPV on the dividends of year 1 to the last fast year, without growing the result.' });
+    add({ id: 'next-div-no-gordon', step: 'E4', over: { E2: '=E1', E4: `=E3+E2/(1+${R})^${T}` }, wrong: `=E3+E1/(1+${R})^${T}`,
+      why: 'You used the first dividend after the fast years in place of the share price at the end of the fast years. That price is the value of all dividends from then on, forever: next dividend divided by (required return − slow growth).',
+      fix: 'Compute the later price with the growth formula first, then discount it back to today.' });
+    add({ id: 'extra-next-div', step: 'E3', wrong: `=NPV(${R},${all},E1)`,
+      why: 'You put the first dividend after the fast years into the NPV. That dividend is already inside the price at the end of the fast years, so it is counted twice.',
+      fix: 'Use the dividends of years 1 to the last fast year only.' });
+    add({ id: 'd0-in-npv', step: 'E3', wrong: `=NPV(${R},${D0},${all})`,
+      why: 'You put the dividend just paid into NPV as the first payment. That dividend is already paid and does not belong to a new buyer, and it shifts every dividend one year later.',
+      fix: 'Start NPV with the year 1 dividend.' });
+    add({ id: 'd0-in-npv-today', step: 'E4', over: { E3: `=NPV(${R},${D0},${all})`, E4: `=E3+E2/(1+${R})^${T}` }, wrong: `=NPV(${R},${D0},${all})+E2/(1+${R})^${T}`,
+      why: 'In the price today you put the dividend just paid into NPV as the first payment. That dividend is already paid and does not belong to a new buyer, and it shifts every dividend one year later.',
+      fix: 'Start NPV with the year 1 dividend and end it with the last fast-year dividend.' });
+    add({ id: 'extra-next-div-today', step: 'E4', over: { E3: `=NPV(${R},${all},E1)`, E4: `=E3+E2/(1+${R})^${T}` }, wrong: `=NPV(${R},${all},E1)+E2/(1+${R})^${T}`,
+      why: 'In the price today your NPV also takes the first dividend after the fast years. That dividend is already inside the later price, so it is counted twice.',
+      fix: 'Put only the dividends of year 1 to the last fast year into NPV.' });
+    add({ id: 'd0-added', step: 'E3', wrong: `=${D0}+NPV(${R},${all})`,
+      why: 'You added the dividend just paid. A buyer today does not get that dividend; it was already paid.',
+      fix: 'Count only the dividends from year 1 on.' });
+    if (y >= 2) add({ id: 'last-div-missing', step: 'E3', wrong: `=NPV(${R},D1:D${y - 1})`,
+      why: 'Your NPV stops one year early, so the dividend of the last fast year is missing. That dividend is not part of the later price, so it must be in this sum.',
+      fix: 'Use the dividends of years 1 to the last fast year.' });
+    if (y >= 2) add({ id: 'last-div-one-year', step: 'E3', wrong: `=NPV(${R},D1:D${y - 1})+${Dy}/(1+${R})`,
+      why: 'You discounted the dividend of the last fast year for only one year. Each dividend must be discounted for the number of years until it is paid.',
+      fix: 'Use NPV on all the fast-year dividends; it discounts each one for its own year.' });
+    // E4 price today
+    const simple = {};
+    let s = '=';
+    for (let k = 1; k <= y; k++) s += `${k > 1 ? '+' : ''}D${k}/(1+${k}*${R})`;
+    simple.E3 = s; simple.E4 = `=E3+E2/(1+${T}*${R})`;
+    add({ id: 'simple-disc', step: 'E4', over: simple, wrong: simple.E4,
+      why: 'You discounted with simple interest: divided by (1 + years × rate). Discounting is compound, so for each year you divide by (1 + rate) to the power of the years.',
+      fix: 'Divide by (1 + required return)^years, or use NPV for the dividends.' });
+    add({ id: 'simple-disc-price', step: 'E4', wrong: `=E3+E2/(1+${T}*${R})`,
+      why: 'You discounted the later price with simple interest: divided by (1 + years × rate). Discounting is compound: divide by (1 + rate) to the power of the years.',
+      fix: 'Divide the later price by (1 + required return)^(number of fast years).' });
+    add({ id: 'price-not-discounted', step: 'E4', wrong: '=E3+E2',
+      why: 'You added the later price without discounting it. It is a price at the end of the fast years, so it must be brought back to today.',
+      fix: 'Divide the later price by (1 + required return)^(number of fast years).' });
+    add({ id: 'no-dividends', step: 'E4', wrong: `=E2/(1+${R})^${T}`,
+      why: 'You only discounted the later price and forgot the dividends of the fast years. A buyer today also gets those dividends.',
+      fix: 'Add the present value of the fast-year dividends.' });
+    add({ id: 'one-stage-gordon', step: 'E4', wrong: `=${D0}*(1+${g2})/(${R}-${g2})`,
+      why: 'You used the one-stage growth formula with the slow growth from today. That ignores the fast-growth years, when dividends grow much faster.',
+      fix: 'Value the fast years dividend by dividend, add the later price discounted back to today.' });
+    add({ id: 'zero-growth-perp', step: 'E4', wrong: `=${D0}/${R}`,
+      why: 'You divided the dividend just paid by the required return, as if dividends never grew. Here dividends grow, first fast and then slowly.',
+      fix: 'Add the present value of the fast-year dividends and the later price discounted back to today.' });
+    add({ id: 'growth-as-disc-rate', step: 'E4', wrong: `=E3+E2/(1+${g2})^${T}`,
+      why: 'You discounted the later price with the growth rate. Discounting always uses the required return.',
+      fix: 'Divide the later price by (1 + required return)^(number of fast years).' });
+    add({ id: 'd0-discounted', step: 'E4', wrong: `=E3+${D0}/(1+${R})^${T}`,
+      why: 'You discounted the dividend just paid instead of the later price. The amount at the end of the fast years is the share price at that time.',
+      fix: 'Discount the price at the end of the fast years.' });
+    add({ id: 'one-year-too-few', step: 'E4', wrong: `=E3+E2/(1+${R})^(${T}-1)`,
+      why: 'You discounted the later price one year too few. The price is at the end of the last fast year, so it is that many years away.',
+      fix: 'Use the number of fast years as the power.' });
+    add({ id: 'one-year-too-many', step: 'E4', wrong: `=E3+E2/(1+${R})^(${T}+1)`,
+      why: 'You discounted the later price one year too many. The price is at the end of the last fast year, not one year after it.',
+      fix: 'Use the number of fast years as the power.' });
+    add({ id: 'price-one-year-only', step: 'E4', wrong: `=E3+E2/(1+${R})`,
+      why: 'You discounted the later price for only one year. It is at the end of the last fast year, so it must be discounted for all the fast years.',
+      fix: 'Divide the later price by (1 + required return)^(number of fast years).' });
+    add({ id: 'extra-year-total', step: 'E4', wrong: `=(E3+E2/(1+${R})^${T})/(1+${R})`,
+      why: 'You divided the whole price by (1 + required return) once more. The dividends and the later price are already brought back to today.',
+      fix: 'Do not divide the total again.' });
+    add({ id: 'grow-after-discount', step: 'E4', wrong: `=E3+E2/(1+${R})^${T}*(1+${g2})`,
+      why: 'You multiplied the discounted later price by (1 + growth). The growth is already inside the later price; after discounting nothing more is needed.',
+      fix: 'Only divide the later price by (1 + required return)^years.' });
+    add({ id: 'all-discounted-full', step: 'E4', wrong: `=(E2+E3)/(1+${R})^${T}`,
+      why: 'You added the present value of the dividends to the later price and then discounted the total. The dividends were already discounted, so they are discounted twice.',
+      fix: 'Discount only the later price, then add the present value of the dividends.' });
+    add({ id: 'all-summed-discounted', step: 'E4', wrong: `=(SUM(${all})+E2)/(1+${R})^${T}`,
+      why: 'You added all dividends and the later price and discounted the sum for all the fast years. The early dividends come sooner, so they must be discounted for fewer years.',
+      fix: 'Discount each dividend for its own year (NPV) and the later price for all the fast years.' });
+    add({ id: 'minus-dividends', step: 'E4', wrong: `=E2/(1+${R})^${T}-E3`,
+      why: 'You took the dividends off. The buyer gets those dividends, so they add to the value of the share.',
+      fix: 'Add the present value of the dividends to the discounted later price.' });
+    add({ id: 'rate-percent-whole', step: 'E4', wrong: `=E3+E2/(1+${R}*100)^${T}`,
+      why: 'You typed the required return as a whole number (for example 7.5 instead of 7.5%), so the discount is far too big.',
+      fix: 'Use the required return cell as it is (it is already a percent).' });
+    add({ id: 'brackets-disc', step: 'E4', wrong: `=E3+E2/1+${R}^${T}`,
+      why: 'The brackets around (1 + required return) are missing, so the later price is not discounted at all.',
+      fix: 'Write /(1 + required return)^years with the brackets.' });
+    return L;
+  },
+  'changing-r': function lib(ex, d, ref) {
+    const d0 = d.at(/Dividend just paid/), g = d.at(/Dividend growth/);
+    const r13 = d.at(/years 1-3/), r46 = d.at(/years 4-6/), rA = d.at(/after year 6/);
+    return [
+      // dividends
+      { id: 'no-first-growth', step: 'D1', wrong: `=${d0}`,
+        why: 'You used the dividend just paid as a future dividend without growing it. The year 1 dividend is already one year of growth after the dividend just paid, and each later year grows once more.',
+        fix: 'Multiply the dividend just paid by (1 + growth) for year 1, and each dividend by (1 + growth) for the next year.' },
+      { id: 'growth-percent-whole', step: 'D1', wrong: `=${d0}*(1+${g}*100)`,
+        why: 'You typed the growth rate as a whole number (for example 5.5 instead of 5.5%), so every dividend and price is far too big.',
+        fix: 'Use the growth cell as it is (it is already a percent).' },
+      // D8 price at year 6
+      { id: 'no-minus-g', step: 'D8', wrong: `=D7/${rA}`,
+        why: 'You divided by the required return alone. For a dividend that keeps growing, the formula divides by (required return − growth).',
+        fix: 'Divide by (rate after year 6 − growth).' },
+      { id: 'plus-g', step: 'D8', wrong: `=D7/(${rA}+${g})`,
+        why: 'You added the growth rate in the bottom part. The growing-perpetuity formula takes the growth off the required return.',
+        fix: 'Divide by (rate after year 6 − growth).' },
+      { id: 'negative-price', step: 'D8', wrong: `=-D7/(${rA}-${g})`,
+        why: 'You put a minus sign in front, so the price is negative. A share price is a positive amount.',
+        fix: 'Remove the minus sign: year 7 dividend / (rate after year 6 − growth).' },
+      { id: 'year6-div', step: 'D8', wrong: `=D6/(${rA}-${g})`,
+        why: 'You used the year 6 dividend. The price at year 6 is the value of the dividends from year 7 on, so the formula needs the year 7 dividend.',
+        fix: 'Divide the year 7 dividend by (rate after year 6 − growth).' },
+      { id: 'd0-in-gordon', step: 'D8', wrong: `=${d0}/(${rA}-${g})`,
+        why: 'Your year 6 price is built on the dividend just paid, without growth. The price at year 6 needs the year 7 dividend, which has grown for seven years.',
+        fix: 'Divide the year 7 dividend by (rate after year 6 − growth).' },
+      { id: 'grown-twice', step: 'D8', wrong: `=D7*(1+${g})/(${rA}-${g})`,
+        why: 'You grew the year 7 dividend once more. The formula for the price at year 6 uses the year 7 dividend as it is.',
+        fix: 'Divide the year 7 dividend by (rate after year 6 − growth), without growing it again.' },
+      { id: 'avg-rate-gordon', step: 'D8', wrong: `=D7/(AVERAGE(${r13},${r46},${rA})-${g})`,
+        why: 'You used the average of the three required returns. Each period has its own required return; the price at year 6 is about the years after year 6, so it uses only the rate after year 6.',
+        fix: 'Use the rate after year 6 here, the rate for years 4 to 6 for the year 3 price and the rate for years 1 to 3 for today.' },
+      { id: 'year6-div-no-g-rate13', step: 'D8', wrong: `=D6/${r13}`,
+        why: 'You divided the year 6 dividend by the rate for years 1 to 3. The price at year 6 is the year 7 dividend divided by (rate after year 6 − growth): it needs the next dividend, the rate for the years after year 6, and the growth taken off.',
+        fix: 'Divide the year 7 dividend by (rate after year 6 − growth).' },
+      { id: 'rate-46-in-gordon', step: 'D8', wrong: `=D7/(${r46}-${g})`,
+        why: 'You used the rate for years 4 to 6. The price at year 6 is the value of the dividends after year 6, so it uses the rate after year 6.',
+        fix: 'Divide by (rate after year 6 − growth).' },
+      { id: 'rate-13-in-gordon', step: 'D8', wrong: `=D7/(${r13}-${g})`,
+        why: 'You used the rate for years 1 to 3. The price at year 6 is the value of the dividends after year 6, so it uses the rate after year 6.',
+        fix: 'Divide by (rate after year 6 − growth).' },
+      // D9 price at year 3
+      { id: 'no-discount-y3', step: 'D9', wrong: '=D4+D5+D6+D8',
+        why: 'You added the dividends and the year 6 price without discounting them. They come later than year 3, so they are worth less at year 3.',
+        fix: 'Use NPV with the rate for years 4 to 6 on the year 4, 5 and 6 payments.' },
+      { id: 'compound-forward-y3', step: 'D9', wrong: `=D4*(1+${r46})+D5*(1+${r46})^2+(D6+D8)*(1+${r46})^3`,
+        why: 'You multiplied by (1 + rate), which moves money forward in time. To find the value at year 3 of later payments, you must divide by (1 + rate) for each year.',
+        fix: 'Use NPV with the rate for years 4 to 6, or divide each payment by (1 + rate)^years.' },
+      { id: 'gordon-y3', step: 'D9', wrong: `=D4/(${r46}-${g})`,
+        why: 'You used the growth formula with the rate for years 4 to 6 as if that rate held forever. It only holds for three years; after year 6 the rate changes, which the year 6 price takes care of.',
+        fix: 'Discount the year 4 to 6 dividends and the year 6 price with the rate for years 4 to 6.' },
+      { id: 'price6-not-discounted', step: 'D9', wrong: `=NPV(${r46},D4,D5,D6)+D8`,
+        why: 'You added the year 6 price without discounting it. It is paid at year 6, so it must be brought back three years to year 3, like the year 6 dividend.',
+        fix: 'Put the year 6 price together with the year 6 dividend inside NPV: NPV(rate, D4, D5, D6 + year 6 price).' },
+      { id: 'price6-missing', step: 'D9', wrong: `=NPV(${r46},D4,D5,D6)`,
+        why: 'You left out the year 6 price. The owner at year 3 gets the dividends of years 4 to 6 and can then sell the share at the year 6 price.',
+        fix: 'Add the year 6 price to the year 6 dividend inside NPV.' },
+      { id: 'div6-missing', step: 'D9', wrong: `=NPV(${r46},D4,D5,D8)`,
+        why: 'You put the year 6 price in place of the year 6 dividend. At year 6 the owner gets both the dividend and the price.',
+        fix: 'Use D6 + year 6 price as the last payment in NPV.' },
+      { id: 'div5-missing', step: 'D9', wrong: `=NPV(${r46},D4,D6+D8)`,
+        why: 'You left out the year 5 dividend. NPV takes the payments in order, one per year, so the year 6 payment is also discounted one year too little.',
+        fix: 'List the year 4, 5 and 6 payments in NPV, each in its own place.' },
+      { id: 'start-early-y3', step: 'D9', wrong: `=NPV(${r46},D3,D4,D5,D6+D8)`,
+        why: 'You started with the year 3 dividend. The price at year 3 is the value of what comes after year 3, and the year 3 dividend is already paid by then. It also shifts every later payment one year.',
+        fix: 'Start NPV with the year 4 dividend.' },
+      { id: 'rate-13-y3', step: 'D9', wrong: `=NPV(${r13},D4,D5,D6+D8)`,
+        why: 'You discounted years 4 to 6 with the rate for years 1 to 3. Each period uses its own rate.',
+        fix: 'Use the rate for years 4 to 6 in the year 3 price.' },
+      { id: 'rate-after-y3', step: 'D9', wrong: `=NPV(${rA},D4,D5,D6+D8)`,
+        why: 'You discounted years 4 to 6 with the rate after year 6. Each period uses its own rate.',
+        fix: 'Use the rate for years 4 to 6 in the year 3 price.' },
+      { id: 'extra-disc-y3', step: 'D9', wrong: `=NPV(${r46},D4,D5,D6+D8)/(1+${r13})`,
+        why: 'You divided the year 3 price once more by (1 + rate). NPV already gives the value at year 3; bringing it back to today is the next step.',
+        fix: 'Use the NPV result as the year 3 price without dividing again.' },
+      { id: 'minus-price6', step: 'D9', wrong: `=NPV(${r46},D4,D5,D6-D8)`,
+        why: 'You took the year 6 price off instead of adding it. At year 6 the owner gets the dividend and can also sell the share, so both add to the value.',
+        fix: 'Use D6 + year 6 price as the last payment in NPV.' },
+      // D10 price today
+      { id: 'no-discount-today', step: 'D10', wrong: '=D1+D2+D3+D9',
+        why: 'You added the dividends and the year 3 price without discounting them. They come in the future, so they are worth less today.',
+        fix: 'Use NPV with the rate for years 1 to 3 on the year 1, 2 and 3 payments.' },
+      { id: 'gordon-today', step: 'D10', wrong: `=D1/(${r13}-${g})`,
+        why: 'You used the growth formula with the rate for years 1 to 3 as if it held forever. That rate only holds for three years; the later rates are inside the year 3 price.',
+        fix: 'Discount the year 1 to 3 dividends and the year 3 price with the rate for years 1 to 3.' },
+      { id: 'price3-not-discounted', step: 'D10', wrong: `=NPV(${r13},D1,D2,D3)+D9`,
+        why: 'You added the year 3 price without discounting it. It is a price at year 3, so it must be brought back three years to today.',
+        fix: 'Put the year 3 price together with the year 3 dividend inside NPV.' },
+      { id: 'div3-not-discounted', step: 'D10', wrong: `=NPV(${r13},D1,D2)+D3+D9`,
+        why: 'You added the year 3 dividend and the year 3 price after the NPV, so they are not discounted. Both are paid at year 3 and must be brought back three years.',
+        fix: 'Use D3 + year 3 price as the third payment inside NPV.' },
+      { id: 'price6-for-today', step: 'D10', wrong: `=NPV(${r13},D1,D2,D3+D8)`,
+        why: 'You used the year 6 price where the year 3 price belongs. At year 3 the owner can sell the share at the year 3 price.',
+        fix: 'Use D3 + year 3 price as the last payment in NPV.' },
+      { id: 'grow-price3', step: 'D10', wrong: `=NPV(${r13},D1,D2,D3+D9*(1+${g}))`,
+        why: 'You grew the year 3 price by one year of growth. The year 3 price is already the value at year 3, so it is used as it is.',
+        fix: 'Use D3 + year 3 price as the last payment in NPV.' },
+      { id: 'div3-twice', step: 'D10', wrong: `=NPV(${r13},D1,D2,D3,D3+D9)`,
+        why: 'You listed the year 3 dividend twice. NPV then counts it twice and pushes the year 3 price to year 4.',
+        fix: 'List each year once: D1, D2, D3 + year 3 price.' },
+      { id: 'extra-disc-today', step: 'D10', wrong: `=NPV(${r13},D1,D2,D3+D9)/(1+${r13})`,
+        why: 'You divided by (1 + rate) once more after NPV. NPV already brings every payment back to today.',
+        fix: 'Use the NPV result as the price today.' },
+      { id: 'div1-missing', step: 'D10', wrong: `=NPV(${r13},D2,D3+D9)`,
+        why: 'You left out the year 1 dividend. NPV takes the payments in order, one per year, so the others are now also discounted one year too little.',
+        fix: 'List the year 1, 2 and 3 payments in NPV: D1, D2, D3 + year 3 price.' },
+      { id: 'rate-46-today', step: 'D10', wrong: `=NPV(${r46},D1,D2,D3+D9)`,
+        why: 'You discounted years 1 to 3 with the rate for years 4 to 6. Each period uses its own rate.',
+        fix: 'Use the rate for years 1 to 3 for the price today.' },
+    ];
+  },
 };

@@ -257,24 +257,26 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     return refs.length ? `It uses ${refs.map(nameCell).join(', ')}.` : '';
   };
   // a formula written with its numbers instead of cell names: =B1*(1+B2*B3) -> 5,500 × (1 + 10.5% × 33)
-  const numsOf = (raw) => {
+  const numsOf = (raw, prior) => {
     const t = typeof raw === 'string' && raw[0] === '=' ? astOf(raw) : null; if (!t || !/[A-Z]\$?\d/.test(raw)) return '';
-    try { return numText(t, { num: (r) => { const v = model.value(r); return typeof v === 'number' ? v : NaN; } }, (r, v) => (cx ? cx.pctLike(r, v, model.raw) : false)); } catch (_) { return ''; }
+    let M = model; if (prior && Object.keys(prior).length) { try { M = new SheetModel({ ...model.raw, ...prior }); } catch (_) { M = model; } }
+    // 3+--57,354 reads badly: minus a minus is a plus
+    try { return numText(t, { num: (r) => { const v = M.value(r); return typeof v === 'number' ? v : NaN; } }, (r, v) => (cx ? cx.pctLike(r, v, model.raw) : false)).replace(/([+\-*\/(,]\s*)--/g, '$1').replace(/\+\s*-/g, '- ').replace(/-\s*-/g, '+ '); } catch (_) { return ''; }
   };
   // the value a cell shows after a change
-  const afterVal = (cell, set) => { try { const v = new SheetModel({ ...model.raw, ...set }).value(cell); return typeof v === 'number' ? nf(v) + (a.kind === 'pct' && ansCell && cell === ansCell.ref && Math.abs(v) < 10 ? ` (that is ${+(v * 100).toFixed(2)}%)` : '') : ''; } catch (_) { return ''; } };
+  const afterVal = (cell, set, prior) => { try { const v = new SheetModel({ ...model.raw, ...(prior || {}), ...set }).value(cell); return typeof v === 'number' ? nf(v) + (a.kind === 'pct' && ansCell && cell === ansCell.ref && Math.abs(v) < 10 ? ` (that is ${+(v * 100).toFixed(2)}%)` : '') : ''; } catch (_) { return ''; } };
   // one mistake as numbered steps: what you wrote, what goes wrong, what the step should do, how to fix it
-  const stepCard = (title, cell, whatWrong, stepName, set0) => {
+  const stepCard = (title, cell, whatWrong, stepName, set0, prior) => {
     // show the repair in its plainest form, as long as every changed cell still gives the same number
     let set = set0;
     if (set0) { const t = {}; Object.keys(set0).forEach((r) => { t[r] = typeof set0[r] === 'string' && set0[r][0] === '=' ? tidy(set0[r]) : set0[r]; }); try { const A = new SheetModel({ ...model.raw, ...set0 }), B = new SheetModel({ ...model.raw, ...t }); if (Object.keys(set0).every((r) => { const u = A.value(r), w = B.value(r); return typeof u === 'number' && typeof w === 'number' && Math.abs(u - w) <= 1e-9 * Math.max(1, Math.abs(u)); })) set = t; } catch (_) {} }
     const c = cells[cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
-    const newRaw = set && set[cell], nv = set ? afterVal(cell, set) : '';
+    const newRaw = set && set[cell], nv = set ? afterVal(cell, set, prior) : '';
     const out = [`<div class="xp-bad"><b>${title}</b> cell <b>${cell}</b>`];
     out.push(`<p class="xp-what"><b>What is wrong:</b> ${whatWrong.join(' ')}</p>`);
     if (newRaw) {
       // most of the text: how to fix it, one small step at a time, with the numbers
-      const nn = numsOf(newRaw), w = wordsOf(newRaw), li = [];
+      const nn = numsOf(newRaw, prior), w = wordsOf(newRaw), li = [];
       li.push(`<li>Click cell ${cell}${was ? ` (it shows ${was} now)` : ''}.</li>`);
       if (stepName) { const i = stepName.indexOf(':'), head = i > 0 && i < 60 ? stepName.slice(0, i) : stepName, rest = i > 0 && i < 60 ? stepName.slice(i + 1).trim() : ''; li.push(`<li>This cell should work out the <b>${head.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}</b>${rest ? `: ${rest}` : ''}.</li>`); }
       li.push(`<li>Type this formula instead: <code>${esc(newRaw)}</code></li>`);
@@ -283,7 +285,7 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       const extra = Object.keys(set).filter((r) => r !== cell);
       if (extra.length) li.push(`<li>It needs ${extra.length > 1 ? 'these helper cells' : 'a helper cell'} too: ${extra.map((r) => `${r} <code>${esc(set[r])}</code>`).join(', ')}.</li>`);
       li.push(`<li>Press Enter.${nv ? ` ${cell} now shows <b>${nv}</b>${was ? ` instead of ${was}` : ''}.` : ''}</li>`);
-      if (ansCell && ansCell.ref !== cell) { const av = afterVal(ansCell.ref, set); if (av) li.push(`<li>Your answer cell ${ansCell.ref} then shows ${av}.</li>`); }
+      if (ansCell && ansCell.ref !== cell) { const av = afterVal(ansCell.ref, set, prior); if (av) li.push(`<li>Your answer cell ${ansCell.ref} then shows ${av}.</li>`); }
       out.push(`<p class="xp-how"><b>How to fix it, step by step:</b></p><ol class="xp-steps">${li.join('')}</ol>`);
     }
     return out.join('') + '</div>';
@@ -303,16 +305,23 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   // 0. the mistake library: every mistake on the way to this answer is a known one, checked on the student's numbers
   if (ansCell && !hit(ansCell.v, myCp) && refSheet && refSheet.lib && refSheet.lib.length && globalThis.__XP_LIB !== 0) {
     let lm = null; try { lm = libMatch({ raw: { ...model.raw }, data: dataRaw, ref: refSheet, ai, ansRef: ansCell.ref }); } catch (_) { lm = null; }
+    if (lm && lm.full && lm.hits.length > 1) {
+      // a later hit that the earlier fixes already put right is no mistake of its own
+      const fx = {}, keep = [];
+      lm.hits.forEach((h) => { let v = NaN; try { v = new SheetModel({ ...model.raw, ...fx }).value(h.cell); } catch (_) {} if (keep.length && typeof v === 'number' && Math.abs(v - h.right) <= 1e-9 * Math.max(1, Math.abs(h.right))) return; keep.push(h); const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fx }, h.step, h.cell); if (f) fx[h.cell] = f; });
+      lm.hits = keep;
+    }
     if (lm && lm.full) {
       const k = lm.hits.length, o = [];
       if (k > 1) o.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}. Fix them in this order: the answer only comes out right when all of them are fixed.</p>`);
       else if (lm.hits[0].cell !== ansCell.ref) o.push(`<p>Your answer cell ${ansCell.ref} builds on ${lm.hits[0].cell}. The mistake is in ${lm.hits[0].cell}.</p>`);
       const fixed = {};
       lm.hits.forEach((h, i) => {
-        const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fixed }, h.step);
+        const prior = { ...fixed };
+        const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fixed }, h.step, h.cell);
         const set = f ? { [h.cell]: f } : null;
         if (set) Object.assign(fixed, set);
-        o.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, h.cell, [`${h.why}${h.fix ? ` <b>To fix it:</b> ${h.fix}` : ''}`], refSheet.names && refSheet.names[h.step], set));
+        o.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, h.cell, [`${h.why}${h.fix ? ` <b>To fix it:</b> ${h.fix}` : ''}`], refSheet.names && refSheet.names[h.step], set, prior));
       });
       o.push(pathHtml(lm.hits.map((h) => h.cell)));
       o.push(`<p class="xp-check">✓ Your number${k > 1 ? 's match' : ' matches'} exactly ${k > 1 ? 'these known mistakes' : 'this known mistake'}, also when I change the numbers of the question a little.</p>`);
@@ -342,7 +351,8 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     const givens = dataCells.map((c) => parseFloat(String(dataRaw[c]).replace('%', ''))).filter((v) => isFinite(v) && Math.abs(v) > 1 && ![12, 100, 365, 360].includes(Math.abs(v)));
     const typedIn = Object.entries({ ...model.raw, ...set }).some(([c, r]) => typeof r === 'string' && r[0] === '=' && (r.match(/(?<![A-Z$\d.])\d+(\.\d+)?/g) || []).some((t) => givens.includes(+t)));
     if (typedIn) return true; // numbers of the question typed into a formula would not move with the data
-    for (const seed of [7, 13]) {
+    for (const seed of (globalThis.__XP_R5 !== 0 ? [7, 13, 29, 41, 53] : [7, 13])) {
+      const ints = seed >= 41; // the last two tests also move whole numbers (strike = price 80, 2 shares, ...)
       let k = seed; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
       const pd = {};
       dataCells.forEach((c) => {
@@ -350,12 +360,12 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
         if (!isFinite(v) || !/^\s*-?[\d.]+\s*%?\s*$/.test(r)) { pd[c] = r; return; }
         // a cell that holds 0 or 1 is where lucky repairs hide (drop a 0, multiply by a 1): move it too
         if (!pct && (v === 0 || v === 1) && globalThis.__XP_R01 !== 0) { pd[c] = String(v === 0 ? +(0.03 + 0.05 * rnd()).toFixed(6) : +(1 + 0.03 + 0.05 * rnd()).toFixed(6)); return; }
-        if (!pct && Number.isInteger(v) && Math.abs(v) < 100) { pd[c] = r; return; } // years, counts, shares: keep
+        if (!pct && Number.isInteger(v) && Math.abs(v) < 100 && !(ints && Math.abs(v) >= 2 && Math.abs(v) !== 12)) { pd[c] = r; return; } // years, counts, shares: keep
         const nv = v * (1 + 0.02 + 0.06 * rnd()); pd[c] = pct ? `${+nv.toFixed(6)}%` : String(+nv.toPrecision(10));
       });
       let mv, sv;
-      try { mv = new SheetModel({ ...pd, ...refSheet.cells }).value(refSheet.answers[ai]); sv = new SheetModel({ ...model.raw, ...set, ...pd }).value(ansCell.ref); } catch (_) { return true; }
-      if (typeof mv !== 'number' || !isFinite(mv)) return true;
+      try { mv = new SheetModel({ ...pd, ...refSheet.cells }).value(refSheet.answers[ai]); sv = new SheetModel({ ...model.raw, ...set, ...pd }).value(ansCell.ref); } catch (_) { if (ints) continue; return true; }
+      if (typeof mv !== 'number' || !isFinite(mv)) { if (ints) continue; return true; }
       if (typeof sv !== 'number' || !isFinite(sv) || Math.abs(sv - mv) > 1e-6 * Math.max(1, Math.abs(mv))) return false;
     }
     return true;

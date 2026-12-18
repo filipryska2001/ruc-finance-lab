@@ -35,6 +35,8 @@ export function libMatch({ raw, data, ref, ai, ansRef }) {
   const sv = Object.fromEntries(mine.map((c) => [c, (() => { try { return S.value(c); } catch (_) { return NaN; } })()]));
   const pds = [moved(data, 7), moved(data, 13)];
   const svP = pds.map((pd) => { const S2 = new SheetModel({ ...raw, ...pd }); return Object.fromEntries(mine.map((c) => [c, (() => { try { return S2.value(c); } catch (_) { return NaN; } })()])); });
+  const MP = pds.map((pd) => new SheetModel({ ...base, ...pd }));
+  const rightVal = (v, vp) => order.some((R) => { try { return same(M.value(R), v) && MP.every((m, i) => same(m.value(R), vp[i], 1e-7)); } catch (_) { return false; } });
   const hits = [], usedCell = new Set(), usedStep = new Set();
   const overOf = (e) => (e.over && typeof e.over === 'object' ? e.over : { [e.step]: e.wrong });
   const entries = ref.lib.filter((e) => e && deps.has(e.step) && (typeof e.wrong === 'string' || (e.over && typeof e.over[e.step] === 'string'))).sort((x, y) => order.indexOf(x.step) - order.indexOf(y.step));
@@ -44,8 +46,16 @@ export function libMatch({ raw, data, ref, ai, ansRef }) {
     const wv = val({ ...base, ...over }, e.step), cv = M.value(e.step);
     if (!isNum(wv) || same(wv, cv, 1e-7)) continue;
     // a student cell that shows this wrong number, with these and with moved question numbers
-    const c = mine.find((q) => !usedCell.has(q) && same(sv[q], wv) && pds.every((pd, i) => same(svP[i][q], val({ ...base, ...pd, ...over }, e.step), 1e-7)));
-    if (!c) continue;
+    const cs = mine.filter((q) => !usedCell.has(q) && same(sv[q], wv) && pds.every((pd, i) => same(svP[i][q], val({ ...base, ...pd, ...over }, e.step), 1e-7)));
+    if (!cs.length) continue;
+    // the wrong number is also the RIGHT number of another step: the student's cell for that step shows it too, so
+    // only a cell that builds on another such cell (a copy one step too far) is the mistake
+    let c = cs[0];
+    if (rightVal(wv, pds.map((pd) => val({ ...base, ...pd, ...over }, e.step)))) {
+      const down = cs.filter((q) => cs.some((o) => o !== q && chainOf(raw, q).includes(o)));
+      if (!down.length) continue;
+      c = down[down.length - 1];
+    }
     hits.push({ ...e, cell: c, value: wv, right: cv }); usedCell.add(c); usedStep.add(e.step);
   }
   if (!hits.length) return null;
@@ -58,10 +68,10 @@ export function libMatch({ raw, data, ref, ai, ansRef }) {
 // the model formula of a step, written with the student's own cells where they show the same step, else worked
 // out from the question's numbers
 const inside = (n, R) => { const a = String(n.a || '').replace(/\$/g, ''), b = String(n.b || '').replace(/\$/g, ''); if (!a || !b) return false; const c = R.charCodeAt(0), r = +R.slice(1); return c >= Math.min(a.charCodeAt(0), b.charCodeAt(0)) && c <= Math.max(a.charCodeAt(0), b.charCodeAt(0)) && r >= Math.min(+a.slice(1), +b.slice(1)) && r <= Math.max(+a.slice(1), +b.slice(1)); };
-export function mapFormula(ref, data, raw, step) {
+export function mapFormula(ref, data, raw, step, avoid) {
   try {
     const base = { ...data, ...ref.cells }, M = new SheetModel(base), S = new SheetModel(raw);
-    const cand = Object.keys(raw).filter((c) => data[c] === undefined && String(raw[c])[0] === '=');
+    const cand = Object.keys(raw).filter((c) => data[c] === undefined && String(raw[c])[0] === '=' && (!avoid || (c !== avoid && !chainOf(raw, c).includes(avoid))));
     const svals = Object.fromEntries(cand.map((c) => [c, (() => { try { return S.value(c); } catch (_) { return NaN; } })()]));
     const go = (n, d) => {
       if (d > 8) throw 0;

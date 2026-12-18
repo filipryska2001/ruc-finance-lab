@@ -26,7 +26,7 @@ export default {
     const capmList = [
       // (a) required return with the CAPM
       Dcol('capm-no-risk-free', (q) => `=${q.beta}*${mrp}`,
-        'You left out the risk-free rate. The CAPM required return is the risk-free rate plus beta times the market risk premium.',
+        'Your required return is only beta times the market risk premium: the risk-free rate is missing (left out, or added and then taken off again). The CAPM required return is the risk-free rate PLUS beta times the market risk premium.',
         'Add the risk-free rate in front: risk-free rate + beta × market risk premium.'),
       Dcol('capm-market-return-for-all', (q) => `=${rf}+${mrp}`,
         'You used the return of the whole market for every project, so beta plays no part. A project with a low beta needs less return, one with a high beta needs more.',
@@ -79,6 +79,16 @@ export default {
       Dcol('capm-premium-over-beta', (q) => `=${rf}+${mrp}/${q.beta}`,
         'You divided the premium by beta. A riskier project (higher beta) must need MORE return, so multiply by beta.',
         'Use risk-free rate + beta × market risk premium.'),
+      // a percent typed as a whole number (7 for 7%); the numbers typed in do not move with the question
+      Dcol('capm-premium-typed-whole', (q) => `=${rf}+${q.beta}*${+(n.mrp * 100).toFixed(6)}`,
+        'You typed the market risk premium as a whole number (for example 7 instead of 7%), so beta × premium is 100 times too big and every required return is in the hundreds of percent.',
+        'Use the premium cell (with $ signs when you fill down), or type it with a % sign.'),
+      Dcol('capm-typed-premium-whole', (q) => `=${+(n.rf * 100).toFixed(6)}%+${q.beta}*${+(n.mrp * 100).toFixed(6)}`,
+        'You typed the numbers into the CAPM and wrote the market risk premium as a whole number (for example 6 instead of 6%), so beta × premium is 100 times too big and every required return is in the hundreds of percent.',
+        'Use the cells of the risk-free rate and the premium (with $ signs), or type the premium with a % sign.'),
+      Dcol('capm-rf-typed-whole', (q) => `=${+(n.rf * 100).toFixed(6)}+${q.beta}*${mrp}`,
+        'You typed the risk-free rate as a whole number (for example 2.5 instead of 2.5%), so every required return is far too big.',
+        'Use the risk-free rate cell (with $ signs when you fill down), or type it with a % sign.'),
       { id: 'capm-filled-down-no-dollars', step: `D${P[1].row}`,
         wrong: `=${col}${rfRow + 1}+${P[1].beta}*${col}${mrpRow + 1}`,
         over: Object.fromEntries(P.slice(1).map((q) => { const k = q.row - W.row; return [`D${q.row}`, `=${col}${rfRow + k}+${q.beta}*${col}${mrpRow + k}`]; })),
