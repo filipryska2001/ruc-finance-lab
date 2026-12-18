@@ -3,6 +3,8 @@ import * as F from './fin.js';
 import { buildRibbon } from './ribbon.js';
 import { wireContextMenu } from './sheetmenu.js';
 import { wirePics, cleanPics } from './sheetpics.js';
+import { wireInk, cleanInk } from './sheetink.js';
+import { showFind, sortBlock } from './sheetfind.js';
 
 // the engine knows columns A–Z and rows 1–200; the sheet on screen starts with A–H and 30 rows and can grow
 const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -412,7 +414,8 @@ export class SheetView {
     this.merges = Array.isArray(opts.fmt?._m) ? opts.fmt._m.filter((g) => g && [g.c1, g.r1, g.c2, g.r2].every((x) => Number.isInteger(x) && x >= 0) && g.c2 < COLS.length && g.r2 < ROWS && (g.c2 > g.c1 || g.r2 > g.r1)).map((g) => ({ c1: g.c1, r1: g.r1, c2: g.c2, r2: g.r2 })) : [];
     const saveFmt = opts.onFmt || (() => {});
     this.images = cleanPics(opts.fmt?._img); // pictures floating on the sheet
-    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges, _img: this.images.map((p) => ({ ...p })) });
+    this.ink = cleanInk(opts.fmt?._ink); // drawings from the Draw tab
+    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges, _img: this.images.map((p) => ({ ...p })), _ink: this.ink.map((k) => ({ ...k, p: k.p.slice() })) });
     this.onFmt = () => { this.saveFmt(); this.record(); };
     // undo / redo: a list of snapshots of the cells, formats and merged cells
     this.hist = [this.snapshot()]; this.histAt = 0;
@@ -483,6 +486,7 @@ export class SheetView {
     this.el.appendChild(wrap);
     wireContextMenu(this);
     wirePics(this);
+    wireInk(this);
     this.wireDrop();
     this.applySizes();
     new ResizeObserver(() => this.placeOverlays()).observe(table);
@@ -1165,6 +1169,7 @@ export class SheetView {
     if (e.key === 'F4' && inp.value.startsWith('=')) { stop(); this.dirty = true; this.cycleAbs(inp); return true; }
     if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && !typing) { stop(); this.openMenu?.(null); return true; }
     if (mod && e.key === 'Enter') { stop(); this.commit(this.sel); this.refocus(); return true; }
+    if (!e.altKey && !e.shiftKey && ((mod && (kl === 'f' || kl === 'h' || kl === 'g')) || (!mod && k === 'F5'))) { stop(); if (typing) this.commit(this.sel); this.showFind(kl === 'h' ? 'replace' : kl === 'f' ? 'find' : 'goto'); return true; }
     if (!mod) {
       if (typing || e.altKey) return false;
       if (e.shiftKey && k === ' ') { stop(); this.selectRows(); return true; }
@@ -1345,7 +1350,7 @@ export class SheetView {
     if (mode !== 'content') { refs.forEach((ref) => delete this.fmt[ref]); this.onFmt(); }
     this.refresh(); this.showStats(); this.refocus();
   }
-  resetFmt() { this.fmt = {}; this.merges = []; this.images = []; this.renderPics?.(); this.onFmt(); this.refresh(); }
+  resetFmt() { this.fmt = {}; this.merges = []; this.images = []; this.ink = []; this.renderPics?.(); this.drawInk?.(); this.onFmt(); this.refresh(); }
   toggleShowFormulas() { this.showF = !this.showF; this.el.classList.toggle('showf', this.showF); this.refresh(); this.refocus(); this.onSelect?.(); }
 
   // AutoSum: adds up the numbers right above the cell (or to its left), like Excel. With a block selected, the result goes under it.
@@ -1435,7 +1440,7 @@ export class SheetView {
   }
 
   // ---------- undo and redo ----------
-  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges, this.images || []]); }
+  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges, this.images || [], this.ink || []]); }
   record() {
     if (this.recordQueued) return;
     this.recordQueued = true;
@@ -1454,8 +1459,9 @@ export class SheetView {
     const at = this.histAt + step;
     if (at < 0 || at >= this.hist.length) return false;
     this.histAt = at;
-    const [raw, fmt, merges, images] = JSON.parse(this.hist[at]);
-    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges; this.images = images || [];
+    const [raw, fmt, merges, images, ink] = JSON.parse(this.hist[at]);
+    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges; this.images = images || []; this.ink = ink || [];
+    this.drawInk?.();
     this.renderPics?.();
     let c = 0, r = 0;
     Object.keys(raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
@@ -1486,6 +1492,9 @@ export class SheetView {
     }
     return refName(c, r);
   }
+  showFind(tab) { showFind(this, tab); }
+  sort(desc) { sortBlock(this, desc); }
+
   goTo(ref) {
     this.clearRange();
     const m = this.mergeAt(ref); if (m) ref = refName(m.c1, m.r1);
@@ -1620,4 +1629,4 @@ export class SheetView {
   }
 }
 
-export { COLS, ROWS, shiftFormula, adjustFormula };
+export { COLS, ROWS, shiftFormula, adjustFormula, splitRef, refName };

@@ -1,4 +1,5 @@
 import { showShortcuts } from './sheetmenu.js';
+import { PENS } from './sheetink.js';
 // An Excel-style ribbon above the spreadsheet: Home (clipboard, font, alignment, number, cells, editing)
 // and Formulas (insert function, AutoSum, financial / maths / statistics functions, show formulas).
 // It only calls methods on the SheetView, so the sheet works the same with or without it.
@@ -33,17 +34,29 @@ const ico = {
   delRow: '<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="5"/><rect x="3" y="12" width="14" height="5"/><path d="M8 9l4 2M12 9l-4 2"/></svg>',
   sum: '<svg viewBox="0 0 20 20"><path d="M15 4H5l6 6-6 6h10"/></svg>',
   clear: '<svg viewBox="0 0 20 20"><path d="M8 16h9M4.5 12.5 11 6l4 4-6.5 6.5H6z"/></svg>',
+  filldown: '<svg viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M10 6v7M7 10.5 10 13.5 13 10.5"/></svg>',
+  sort: '<svg viewBox="0 0 20 20"><path d="M3 5h8M3 10h6M3 15h4M15 4v12M12.5 13.5 15 16l2.5-2.5"/></svg>',
+  find: '<svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.3 12.3 4.7 4.7"/></svg>',
   fx: '<svg viewBox="0 0 20 20"><path d="M9 4c-2 0-2.5 1.5-2.8 3.5L5 17M4 9h5M11 9l5 7M16 9l-5 7"/></svg>',
   picture: '<svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="7" cy="8" r="1.6"/><path d="M3 15l4.5-4.5 3 3 2.5-2.5 4.5 4.5"/></svg>',
   importF: '<svg viewBox="0 0 20 20"><path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5M10 8.5v6M7.5 12l2.5 2.5 2.5-2.5"/></svg>',
   formulas: '<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M6 8h3M7.5 6.5v3M11 7.5h3M6 13.5l3-2M6 11.5l3 2M11 12h3M11 14h3"/></svg>',
 };
 
+// Draw tab icons, after Excel's own Draw tab: a pen with a coloured tip, a wide highlighter, a pencil, an eraser
+const penIco = (pen) => {
+  if (pen.h) return `<svg class="pen" viewBox="0 0 20 30"><path d="M5 2h10v14H5z" fill="var(--field)"/><path d="M5 12h10v4l-2 3v4H7v-4l-2-3z" fill="${pen.c}"/><path d="M7 23h6l-1 5H7z" fill="${pen.c}"/></svg>`;
+  if (pen.id === 'pencil') return `<svg class="pen" viewBox="0 0 20 30"><path d="M6 2h8v15H6z" fill="var(--field)"/><path d="M6 17h8l-4 9z" fill="#e8c9a0"/><path d="M8.7 23h2.6L10 26z" fill="${pen.c}" stroke="${pen.c}"/></svg>`;
+  return `<svg class="pen" viewBox="0 0 20 30"><path d="M6 2h8v13H6z" fill="var(--field)"/><path d="M6 13h8v3l-3 7h-2l-3-7z" fill="${pen.c}"/><path d="M9 23h2l-1 4z" fill="${pen.c}" stroke="${pen.c}"/></svg>`;
+};
+const eraserIco = '<svg class="pen" viewBox="0 0 20 30"><path d="M5 4h10v14H5z" fill="var(--field)"/><path d="M5 18h10v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="#9b59b6"/></svg>';
+const pointerIco = '<svg viewBox="0 0 20 20"><path d="M5 2.5v13l3.4-3.1 2.4 5.1 2.2-1-2.4-5H15z"/></svg>';
+
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 export function buildRibbon(view, FUNC_HELP) {
   const rb = h(`<div class="ribbon" role="toolbar" aria-label="Spreadsheet tools">
-    <div class="rbtabs" role="group" aria-label="Ribbon tabs"><button type="button" class="on" data-tab="home" aria-pressed="true">Home</button><button type="button" data-tab="insert" aria-pressed="false">Insert</button><button type="button" data-tab="formulas" aria-pressed="false">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
+    <div class="rbtabs" role="group" aria-label="Ribbon tabs"><button type="button" class="on" data-tab="home" aria-pressed="true">Home</button><button type="button" data-tab="insert" aria-pressed="false">Insert</button><button type="button" data-tab="draw" aria-pressed="false">Draw</button><button type="button" data-tab="formulas" aria-pressed="false">Formulas</button><button type="button" class="rbundo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="rbundo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="rbkeys" data-act="keys" title="Keyboard shortcuts">⌨<span> Shortcuts</span></button><button type="button" class="rbfold" data-act="fold" title="Show or hide the ribbon" aria-label="Show or hide the ribbon">⌃</button></div>
     <div class="rbpane" data-pane="home">
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-act="paste" title="Paste (Ctrl+V)">${ico.paste}<span>Paste</span></button>
@@ -72,7 +85,9 @@ export function buildRibbon(view, FUNC_HELP) {
       </div><div class="rbl">Cells</div></div>
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-act="autosum" title="AutoSum: adds up the numbers above or to the left (Alt+=)">${ico.sum}<span>AutoSum</span></button>
-        <div class="rbcol"><button type="button" data-menu="sumfn" title="Other quick functions">Σ<span>More ▾</span></button><button type="button" data-menu="clear" title="Clear">${ico.clear}<span>Clear ▾</span></button></div>
+        <div class="rbcol"><button type="button" data-menu="sumfn" title="Other quick functions">Σ<span>More ▾</span></button><button type="button" data-menu="fillm" title="Fill: copy the top cell down, or the left cell to the right">${ico.filldown}<span>Fill ▾</span></button><button type="button" data-menu="clear" title="Clear">${ico.clear}<span>Clear ▾</span></button></div>
+        <button type="button" class="big" data-menu="sort" title="Sort a list by the column of the selected cell">${ico.sort}<span>Sort ▾</span></button>
+        <button type="button" class="big" data-menu="find" title="Find, replace or go to a cell (Ctrl+F, Ctrl+H, Ctrl+G)">${ico.find}<span>Find &amp;<br>Select ▾</span></button>
       </div><div class="rbl">Editing</div></div>
     </div>
     <div class="rbpane hidden" data-pane="insert">
@@ -85,6 +100,17 @@ export function buildRibbon(view, FUNC_HELP) {
       <div class="rbg"><div class="rbrow">
         <button type="button" class="big" data-menu="insert" title="Insert rows or columns">${ico.insRow}<span>Rows or<br>columns ▾</span></button>
       </div><div class="rbl">Cells</div></div>
+    </div>
+    <div class="rbpane hidden" data-pane="draw">
+      <div class="rbg"><div class="rbrow">
+        <button type="button" class="big tool" data-tool="" title="Select cells (Esc)" aria-label="Select cells">${pointerIco}</button>
+        <button type="button" class="big tool" data-tool="eraser" title="Eraser: touch a line to remove it" aria-label="Eraser">${eraserIco}</button>
+        ${PENS.map((p) => `<button type="button" class="big tool" data-tool="${p.id}" title="${p.name}" aria-label="${p.name}">${penIco(p)}</button>`).join('')}
+      </div><div class="rbl">Drawing tools</div></div>
+      <div class="rbg"><div class="rbstack">
+        <div class="rbrow"><select data-set="penw" title="How thick the pen draws" aria-label="Pen thickness"><option value="0.6">Thin</option><option value="1" selected>Medium</option><option value="2">Thick</option></select></div>
+        <div class="rbrow"><button type="button" data-act="inkclear" title="Remove every drawing on this sheet">${ico.clear}<span>Erase all</span></button></div>
+      </div><div class="rbl">Pen</div></div>
     </div>
     <div class="rbpane hidden" data-pane="formulas">
       <div class="rbg"><div class="rbrow">
@@ -126,8 +152,10 @@ export function buildRibbon(view, FUNC_HELP) {
     if (b.dataset.tab) {
       rb.querySelectorAll('.rbtabs [data-tab]').forEach((t) => { t.classList.toggle('on', t === b); t.setAttribute('aria-pressed', String(t === b)); });
       rb.querySelectorAll('.rbpane').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.tab));
+      if (b.dataset.tab !== 'draw' && view.tool) view.setTool(null);
       rb.classList.remove('folded'); closeMenu(); return;
     }
+    if (b.dataset.tool !== undefined) { const t = b.dataset.tool; view.setTool(!t ? null : t === 'eraser' ? 'eraser' : PENS.find((p) => p.id === t)); if (!t) view.refocus(); return; }
     if (b.dataset.tog) { view.toggleFmt(b.dataset.tog); return sync(); }
     if (b.dataset.al) { const [k, v] = b.dataset.al.split(':'); view.toggleFmt(k, v); return sync(); }
     if (b.dataset.togView) { view.toggleShowFormulas(); return sync(); }
@@ -138,6 +166,9 @@ export function buildRibbon(view, FUNC_HELP) {
     if (m === 'merge') return openMenu(b, [['center', 'Merge & Center'], ['across', 'Merge Across (each row)'], ['cells', 'Merge Cells'], ['un', 'Unmerge Cells']].map(([v, t]) => `<button type="button" class="mi" data-v="${v}">${t}</button>`).join(''), (v) => view.mergeCells(v));
     if (m === 'insert') return openMenu(b, '<button type="button" class="mi" data-v="row">Insert sheet rows (above)</button><button type="button" class="mi" data-v="col">Insert sheet columns (left)</button>', (v) => view.insertAt(v));
     if (m === 'delete') return openMenu(b, '<button type="button" class="mi" data-v="row">Delete sheet rows</button><button type="button" class="mi" data-v="col">Delete sheet columns</button>', (v) => view.deleteAt(v));
+    if (m === 'fillm') return openMenu(b, '<button type="button" class="mi" data-v="down">Down (Ctrl+D)</button><button type="button" class="mi" data-v="right">Right (Ctrl+R)</button>', (v) => view.fillDir(v));
+    if (m === 'sort') return openMenu(b, '<button type="button" class="mi" data-v="az">Sort smallest to largest (A to Z)</button><button type="button" class="mi" data-v="za">Sort largest to smallest (Z to A)</button>', (v) => view.sort(v === 'za'));
+    if (m === 'find') return openMenu(b, '<button type="button" class="mi" data-v="find">Find… (Ctrl+F)</button><button type="button" class="mi" data-v="replace">Replace… (Ctrl+H)</button><button type="button" class="mi" data-v="goto">Go To… (Ctrl+G)</button>', (v) => view.showFind(v));
     if (m === 'clear') return openMenu(b, '<button type="button" class="mi" data-v="all">Clear all</button><button type="button" class="mi" data-v="fmt">Clear formats</button><button type="button" class="mi" data-v="content">Clear contents</button>', (v) => { view.clearSel(v); sync(); });
     if (m === 'sumfn') return openMenu(b, ['SUM', 'AVERAGE', 'COUNT', 'MAX', 'MIN'].map((f) => `<button type="button" class="mi" data-v="${f}">${f === 'SUM' ? 'Sum' : f === 'AVERAGE' ? 'Average' : f === 'COUNT' ? 'Count numbers' : f === 'MAX' ? 'Max' : 'Min'}</button>`).join('') + '<button type="button" class="mi" data-v="fx">More functions…</button>', (f) => (f === 'fx' ? fxDialog() : view.autoSum(f)));
     const a = b.dataset.act;
@@ -156,11 +187,13 @@ export function buildRibbon(view, FUNC_HELP) {
     if (a === 'decUp' || a === 'decDown') { view.stepDecimals(a === 'decUp' ? 1 : -1); return sync(); }
     if (a === 'autosum') return view.autoSum('SUM');
     if (a === 'fx') return fxDialog();
+    if (a === 'inkclear') return view.clearInk();
   });
 
   rb.addEventListener('change', (e) => {
     const sel = e.target.closest('select'); if (!sel) return;
     const k = sel.dataset.set;
+    if (k === 'penw') { view.penW = +sel.value; return; }
     if (k === 'font') view.setFmt({ font: sel.value === 'DM Sans' ? null : sel.value });
     if (k === 'fs') view.setFmt({ fs: +sel.value });
     if (k === 'nf') { const [nf, sym] = sel.value.split(':'); view.setFmt(nf === 'gen' ? { nf: null, dp: null, sym: null } : { nf, sym: sym || null, dp: nf === 'pct' ? 2 : nf === 'sci' ? 2 : nf === 'txt' ? null : 2 }); }
@@ -210,6 +243,11 @@ export function buildRibbon(view, FUNC_HELP) {
     rb.querySelector('[data-menu="merge"]').classList.toggle('on', !!view.mergeAt(view.sel));
   }
   view.onSelect = sync;
+  view.onTool = () => {
+    const id = !view.tool ? '' : view.tool === 'eraser' ? 'eraser' : view.tool.id;
+    rb.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
+  };
+  view.onTool();
   // Ctrl+1 and "Format cells…": open the Home tab
   view.showRibbon = () => {
     rb.classList.remove('folded');

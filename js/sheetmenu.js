@@ -17,7 +17,8 @@ export const SHORTCUTS = [
     ['Ctrl + A', 'Select all cells'],
   ]],
   ['Editing', [
-    ['F2 or double-click', 'Edit inside the cell'],
+    ['F2 or double-click', 'Edit the formula inside the cell (one click shows the result; the formula is in the bar on top)'],
+    ['Esc', 'Stop editing and keep the old content'],
     ['F4 (in a formula)', 'Lock a reference: A1 → $A$1 → A$1 → $A1'],
     ['Ctrl + Enter', 'Save the cell and stay in it'],
     ['Ctrl + Z / Ctrl + Y', 'Undo / redo'],
@@ -25,6 +26,8 @@ export const SHORTCUTS = [
     ['Ctrl + D / Ctrl + R', 'Fill down / fill right'],
     ['Delete', 'Clear the selected cells'],
     ['Alt + =', 'AutoSum'],
+    ['Ctrl + F / Ctrl + H', 'Find / find and replace'],
+    ['Ctrl + G or F5', 'Go to a cell'],
     ['Ctrl + V (a picture)', 'Put a copied picture on the sheet'],
   ]],
   ['Rows and columns', [
