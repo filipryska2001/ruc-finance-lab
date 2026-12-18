@@ -7,10 +7,15 @@ import { esc, close, parseAnswer, candidates } from './core.js';
 import { makeCx, findFixes, ast as astOf, ser as serOf, nf, tidy } from './diagnose.js';
 import { alignFix, sev, dirtAfter, stepPath, stepNamesOf, numText } from './align.js';
 import { helper } from './refs/helper.js';
+import { libMatch, mapFormula } from './libcheck.js';
 
 // the model solution sheet of an exercise (refs/l<n>.js), or null
 export async function loadRef(lec, id, ex) {
-  try { const m = await import(`./refs/l${lec}.js`); const f = m.default[id]; return f ? f(ex, helper(ex)) : null; } catch (_) { return null; }
+  let ref = null;
+  try { const m = await import(`./refs/l${lec}.js`); const f = m.default[id]; ref = f ? f(ex, helper(ex)) : null; } catch (_) { return null; }
+  // the library of typical mistakes for this exercise (js/mistakes/l<n>.js), if there is one
+  if (ref) try { const m = await import(`./mistakes/l${lec}.js`); const f = m.default[id]; ref.lib = f ? f(ex, helper(ex), ref) || [] : []; } catch (_) { ref.lib = []; }
+  return ref;
 }
 
 const FIN = ['PV', 'FV', 'PMT', 'NPER', 'RATE', 'NPV', 'IRR', 'EFFECT', 'NOMINAL'];
@@ -295,6 +300,25 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
     });
     return `<details class="xp-path"><summary><b>The whole way to the answer, step by step</b></summary><ol>${rows.join('')}</ol></details>`;
   };
+  // 0. the mistake library: every mistake on the way to this answer is a known one, checked on the student's numbers
+  if (ansCell && !hit(ansCell.v, myCp) && refSheet && refSheet.lib && refSheet.lib.length && globalThis.__XP_LIB !== 0) {
+    let lm = null; try { lm = libMatch({ raw: { ...model.raw }, data: dataRaw, ref: refSheet, ai, ansRef: ansCell.ref }); } catch (_) { lm = null; }
+    if (lm && lm.full) {
+      const k = lm.hits.length, o = [];
+      if (k > 1) o.push(`<p>There are <b>${k} mistakes</b> on the way to your answer in ${ansCell.ref}. Fix them in this order: the answer only comes out right when all of them are fixed.</p>`);
+      else if (lm.hits[0].cell !== ansCell.ref) o.push(`<p>Your answer cell ${ansCell.ref} builds on ${lm.hits[0].cell}. The mistake is in ${lm.hits[0].cell}.</p>`);
+      const fixed = {};
+      lm.hits.forEach((h, i) => {
+        const f = mapFormula(refSheet, dataRaw, { ...model.raw, ...fixed }, h.step);
+        const set = f ? { [h.cell]: f } : null;
+        if (set) Object.assign(fixed, set);
+        o.push(stepCard(k === 1 ? 'Where it goes wrong:' : `Mistake ${i + 1} of ${k}:`, h.cell, [`${h.why}${h.fix ? ` <b>To fix it:</b> ${h.fix}` : ''}`], refSheet.names && refSheet.names[h.step], set));
+      });
+      o.push(pathHtml(lm.hits.map((h) => h.cell)));
+      o.push(`<p class="xp-check">✓ Your number${k > 1 ? 's match' : ' matches'} exactly ${k > 1 ? 'these known mistakes' : 'this known mistake'}, also when I change the numbers of the question a little.</p>`);
+      return `<div class="xp" data-dx="lib${k}:${lm.hits.map((h) => h.id || 'x').join('+')}"><h4>Let's find the mistake in "${esc(a.label)}"</h4>${o.join('')}<p class="muted small">This check compares the cells of your spreadsheet with a model solution. It cannot see work done outside the sheet.</p></div>`;
+    }
+  }
   if (ansCell && !hit(ansCell.v, myCp)) {
     const targets = relevant.filter((c) => c !== myCp).map((c) => ({ value: c.value, tol: c.tol, exact: c.exact, text: c.ans !== undefined ? `“${esc(ex.answers[c.ans].label)}”` : short(c.st.t, 70), strong: (c.exact !== undefined || (c.sd || 0) >= 4) && !givenNums.some((g) => near(g, c.value, c.tol)) && Math.abs(c.value) > 1e-9 }));
     try { rep = findFixes(makeCx({ raw: { ...model.raw }, data: dataRaw, ansRef: ansCell.ref, a, targets, soft, text: strip((ex.text || '') + ' ' + ex.steps.map((st) => st.t).join(' ')), stepNames })); } catch (_) { rep = null; }
