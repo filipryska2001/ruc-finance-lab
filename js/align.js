@@ -452,7 +452,61 @@ function describe(t, raw, cx, ref, M) {
       if (more.length && more.length <= 2) notes.push(`Your formula has ${more.join(' and ')} that this step does not need.`);
     }
     const whole = !t.cell || same(E(s), S.num(t.cell), 1e-9);
-    return { kind: 'method', text: `<b>A different method than this step needs.</b> ${whole ? 'Your formula gives' : `The part ${code(s)} of your formula gives`} ${val(s)}, but this step should give ${val(p)}.${notes.length ? ' ' + notes.join(' ') : ''}` };
+    const head = `${whole ? 'Your formula gives' : `The part ${code(s)} of your formula gives`} ${val(s)}, but this step should give ${val(p)}.`;
+    // name the slip from the numbers: off by an exact growth factor, a tax factor, 12 times, or one number too much
+    const off = offBy(s, p);
+    if (off) return { kind: 'method', text: `<b>${off.title}</b> ${head} ${off.text}${off.keep ? notes.filter((x) => /^The problem is the part/.test(x)).map((x) => ' ' + x).join('') : ''}` };
+    const other = otherStep(s, p);
+    if (other) return { kind: 'method', text: `<b>This step builds on the wrong number.</b> ${head} ${other}` };
+    return { kind: 'method', text: `<b>A different method than this step needs.</b> ${head}${notes.length ? ' ' + notes.join(' ') : ''}` };
+  }
+  // the given numbers: rates (between 0 and 1) and counts (whole numbers)
+  const givenCells = () => (cx ? Object.keys(raw).filter((c) => cx.isGivenCell(c) && isNum(S.num(c))) : []);
+  function offBy(s, p) {
+    const sv = E(s), pv = E(p);
+    if (!isNum(sv) || !isNum(pv) || pv === 0 || sv === 0 || same(sv, pv, 1e-9)) return null;
+    const q = sv / pv, gs = givenCells();
+    const rates = gs.filter((c) => { const v = S.num(c); return v > 0 && v < 1; }), counts = gs.filter((c) => { const v = S.num(c); return v >= 2 && v <= 600 && Math.abs(v - Math.round(v)) < 1e-9; });
+    counts.push(null);
+    const hit = (f) => isNum(f) && Math.abs(f - 1) > 1e-4 && (same(q, f, 1e-7) ? 1 : same(q, 1 / f, 1e-7) ? -1 : 0);
+    const big = q > 1 ? 'too big' : 'too small';
+    const pctOf = (c) => lab(c);
+    // 1. one period or n periods of growth
+    for (const r of rates) {
+      const rv = S.num(r);
+      let h;
+      for (const n of counts) {
+        const nv = n ? S.num(n) : 2;
+        h = hit(Math.pow(1 + rv, nv));
+        if (h) return { title: `Off by exactly ${nf(nv)} periods of growth (or interest).`, text: `Your number is exactly (1 + ${pctOf(r)})^${nf(nv)} times ${big}${n ? ` (the ${nf(nv)} comes from ${lab(n)})` : ''}. ${q > 1 ? 'So the amount is not brought back to today: it still has to be divided by (1 + rate)^periods, or it should not be grown here.' : 'So the amount is discounted where it should not be, or it still has to grow by (1 + rate)^periods.'}`, keep: true };
+        for (const m of [2, 4, 12]) {
+          const once = Math.pow(1 + rv, nv), often = Math.pow(1 + rv / m, nv * m);
+          if (hit(often / once) || hit(once / often)) {
+            const word = { 2: 'twice a year', 4: 'four times a year', 12: 'every month' }[m];
+            const sMore = (hit(often / once) && q > 1) || (hit(once / often) && q < 1);
+            return { title: `Compounding: ${sMore ? `${word} instead of once a year` : `once a year instead of ${word}`}.`, text: `Your number fits interest added ${sMore ? word : 'once a year'}, but this step adds the interest ${sMore ? 'once a year' : word}. ${sMore ? `So use the yearly rate ${lab(r)} and the number of years, not rate / ${m} and years × ${m}.` : `So use the rate / ${m} and the number of years × ${m}.`}`, keep: false };
+          }
+        }
+      }
+    }
+    return null;
+  }
+  // the formula builds on a helper cell that holds the number of ANOTHER step of the solution (another part's answer)
+  function otherStep(s, p) {
+    if (!cx || !ref || !ref.cells) return null;
+    const data = Object.fromEntries(givenCells().map((c) => [c, raw[c]]));
+    let Mm; try { Mm = new Sheet({ ...data, ...ref.cells }); } catch (_) { return null; }
+    const pDeps = new Set(); refsOf(p).forEach((c) => chainOf({ ...data, ...ref.cells }, c).forEach((x) => pDeps.add(x)));
+    const pVals = [...pDeps].map((c) => Mm.num(c)).filter(isNum);
+    const pUses = new Set(); refsOf(p).forEach((c) => chainOf(raw, c).forEach((x) => pUses.add(x)));
+    for (const c of refsOf(s)) {
+      if (cx.isGivenCell(c) || String(raw[c])[0] !== '=' || pUses.has(c)) continue;
+      const v = S.num(c);
+      if (!isNum(v) || pVals.some((x) => same(x, v, 1e-9))) continue;
+      const q = (ref.answers || []).find((m) => ref.cells[m] !== undefined && !pDeps.has(m) && same(Mm.num(m), v, 1e-9) && ref.names && ref.names[m]);
+      if (q) { const L = lab(c), nm = stepName(ref.names[q]); return `Your formula starts from ${L}${L.toLowerCase().includes(nm.toLowerCase().slice(0, 12)) ? ', the result of another step' : `, which is the ${esc(nm.toLowerCase())}`}. This step does not use that number. Start from the numbers in the fix below.`; }
+    }
+    return null;
   }
   let r;
   if (t.typed) r = { kind: 'input', text: `You typed ${nf(t.s.v)} in this cell. It should be worked out with a formula: ${code(t.p.node)} = ${nf(t.p.v)}${lookalike(t.s.v, t.p.v) ? '. Your number looks like a mistyped or rounded copy of it' : ''}.` };

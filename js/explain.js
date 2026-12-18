@@ -308,7 +308,10 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   // a lucky repair gives the right number only for these numbers (a cell that happens to be 1 or 0, two prices that
   // happen to be equal, LN(1) = 0 ...). Test every repair on the same sheet with slightly changed question numbers:
   // it must still give what the model solution gives there.
+  // a repair that does nothing in one of its parts: ×100%, ÷100%, B3-B3, B3/B3, --, MAX(B4-B4,0)
+  const noop = (set) => Object.values(set).some((r) => { const x = String(r).replace(/\s|\$/g, '').toUpperCase(); return /[*/]100%/.test(x) || /--/.test(x) || /(?<![A-Z])([A-Z]{1,2}\d+)([-/])\1(?![\d])/.test(x) || /[*/]1(?![\d.%])/.test(x) || /\+0(?![\d.])/.test(x); });
   const robust = (set) => {
+    if (globalThis.__XP_NOOP !== 0 && noop(set)) return false;
     if (!refSheet || !ansCell || !Array.isArray(refSheet.answers) || !refSheet.answers[ai]) return true;
     const dataCells = Object.keys(dataRaw);
     if (dataCells.some((c) => String(model.raw[c] ?? '') !== String(dataRaw[c]))) return true; // the student moved or changed the data: no fair test
@@ -321,6 +324,8 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
       dataCells.forEach((c) => {
         const r = String(dataRaw[c]), pct = /%\s*$/.test(r), v = parseFloat(r.replace('%', ''));
         if (!isFinite(v) || !/^\s*-?[\d.]+\s*%?\s*$/.test(r)) { pd[c] = r; return; }
+        // a cell that holds 0 or 1 is where lucky repairs hide (drop a 0, multiply by a 1): move it too
+        if (!pct && (v === 0 || v === 1) && globalThis.__XP_R01 !== 0) { pd[c] = String(v === 0 ? +(0.03 + 0.05 * rnd()).toFixed(6) : +(1 + 0.03 + 0.05 * rnd()).toFixed(6)); return; }
         if (!pct && Number.isInteger(v) && Math.abs(v) < 100) { pd[c] = r; return; } // years, counts, shares: keep
         const nv = v * (1 + 0.02 + 0.06 * rnd()); pd[c] = pct ? `${+nv.toFixed(6)}%` : String(+nv.toPrecision(10));
       });
