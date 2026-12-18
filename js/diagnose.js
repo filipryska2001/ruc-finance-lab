@@ -176,7 +176,16 @@ export function makeCx({ raw, data, ansRef, a, targets, soft, text, stepNames })
   // the model solution is named after that step
   const dataOfCell = (r, c) => { try { return dataOf(r, c, data); } catch (_) { return '?'; } };
   const stepName = (ref, v, r) => { if (!ref || !stepNames || !isNum(v) || Math.abs(v) < 1e-12 || !cx.isFormula(ref, r)) return ''; const mine = dataOfCell(r, ref), m = stepNames.filter((q) => tight(q.v, v) && (!q.uses || q.uses === mine)); return m.length && m.every((q) => q.name === m[0].name) ? m[0].name : ''; };
-  cx.cell = (ref, r = raw) => { const v = val(r, ref), lb = cx.label(ref, v, r) || stepName(ref, v, r), shown = typeof v === 'number' ? nf(v, cx.pctLike(ref, v, r)) : 'empty'; return `<b>${shown}</b> (${lb ? `${esc(low(lb))}, ` : ''}cell <code>${ref}</code>)`; };
+  // a formula cell of the student's is named after the step it shows; a number of the question with the same value
+  // names it only when the formula points to that number (=B4), not by chance (15,000 cash from assets ≠ 15,000 interest)
+  const cellLabel = (ref, v, r) => {
+    if (!ref || !cx.isFormula(ref, r) || globalThis.__XP_LBL === 0) return cx.label(ref, v, r) || stepName(ref, v, r);
+    const sn = stepName(ref, v, r); if (sn) return sn;
+    const g = isNum(v) ? givens.filter((q) => tight(q.v, v) && q.label) : [];
+    if (g.length && !g.some((q) => new RegExp(`(^|[^A-Z$])\\$?${q.ref[0]}\\$?${q.ref.slice(1)}(?!\\d)`).test(String(r[ref]).toUpperCase()))) return '';
+    return cx.label(ref, v, r);
+  };
+  cx.cell = (ref, r = raw) => { const v = val(r, ref), lb = cellLabel(ref, v, r), shown = typeof v === 'number' ? nf(v, cx.pctLike(ref, v, r)) : 'empty'; return `<b>${shown}</b> (${lb ? `${esc(low(lb))}, ` : ''}cell <code>${ref}</code>)`; };
   cx.num = (v) => { const lb = cx.label(null, v); return `${nf(v, cx.pctLike(null, v))}${lb ? ` (“${esc(lb)}”)` : ''}`; };
   cx.say = (n, r = raw) => {
     if (n.k === 'ref') return cx.cell(n.v, r);
