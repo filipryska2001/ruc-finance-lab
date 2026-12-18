@@ -766,4 +766,270 @@ export default {
     return L;
   },
   // </lib savings>
+  'retirement': function lib(ex, d, ref) {
+    const W = d.at(/Yearly amount/), N = d.at(/Years in retirement/), r = d.at(/Return on/), age = d.at(/Age today/), ret = d.at(/Retirement age/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: amount needed at retirement
+    add('sum-no-interest', 'D1', `=${W}*${N}`,
+      'You added up all the yearly withdrawals. But the money still in the account keeps earning a return while it is being used, so less is needed at retirement. That is what a present value counts.',
+      'Use the present value of the yearly amount: PV(return, years in retirement, -yearly amount).');
+    add('perpetuity', 'D1', `=${W}/${r}`,
+      'Yearly amount divided by the return is the perpetuity formula: money that is paid out forever. Here the withdrawals stop after a fixed number of years, so it gives too much.',
+      'Use PV(return, years in retirement, -yearly amount), which counts only the retirement years.');
+    add('withdraw-at-start', 'D1', `=PV(${r},${N},-${W},0,1)`,
+      'The 1 at the end of PV means each payment comes at the start of the year. The first withdrawal comes one year after retiring, so the payments come at the end of each year.',
+      'Leave out the last argument (or use 0): PV(return, years in retirement, -yearly amount).');
+    add('discount-extra-year', 'D1', `=PV(${r},${N},-${W})/(1+${r})`,
+      'PV already gives the value one year before the first withdrawal, which is exactly the retirement day. Dividing by (1 + return) once more moves it one year too far back.',
+      'Use PV(return, years in retirement, -yearly amount) as it is.');
+    add('grow-extra-year', 'D1', `=PV(${r},${N},-${W})*(1+${r})`,
+      'You multiplied the present value by (1 + return), which moves it one year later than the retirement day. PV already gives the value at retirement, because the first withdrawal comes one year later.',
+      'Use PV(return, years in retirement, -yearly amount) without the extra factor.');
+    add('retire-age-as-years', 'D1', `=PV(${r},${ret},-${W})`,
+      'You put the retirement age in the place of the number of withdrawal years. The number of periods is how many yearly amounts are taken out: the years in retirement.',
+      'Use the years in retirement as nper: PV(return, years in retirement, -yearly amount).');
+    add('one-year-too-many', 'D1', `=PV(${r},${N}+1,-${W})`,
+      'You counted one withdrawal year too many. There is exactly one withdrawal for each year in retirement.',
+      'Use the years in retirement as it is in PV.');
+    add('goal-is-one-payment', 'D1', `=${W}`,
+      'You used one yearly amount as the goal for the account. The account must pay out the yearly amount for every year in retirement, so the goal is the present value of all of them.',
+      'Work out the goal with PV(return, years in retirement, -yearly amount).');
+    add('formula-not-divided', 'D1', `=${W}*(1-1/(1+${r})^${N})`,
+      'In the annuity formula you forgot to divide by the return. The present value is amount × (1 − 1/(1 + return)^years) / return.',
+      'Divide by the return at the end, or use PV(return, years in retirement, -yearly amount).');
+    add('pv-sign', 'D1', `=PV(${r},${N},${W})`,
+      'Without the minus in front of the yearly amount, Excel gives the present value as a negative number. PV shows the opposite sign of the payment.',
+      'Write the yearly amount with a minus: PV(return, years in retirement, -yearly amount).');
+    add('rate-whole-number', 'D1', `=PV(${r}*100,${N},-${W})`,
+      'The return was typed as a whole number (like 7 instead of 7%). Excel then uses a return of several hundred percent, so the amount needed becomes tiny.',
+      'Use the rate as a percent (or refer to the return cell).');
+    add('fv-not-pv', 'D1', `=FV(${r},${N},-${W})`,
+      'FV moves the withdrawals forward to the end of retirement. You need their value at the START of retirement, which means discounting them back: a present value.',
+      'Use PV instead of FV: PV(return, years in retirement, -yearly amount).');
+    add('pv-args-swapped', 'D1', `=PV(${N},${r},-${W})`,
+      'You swapped the first two parts of PV. PV wants the rate first, then the number of periods.',
+      'Write PV(return, years in retirement, -yearly amount).');
+    // D2: number of deposits
+    add('deposits-one-too-few', 'D2', `=${ret}-${age}-1`,
+      'You subtracted one year too many. Deposits run from next birthday up to and including the retirement age, so their number is just retirement age minus age today.',
+      'Use retirement age minus age today.');
+    add('deposits-one-too-many', 'D2', `=${ret}-${age}+1`,
+      'You added one year. No deposit is made at today\'s age: the first one comes at the end of this year, so the number is retirement age minus age today.',
+      'Use retirement age minus age today, without the +1.');
+    add('no-age-subtracted', 'D2', `=${ret}`,
+      'You used the retirement age as the number of deposits. Deposits only start now, so you must subtract the age today.',
+      'Use retirement age minus age today.');
+    // D3: annual deposit
+    add('goal-as-pv', 'D3', `=PMT(${r},D2,-D1)`,
+      'You put the amount needed in the third place of PMT, which is for money you have TODAY (like a loan). The amount needed is a goal you must reach at retirement, so it belongs in the fourth place, the future value.',
+      'Write PMT(return, number of deposits, 0, -amount needed).');
+    add('divide-no-interest', 'D3', `=D1/D2`,
+      'You split the goal evenly over the deposit years. That ignores the interest the deposits earn, so the deposit is too high.',
+      'Use PMT(return, number of deposits, 0, -amount needed), which counts the interest on the deposits.');
+    add('sinking-no-r', 'D3', `=D1/((1+${r})^D2-1)`,
+      'In the deposit formula goal × return / ((1 + return)^n − 1) you left out the return on top. Without it the deposit is far too small.',
+      'Multiply by the return: goal*return/((1+return)^n-1), or use PMT.');
+    add('sinking-no-minus-one', 'D3', `=D1*${r}/(1+${r})^D2`,
+      'The minus 1 in the bracket of the deposit formula is missing. The formula is goal × return / ((1 + return)^n − 1).',
+      'Write goal*return/((1+return)^n-1), or use PMT(return, number of deposits, 0, -amount needed).');
+    add('deposit-at-start', 'D3', `=PMT(${r},D2,0,-D1,1)`,
+      'The 1 at the end of PMT means the deposits come at the start of each year. Here they are paid at the end of every year.',
+      'Leave out the last argument: PMT(return, number of deposits, 0, -amount needed).');
+    add('monthly-rate', 'D3', `=PMT(${r}/12,D2,0,-D1)`,
+      'You divided the return by 12, as if it were monthly, but the deposits are yearly and counted in years. The rate and the number of periods must match.',
+      'Use the yearly return with the number of yearly deposits.');
+    add('discount-goal-first', 'D3', `=PMT(${r},D2,0,-D1/(1+${r})^D2)`,
+      'You discounted the goal back to today and then saved toward that smaller amount. The goal must be reached at retirement, so it goes into PMT as it is, as the future value.',
+      'Use PMT(return, number of deposits, 0, -amount needed), without discounting the goal.');
+    add('deposit-extra-interest', 'D3', `=PMT(${r},D2,0,-D1)*(1+${r})`,
+      'You multiplied the deposit by (1 + return) once more. PMT already gives the yearly deposit; there is nothing to grow.',
+      'Use PMT(return, number of deposits, 0, -amount needed) as it is.');
+    add('goal-discounted-not-saved', 'D3', `=D1/(1+${r})^D2`,
+      'This is the value of the goal today, one single amount. The question asks for a deposit paid every year, which is a PMT.',
+      'Use PMT(return, number of deposits, 0, -amount needed).');
+    add('retire-years-as-deposits', 'D3', `=PMT(${r},${N},0,-D1)`,
+      'You used the years in retirement as the number of deposits. Deposits are paid from now until retirement, so use the number of deposit years.',
+      'Use the number of deposits (retirement age minus age today) in PMT.');
+    return L;
+  },
+  'balloon': function lib(ex, d, ref) {
+    const loan = d.at(/^Loan/), rate = d.at(/Interest per month/), months = d.at(/Months in the payment schedule/), years = d.at(/Agreement ends after/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: monthly payment
+    add('straight-line', 'D1', `=${loan}/${months}`,
+      'You split the loan evenly over the months without any interest. The bank charges interest every month, so the instalment of an annuity loan is higher.',
+      'Use PMT(monthly rate, months in the schedule, -loan).');
+    add('simple-interest-pmt', 'D1', `=(${loan}+${loan}*${rate}*${months})/${months}`,
+      'You added simple interest on the full loan for all months. But the debt gets smaller with every payment, so interest is only paid on what is still owed. PMT handles that.',
+      'Use PMT(monthly rate, months in the schedule, -loan).');
+    add('rate-times-12', 'D1', `=PMT(${rate}*12,${months},-${loan})`,
+      'The rate is already per month and the payments are monthly. Multiplying it by 12 makes it a yearly rate that does not fit monthly periods.',
+      'Use the monthly rate as it is in PMT.');
+    add('term-not-schedule', 'D1', `=PMT(${rate},${years}*12,-${loan})`,
+      'You used the months of the agreement for the instalment. The bank sets the instalment as if the loan ran over the full payment schedule; the agreement length only decides when the rest is paid off.',
+      'Use the months in the payment schedule in PMT: PMT(monthly rate, months in the schedule, -loan).');
+    add('yearly-payment', 'D1', `=PMT(${rate},${months},-${loan})*12`,
+      'You multiplied the payment by 12. With a monthly rate and monthly periods, PMT already gives the monthly instalment.',
+      'Use PMT(monthly rate, months in the schedule, -loan) without times 12.');
+    add('pmt-at-start', 'D1', `=PMT(${rate},${months},-${loan},0,1)`,
+      'The 1 at the end of PMT means each payment comes at the start of the month. Loan instalments are paid at the end of each month.',
+      'Leave out the last argument: PMT(monthly rate, months in the schedule, -loan).');
+    add('extra-interest-pmt', 'D1', `=PMT(${rate},${months},-${loan})+${loan}*${rate}`,
+      'You added one month of interest on the loan to the payment. PMT already includes all the interest.',
+      'Use PMT(monthly rate, months in the schedule, -loan) on its own.');
+    add('pmt-sign', 'D1', `=PMT(${rate},${months},${loan})`,
+      'Without the minus in front of the loan, PMT shows the instalment as a negative number.',
+      'Write the loan with a minus: PMT(monthly rate, months in the schedule, -loan).');
+    // D2, D3: counting months
+    add('years-not-months', 'D2', `=${years}`,
+      'You took the number of years as the number of payments made. Payments are monthly, so multiply the years by 12.',
+      'Use years of the agreement × 12.');
+    add('months-added', 'D3', `=${months}+D2`,
+      'You added the payments already made to the schedule. The payments left are the schedule minus the payments made.',
+      'Use months in the schedule − payments made.');
+    // D4: balloon
+    add('loan-minus-paid', 'D4', `=${loan}-D1*D2`,
+      'You took the loan and subtracted all payments made. But each payment is partly interest, so the debt falls by much less than the payment. The amount still owed is the present value of the payments left.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('remaining-no-discount', 'D4', `=D1*D3`,
+      'You added up the payments left at face value. Paying them off today avoids their future interest, so the balloon is their present value.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('balloon-is-loan', 'D4', `=${loan}`,
+      'The balloon is not the full loan: the monthly payments have already paid off part of it.',
+      'Work out what is still owed: PV(monthly rate, payments left, -monthly payment).');
+    add('pv-all-months', 'D4', `=PV(${rate},${months},-D1)`,
+      'This is the present value of all payments in the schedule, which is just the original loan. The payments already made must not be counted.',
+      'Use the payments left (schedule minus payments made) in PV.');
+    add('pv-paid-months', 'D4', `=PV(${rate},D2,-D1)`,
+      'You discounted the payments already made. The balloon replaces the payments still to come, so use the payments left.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('exponent-years', 'D4', `=${loan}*(1+${rate})^${years}-FV(${rate},${years},-D1)`,
+      'The rate is per month, so the power and the number of periods must count months, not years.',
+      'Use the number of months (years × 12), or simply PV(monthly rate, payments left, -monthly payment).');
+    add('pv-minus-payment', 'D4', `=PV(${rate},D3,-D1)-D1`,
+      'You subtracted one more instalment after the present value. The present value of the payments left is already what is owed at that moment.',
+      'Use PV(monthly rate, payments left, -monthly payment) as it is.');
+    add('pv-grown-forward', 'D4', `=PV(${rate},D3,-D1)*(1+${rate})^D2`,
+      'The present value of the payments left is already the amount owed on the payoff day. Growing it further over the months already paid has no meaning.',
+      'Use PV(monthly rate, payments left, -monthly payment) without the extra factor.');
+    add('pv-one-month-more', 'D4', `=PV(${rate},D3,-D1)*(1+${rate})`,
+      'You multiplied by (1 + monthly rate) once more, as if the payoff were a month later. The PV is already the amount owed on the payoff day.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('pv-at-start', 'D4', `=PV(${rate},D3,-D1,0,1)`,
+      'The 1 at the end of PV treats the payments left as paid at the start of each month. They come at the end of each month.',
+      'Leave out the last argument: PV(monthly rate, payments left, -monthly payment).');
+    add('rate-div-12-again', 'D4', `=PV(${rate}/12,D3,-D1)`,
+      'The rate is already per month. Dividing it by 12 again makes it far too small.',
+      'Use the monthly rate as it is in PV.');
+    add('rate-times-12-pv', 'D4', `=PV(${rate}*12,D3,-D1)`,
+      'You multiplied the monthly rate by 12 in PV, but the payments left are counted in months, so the monthly rate must be used.',
+      'Use the monthly rate as it is in PV.');
+    add('pv-sign', 'D4', `=PV(${rate},D3,D1)`,
+      'Without the minus in front of the payment, PV shows the balloon as a negative number.',
+      'Write the payment with a minus: PV(monthly rate, payments left, -monthly payment).');
+    add('fv-sign', 'D4', `=FV(${rate},D2,-D1,${loan})`,
+      'Growing the loan forward with FV works, but the loan and the payments need opposite signs that show the debt as positive. Here the result comes out negative.',
+      'Write FV(monthly rate, payments made, monthly payment, -loan), or use PV(monthly rate, payments left, -monthly payment).');
+    add('loan-as-fv', 'D4', `=PV(${rate},D3,-D1,-${loan})`,
+      'You put the loan in the future-value place of PV. Nothing extra is paid at the end of the schedule, so that place should stay empty.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('simple-interest-balance', 'D4', `=${loan}+${loan}*${rate}*D2`,
+      'You added interest to the loan but forgot that the monthly payments have been paying it off. The amount owed is the present value of the payments left.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    add('principal-straight-line', 'D4', `=${loan}-(D1-${loan}*${rate})*D2`,
+      'You assumed the part of each payment that repays the loan stays the same as in the first month. It grows every month as the interest falls, so this shortcut is wrong.',
+      'Use PV(monthly rate, payments left, -monthly payment).');
+    return L;
+  },
+  'fee-loan': function lib(ex, d, ref) {
+    const cash = d.at(/Cash received/), fee = d.at(/Set-up fee/), q = d.at(/yearly rate/), yrs = d.at(/Years/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: amount owed
+    add('fee-left-out', 'D4', `=PMT(D3,D2,-${cash})`,
+      'You left the fee out of the debt. The fee is added to the loan, so the bank charges instalments on the cash plus the fee.',
+      'Use cash received + set-up fee as the amount owed.');
+    add('fee-subtracted', 'D4', `=PMT(D3,D2,-(${cash}-${fee}))`,
+      'You took the fee off the loan. Here the fee is not paid in cash: it is added to what is owed.',
+      'Use cash received + set-up fee as the amount owed.');
+    // D3: monthly rate
+    add('rate-not-monthly', 'D4', `=PMT(${q},D2,-D1)`,
+      'You used the yearly rate for monthly payments. With monthly compounding the rate per month is the quoted yearly rate divided by 12.',
+      'Divide the quoted yearly rate by 12.');
+    add('rate-whole-number', 'D4', `=PMT(${q}*100/12,D2,-D1)`,
+      'The rate was typed as a whole number (like 7 instead of 7%), so the monthly rate is a hundred times too big.',
+      'Type the rate with the % sign, or refer to the rate cell, and divide by 12.');
+    // D4: monthly payment
+    add('years-as-payments', 'D4', `=PMT(D3,${yrs},-D1)`,
+      'You used the number of years as the number of payments. The payments are monthly, so there are years × 12 of them.',
+      'Use years × 12 as nper in PMT.');
+    add('interest-only', 'D4', `=D1*D3`,
+      'This is only one month of interest. It never pays back the debt itself. An annuity instalment pays interest and part of the debt each month.',
+      'Use PMT(monthly rate, number of months, -amount owed).');
+    add('straight-line', 'D4', `=D1/D2`,
+      'You split the debt evenly over the months without interest. The bank also charges interest each month, so use the annuity formula.',
+      'Use PMT(monthly rate, number of months, -amount owed).');
+    add('pmt-sign', 'D4', `=PMT(D3,D2,D1)`,
+      'Without the minus in front of the amount owed, PMT shows the instalment as a negative number.',
+      'Write the amount owed with a minus: PMT(monthly rate, number of months, -amount owed).');
+    add('fee-in-payment', 'D4', `=PMT(D3,D2,-D1)+${fee}`,
+      'The fee is already part of the debt, so it is paid off through the instalments. Adding it to every monthly payment counts it hundreds of times.',
+      'Use PMT(monthly rate, number of months, -amount owed) on its own.');
+    add('payment-div-12', 'D4', `=PMT(D3,D2,-D1)/12`,
+      'You divided the payment by 12. With a monthly rate and monthly periods, PMT already gives the monthly payment.',
+      'Use PMT(monthly rate, number of months, -amount owed) as it is.');
+    // D5: true monthly rate
+    add('debt-in-rate', 'D6', `=(1+RATE(D2,-D4,D1))^12-1`,
+      'You used the amount owed in RATE. The true cost compares the payments with the cash that really arrives; the fee never reaches the account. With the debt you just get the quoted rate back.',
+      'Use the cash received as pv in RATE: RATE(number of months, -payment, cash received).');
+    add('cash-minus-fee-in-rate', 'D6', `=(1+RATE(D2,-D4,${cash}-${fee}))^12-1`,
+      'You took the fee off the cash received. The cash that arrives is the full loan amount: the fee was added to the debt, not taken from the cash.',
+      'Use the cash received as it is in RATE.');
+    add('years-in-rate', 'D6', `=(1+RATE(${yrs},-D4,${cash}))^12-1`,
+      'You used the number of years as the number of payments in RATE. There is one payment every month.',
+      'Use years × 12 as nper in RATE.');
+    add('fee-as-pv', 'D6', `=(1+RATE(D2,-D4,${fee}))^12-1`,
+      'You used the fee as the amount received. In RATE the pv is the money that arrives in the account: the cash received.',
+      'Use RATE(number of months, -payment, cash received).');
+    add('rate-positive-payment', 'D6', `=(1+RATE(D2,D4,${cash}))^12-1`,
+      'In RATE the payment and the cash received need opposite signs: money comes in once, then goes out every month. With both positive Excel cannot find a rate.',
+      'Write the payment with a minus: RATE(number of months, -payment, cash received).');
+    // D6: effective annual rate
+    add('quoted-as-effective', 'D6', `=${q}`,
+      'The quoted rate is not what you really pay: interest is added monthly and the fee is extra cost. The effective rate must come from the true monthly rate.',
+      'Find the true monthly rate with RATE, then compute (1 + monthly rate)^12 − 1.');
+    add('quoted-ear-no-fee', 'D6', `=(1+D3)^12-1`,
+      'You turned the quoted monthly rate into a yearly one, but that leaves out the fee. The true cost uses the monthly rate from RATE with the cash really received.',
+      'Use (1 + true monthly rate from RATE)^12 − 1.');
+    add('fee-rule-of-thumb', 'D6', `=${q}+${fee}/${cash}`,
+      'Adding the fee as a percent on top of the yearly rate is a rough shortcut. The fee is spread over all the years of the loan, so it adds much less per year, and monthly compounding is left out.',
+      'Find the true monthly rate with RATE, then compute (1 + monthly rate)^12 − 1.');
+    add('nominal-times-12', 'D6', `=RATE(D2,-D4,${cash})*12`,
+      'Monthly rate × 12 gives a nominal yearly rate. It ignores that interest earns interest every month. The effective rate compounds the monthly rate.',
+      'Use (1 + monthly rate)^12 − 1.');
+    add('root-not-power', 'D6', `=(1+D5)^(1/12)-1`,
+      'Power 1/12 turns a yearly rate into a monthly one. Here you go the other way, from monthly to yearly, so the power is 12.',
+      'Use (1 + monthly rate)^12 − 1.');
+    add('no-minus-one', 'D6', `=(1+D5)^12`,
+      'This is the growth factor for a year (1 + rate), not the rate. You must subtract 1.',
+      'Use (1 + monthly rate)^12 − 1.');
+    add('minus-in-bracket', 'D6', `=(1-D5)^12-1`,
+      'You wrote 1 minus the monthly rate. Interest makes the debt grow, so it is 1 plus the monthly rate.',
+      'Use (1 + monthly rate)^12 − 1.');
+    add('monthly-as-answer', 'D6', `=RATE(D2,-D4,${cash})`,
+      'This is the monthly rate. The question asks for an effective yearly rate, so it must be compounded over 12 months.',
+      'Use (1 + monthly rate)^12 − 1.');
+    add('monthly-div-12-again', 'D6', `=(1+D5/12)^12-1`,
+      'RATE already gives the rate per month. Dividing it by 12 again makes it far too small.',
+      'Use (1 + monthly rate)^12 − 1, with the monthly rate as it is.');
+    add('quoted-added-on-top', 'D6', `=(1+D5)^12-1+${q}`,
+      'The effective rate already includes all the interest. Adding the quoted rate on top counts the interest twice.',
+      'Use (1 + monthly rate)^12 − 1 on its own.');
+    add('power-11', 'D6', `=(1+D5)^11-1`,
+      'A year has 12 months, so the monthly rate is compounded 12 times, not 11.',
+      'Use (1 + monthly rate)^12 − 1.');
+    return L;
+  },
 };

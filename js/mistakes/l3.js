@@ -1064,4 +1064,194 @@ export default {
     ];
   },
   // END gordon
+  'bond-price': function lib(ex, d, ref) {
+    const F = d.at(/Face value/), c = d.at(/Coupon rate/), n = d.at(/Years to maturity/), y = d.at(/^Required yield/), y2 = d.at(/^New yield/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    const both = (id, f, why, fix) => { L.push({ id, step: 'D2', wrong: f(y), why, fix }); L.push({ id: id + '-new', step: 'D3', wrong: f(y2), why, fix }); };
+    // D1: coupon
+    add('rate-as-coupon', 'D1', `=${c}`,
+      'You used the coupon rate itself as the coupon. The coupon is money: the coupon rate times the face value.',
+      'Use coupon rate × face value.');
+    add('yield-as-coupon', 'D1', `=${y}*${F}`,
+      'You used the required yield to find the coupon. The coupon is fixed by the bond: coupon rate × face value. The yield is only used for discounting.',
+      'Use coupon rate × face value.');
+    add('coupon-halved', 'D1', `=${F}*${c}/2`,
+      'You halved the coupon as if it were paid twice a year. This bond pays its coupon once a year.',
+      'Use coupon rate × face value, without dividing by 2.');
+    add('coupon-times-100', 'D1', `=${c}*100`,
+      'You turned the coupon rate into a number by times 100. The coupon in money is coupon rate × face value.',
+      'Use coupon rate × face value.');
+    // D2 and D3: prices
+    both('perpetuity', (r) => `=D1/${r}`,
+      'Coupon divided by the yield is the price of a bond that pays forever. This bond stops after a fixed number of years and then pays back the face value.',
+      'Discount the coupons and the face value: -PV(yield, years, coupon, face value).');
+    add('coupon-rate-discount', 'D2', `=-PV(${c},${n},D1,${F})`,
+      'You discounted with the coupon rate. The price is found with the yield investors require, not with the coupon rate (that would always give the face value).',
+      'Use the required yield in PV: -PV(required yield, years, coupon, face value).');
+    both('rule-of-thumb', (r) => `=${F}-(${r}-${c})*${F}*${n}`,
+      'This shortcut (face value minus the yield gap for every year) is not how a bond is priced. It ignores discounting.',
+      'Use the present value: -PV(yield, years, coupon, face value).');
+    both('coupons-only', (r) => `=-PV(${r},${n},D1)`,
+      'You only valued the coupons and forgot the face value that is paid back at maturity.',
+      'Add the face value as the fourth part of PV: -PV(yield, years, coupon, face value).');
+    both('face-only', (r) => `=-PV(${r},${n},0,${F})`,
+      'You only valued the face value and left out the yearly coupons, which are also part of what the bond pays.',
+      'Put the coupon in the third place of PV: -PV(yield, years, coupon, face value).');
+    both('fv-not-pv', (r) => `=FV(${r},${n},-D1,-${F})`,
+      'FV moves money forward to maturity. A price is what the bond is worth today, so the money must be discounted back with PV.',
+      'Use -PV(yield, years, coupon, face value).');
+    add('no-discount', 'D2', `=${F}+D1*${n}`,
+      'You added up the coupons and the face value without discounting. Money paid in later years is worth less today.',
+      'Use -PV(required yield, years, coupon, face value).');
+    add('old-yield-again', 'D3', `=-PV(${y},${n},D1,${F})`,
+      'For the new price you used the old yield again, so nothing changes. The new price uses the new yield.',
+      'Use the new yield in PV: -PV(new yield, years, coupon, face value).');
+    both('one-year-short', (r) => `=-PV(${r},${n}-1,D1,${F})`,
+      'You used one year less than the bond has left. The number of periods is the years to maturity.',
+      'Use the years to maturity as it is in PV.');
+    both('annuity-not-divided', (r) => `=D1*(1-(1+${r})^(-${n}))+${F}*(1+${r})^(-${n})`,
+      'In the coupon part you forgot to divide by the yield. The annuity factor is (1 − (1 + yield)^−years) / yield.',
+      'Divide the coupon part by the yield, or use -PV(yield, years, coupon, face value).');
+    both('face-one-year', (r) => `=-PV(${r},${n},D1)+${F}/(1+${r})`,
+      'You discounted the face value for one year only. It is paid at maturity, so it is discounted over all the years.',
+      'Divide the face value by (1 + yield)^years, or use -PV(yield, years, coupon, face value).');
+    both('minus-coupon', (r) => `=-PV(${r},${n},D1,${F})-D1`,
+      'You subtracted one coupon from the price. The PV already counts every coupon exactly once.',
+      'Use -PV(yield, years, coupon, face value) on its own.');
+    add('plus-coupon', 'D3', `=-PV(${y2},${n},D1,${F})+D1`,
+      'You added one more coupon to the price, as if one were paid today. The first coupon comes in one year and is already in the PV.',
+      'Use -PV(new yield, years, coupon, face value) on its own.');
+    add('extra-discount', 'D2', `=-PV(${y},${n},D1,${F})/(1+${y})`,
+      'You divided the price by (1 + yield) once more. PV already discounts every payment to today.',
+      'Use -PV(required yield, years, coupon, face value) without the extra division.');
+    both('pv-sign', (r) => `=PV(${r},${n},D1,${F})`,
+      'Without the minus in front of PV, Excel shows the price as a negative number, because PV gives the opposite sign of the payments.',
+      'Put a minus in front: -PV(yield, years, coupon, face value).');
+    both('pv-args-swapped', (r) => `=-PV(${n},${r},D1,${F})`,
+      'You swapped the first two parts of PV. PV wants the rate first, then the number of years.',
+      'Write -PV(yield, years, coupon, face value).');
+    add('rate-whole-number', 'D2', `=-PV(${y}*100,${n},D1,${F})`,
+      'The yield was typed as a whole number (like 6 instead of 6%), so Excel discounts at several hundred percent.',
+      'Type the yield with the % sign, or refer to the yield cell.');
+    add('at-par', 'D2', `=${F}`,
+      'A bond only sells at its face value when the yield equals the coupon rate. Here they differ, so the price must be worked out.',
+      'Use -PV(required yield, years, coupon, face value).');
+    both('monthly-yield', (r) => `=-PV(${r}/12,${n},D1,${F})`,
+      'You divided the yield by 12, but the coupons and the periods are yearly. Rate and periods must match.',
+      'Use the yearly yield with the number of years.');
+    // D4: change
+    add('ratio-no-minus-one', 'D4', `=D3/D2`,
+      'New price divided by old price is a ratio, not a change. Subtract 1 to get the percentage change.',
+      'Use new price / old price − 1.');
+    add('ratio-inverted', 'D4', `=D2/D3-1`,
+      'You divided the old price by the new one. A change is measured from the old price: new price / old price − 1.',
+      'Use new price / old price − 1.');
+    add('over-new-price', 'D4', `=(D3-D2)/D3`,
+      'You divided the change by the new price. A percentage change is always measured against the starting (old) price.',
+      'Use (new price − old price) / old price.');
+    add('over-face', 'D4', `=(D3-D2)/${F}`,
+      'You divided the change by the face value. The change in price is measured against the old price of the bond.',
+      'Use (new price − old price) / old price.');
+    add('change-in-money', 'D4', `=D3-D2`,
+      'This is the change in money. The question asks for the change in percent, so divide it by the old price.',
+      'Use new price / old price − 1.');
+    return L;
+  },
+  'zeros': function lib(ex, d, ref) {
+    const A = d.at(/Amount to raise/), T = d.at(/Years/), R = d.at(/Required return/), t = d.at(/Tax rate/), F = d.at(/Face value/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D3: price
+    for (const [id, st, w] of [['simple-interest', 'D3', `=${F}/(1+${R}*${T})`], ['simple-interest-year1', 'D6', `=${F}/(1+${R}*(${T}-1))`]]) add(id, st, w,
+      'You discounted with simple interest (1 + return × years). A bond is discounted with compound interest: the interest also earns interest every half year.',
+      'Use face value / (1 + half-year rate)^(number of half-years).');
+    for (const [id, st, w] of [['annual-compounding', 'D3', `=${F}/(1+${R})^${T}`], ['annual-compounding-year1', 'D6', `=${F}/(1+${R})^(${T}-1)`]]) add(id, st, w,
+      'You discounted once a year with the full yearly return. The return here is compounded every half year, so use half the rate over twice as many periods.',
+      'Use face value / (1 + return/2)^(2 × years).');
+    add('coupon-bond', 'D3', `=PV(D2,D1,-${F}*${R}/2,-${F})`,
+      'A zero coupon bond pays no coupons at all: only the face value at the end. Adding coupons makes it a normal bond, priced near its face value.',
+      'Use face value / (1 + half-year rate)^(number of half-years).');
+    add('face-as-price', 'D3', `=${F}`,
+      'A zero pays its face value only at maturity, so today it costs much less: the face value discounted back.',
+      'Use face value / (1 + half-year rate)^(number of half-years).');
+    add('tax-as-rate', 'D3', `=${F}/(1+${t}/2)^D1`,
+      'You used the tax rate to discount. The price is found with the required return.',
+      'Use the required return divided by 2 as the half-year rate.');
+    add('extra-half-year', 'D3', `=${F}/(1+D2)^D1/(1+D2)`,
+      'You discounted one half-year too many. The face value is paid exactly after the number of half-years to maturity.',
+      'Use face value / (1 + half-year rate)^(number of half-years).');
+    add('two-outside-power', 'D3', `=${F}/(1+D2)^${T}*2`,
+      'The 2 for the half-years must be inside the power (2 × years), not multiplied at the end.',
+      'Write face value/(1+half-year rate)^(2*years), with brackets around 2*years.');
+    add('years-not-halfyears', 'D3', `=${F}/(1+D2)^${T}`,
+      'With a half-year rate the power must count half-years, which is twice the number of years.',
+      'Use 2 × years as the power.');
+    // D4: number
+    add('count-by-face', 'D4', `=${A}/${F}`,
+      'You divided the amount by the face value. Investors pay the price today, not the face value, so the number is the amount divided by the price.',
+      'Use amount to raise / price of one zero.');
+    add('count-by-year1-price', 'D4', `=${A}/D6`,
+      'You used the price after one year. The bonds are sold today, at today\'s price.',
+      'Use amount to raise / price of one zero today.');
+    add('count-grown', 'D4', `=${A}/D3*(1+D2)`,
+      'You added half a year of interest to the number of bonds. The number is just the amount divided by the price.',
+      'Use amount to raise / price of one zero.');
+    add('count-times-years', 'D4', `=${A}/D3*${T}`,
+      'You multiplied the number of bonds by the years. The bonds are sold once, today: the number is just amount / price.',
+      'Use amount to raise / price of one zero.');
+    // D5: repayment
+    add('repay-discount', 'D5', `=D4*(${F}-D3)`,
+      'This is the total discount (face value minus price), not the repayment. At maturity the firm pays the full face value on every bond.',
+      'Use number of zeros × face value.');
+    add('repay-is-amount', 'D5', `=${A}`,
+      'The amount raised today is not what is paid back. At maturity each bond pays its full face value, which is much more.',
+      'Use number of zeros × face value.');
+    add('repay-times-years', 'D5', `=D4*${F}*${T}`,
+      'The face value is paid once, at maturity, not every year.',
+      'Use number of zeros × face value.');
+    // D6: price after a year
+    add('year1-four-fewer', 'D6', `=${F}/(1+D2)^(D1-4)`,
+      'After one year two half-years have passed, not four. The power is the number of half-years minus 2.',
+      'Use face value / (1 + half-year rate)^(number of half-years − 2).');
+    add('year1-one-fewer', 'D6', `=${F}/(1+D2)^(D1-1)`,
+      'You took away only one half-year. One year is two half-years, so the power is the number of half-years minus 2.',
+      'Use face value / (1 + half-year rate)^(number of half-years − 2).');
+    add('year1-in-years', 'D6', `=${F}/(1+D2)^(${T}-1)`,
+      'With a half-year rate the power must count half-years. After one year there are 2 × years − 2 half-years left.',
+      'Use face value / (1 + half-year rate)^(number of half-years − 2).');
+    // D7: interest
+    add('straight-line-interest', 'D8', `=D4*(${F}-D3)/${T}*${t}`,
+      'You spread the discount evenly over the years. For tax the interest of a zero is the rise in its price over the year, which grows every year.',
+      'Use price after one year − price today.');
+    L.push({ id: 'tax-on-wrong-number', step: 'D8', wrong: `=D4*(D6*${t}-D3)`, over: { D7: `=D6*${t}-D3`, D8: `=D4*D7` },
+      why: 'You applied the tax rate to the price after one year before subtracting. The tax saving is the tax rate times the interest (the rise in price).',
+      fix: 'First take price after one year − price today, then multiply by the number of zeros and the tax rate.' });
+    // D8: saving
+    add('after-tax-interest', 'D8', `=D4*D7*(1-${t})`,
+      'Interest × (1 − tax rate) is the interest after tax. The tax saving is the part the firm does not pay in tax: interest × tax rate.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('times-repayment', 'D8', `=D5*D7*${t}`,
+      'You multiplied by the total repayment. The interest per zero must be multiplied by the number of zeros.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('times-amount', 'D8', `=${A}*D7*${t}`,
+      'You multiplied by the amount raised. The interest per zero must be multiplied by the number of zeros.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('tax-twice', 'D8', `=D4*D7*${t}*${t}`,
+      'You multiplied by the tax rate twice. The saving is the interest times the tax rate once.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('no-tax', 'D8', `=D4*D7`,
+      'This is the full interest. The firm only saves the tax on that interest, so multiply by the tax rate.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('one-zero', 'D8', `=D7*${t}`,
+      'This is the saving for one bond. The firm issued many, so multiply by the number of zeros.',
+      'Use number of zeros × interest per zero × tax rate.');
+    add('year1-years-inline', 'D8', `=D4*(${F}/(1+D2)^(${T}-1)-D3)*${t}`,
+      'For the price after one year you counted the remaining years, but the rate is per half-year, so the power must count half-years: 2 × years − 2.',
+      'Price after one year = face value / (1 + half-year rate)^(number of half-years − 2); then the saving is number × (that price − price today) × tax rate.');
+    add('saving-negative', 'D8', `=-D4*D7*${t}`,
+      'You put a minus in front of the saving. A tax saving is money the firm keeps, so it is a positive amount.',
+      'Use number of zeros × interest per zero × tax rate, without the minus.');
+    return L;
+  },
 };
