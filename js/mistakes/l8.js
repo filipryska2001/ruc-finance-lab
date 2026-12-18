@@ -367,4 +367,275 @@ export default {
     ].filter(Boolean);
   },
   // END forward-hedge
+  // BEGIN hedge-with-options
+  'hedge-with-options': function lib(ex, d, ref) {
+    const q = d.at(/Quantity/), k = d.at(/Strike price/), prem = d.at(/Premium per unit/);
+    const lo = d.at(/Low price/), hi = d.at(/High price/);
+    const put = /put options/.test(ex.text);
+    // first answer case (a) and second case (b): a put protects against a low price, a call against a high price
+    const a = put ? lo : hi, b = put ? hi : lo;
+    const sg = put ? '-' : '+', anti = put ? '+' : '-';
+    const opt = put ? 'put' : 'call';
+    const get = put ? 'gets' : 'pays';
+    const caseA = put ? 'low-price case' : 'high-price case', caseB = put ? 'high-price case' : 'low-price case';
+    const pick = put ? 'the larger of the strike price and the market price' : 'the smaller of the strike price and the market price';
+    const payA = put ? `MAX(${k}-${a},0)` : `MAX(${a}-${k},0)`, payB = put ? `MAX(${k}-${b},0)` : `MAX(${b}-${k},0)`;
+    const netRule = put ? 'price used minus the cost of one option' : 'price used plus the cost of one option';
+    const L = [
+      // D2: net price in the first case
+      { id: 'option-not-used', step: 'D2', wrong: `=${a}${sg}${prem}`,
+        why: put
+          ? 'Your price in the low-price case is just the market price, so the put was not used (this also happens with MIN instead of MAX, or when the market price is compared with a number that is not the strike price). The market price is below the strike, so the firm uses the put and sells at the strike price.'
+          : 'Your price in the high-price case is just the market price, so the call was not used (this also happens with MAX instead of MIN, or when the market price is compared with a number that is not the strike price). The market price is above the strike, so the firm uses the call and buys at the strike price.',
+        fix: `Take ${pick} (an IF or ${put ? 'MAX' : 'MIN'} of the strike price and the market price), then ${put ? 'subtract' : 'add'} the premium.` },
+      { id: 'option-not-used-premium-added', step: 'D2', wrong: `=${a}${anti}${prem}`,
+        why: put
+          ? 'Two slips: the put was not used (you took the market price, but it is below the strike, so the firm sells at the strike price), and the premium was added although it is a cost the firm pays.'
+          : 'Two slips: the call was not used (you took the market price, but it is above the strike, so the firm buys at the strike price), and the premium was subtracted although it is a cost the firm pays.',
+        fix: `Take ${pick}, then ${put ? 'subtract' : 'add'} the premium.` },
+      { id: 'premium-added-a', step: 'D2', wrong: `=D1${anti}${prem}`,
+        why: put
+          ? 'You added the premium, as if the option paid the firm money. The premium is what the firm pays to buy the put, so it lowers what the firm gets for each unit.'
+          : 'You subtracted the premium, as if the option paid the firm money. The premium is what the firm pays to buy the call, so it raises what each unit costs the firm.',
+        fix: `Net price = ${netRule}.` },
+      { id: 'premium-left-out-a', step: 'D2', wrong: '=D1',
+        why: `You did not take the cost of the option into account. The firm paid the premium for every unit when it bought the ${opt}s, so the net price must include it.`,
+        fix: `Net price = ${netRule}.` },
+      { id: 'premium-percent-a', step: 'D2', wrong: `=D1*(1${sg}${prem}/100)`,
+        why: 'You treated the premium as a percentage of the price. The premium is given as an amount of money per unit, so it is simply subtracted or added as it is.',
+        fix: `Use the premium per unit as an amount: ${netRule}.` },
+      { id: 'premium-typed-percent-a', step: 'D2', wrong: `=D1${sg}${prem}/100`,
+        why: 'You divided the premium by 100, as if it were a percentage. The premium is already an amount of money per unit, so use it as it is.',
+        fix: `Use the premium per unit without dividing: ${netRule}.` },
+      { id: 'premium-pct-of-strike-a', step: 'D2', wrong: `=D1${sg}${k}*${prem}/100`,
+        why: 'You read the premium as a percentage of the strike price. The premium is given as money per unit, not as a percentage.',
+        fix: `Use the premium per unit as an amount: ${netRule}.` },
+      { id: 'premium-half-a', step: 'D2', wrong: `=D1${sg}${prem}/2`,
+        why: 'You used only half the premium, maybe because the period is half a year. The premium is the price of the option for the whole period; it is paid once, in full.',
+        fix: 'Use the whole premium per unit, not part of it.' },
+      { id: 'premium-twice-a', step: 'D2', wrong: `=D1${sg}2*${prem}`,
+        why: 'You counted the premium twice. The firm pays the premium once for each unit.',
+        fix: `Use the premium once: ${netRule}.` },
+      { id: 'premium-times-qty-a', step: 'D2', wrong: `=D1${sg}${prem}*${q}`,
+        why: 'You used the premium for the whole amount inside a price per unit. The premium is given per unit, and this answer is a price per unit, so use the premium for one unit only.',
+        fix: `Use the premium per unit here; multiply by the quantity only in the total.` },
+      { id: 'premium-div-qty-a', step: 'D2', wrong: `=D1${sg}${prem}/${q}`,
+        why: 'You divided the premium by the quantity, as if it were the cost of all the options together. The premium is already given per unit, so it needs no dividing.',
+        fix: `Use the premium per unit as it is: ${netRule}.` },
+      { id: 'option-payoff-not-price-a', step: 'D2', wrong: `=${payA}-${prem}`,
+        why: `You worked out the profit on the ${opt} option itself (its payoff minus the premium). The question asks for the price the firm ${get} per unit in the end, which includes the market sale or purchase too.`,
+        fix: `Take ${pick}, then ${put ? 'subtract' : 'add'} the premium.` },
+      { id: 'other-case-in-a', step: 'D2', wrong: `=D3${sg}${prem}`,
+        why: `You used the market price of the other case. In the ${caseA} you must use the market price of that case.`,
+        fix: `Compare the strike price with the ${put ? 'low' : 'high'} market price.` },
+      put && { id: 'revenue-compared-a', step: 'D2', wrong: put ? `=IF(${a}*${q}<${k},${k},${a}*${q})-${prem}` : `=IF(${a}*${q}<${k},${a}*${q},${k})+${prem}`,
+        why: 'You compared the strike price with the market price times the quantity. The strike price is per unit, so it must be compared with the market price per unit.',
+        fix: `Compare the strike price with the market price for one unit, then ${put ? 'subtract' : 'add'} the premium.` },
+      put && { id: 'strike-plus-payoff', step: 'D2', wrong: `=${k}+${payA}-${prem}`,
+        why: 'You counted the put twice: you sold at the strike price AND added the put payoff. Selling at the strike already includes the gain from the put. Either sell at the market price and add the payoff, or sell at the strike price, not both.',
+        fix: 'Net price = market price + put payoff − premium, which is the same as the strike price − premium here.' },
+      put && { id: 'payoff-subtracted', step: 'D2', wrong: `=${a}-${payA}-${prem}`,
+        why: 'You subtracted the put payoff, as if the put lost money when the price falls. The put is the firm\'s protection: when the price falls below the strike, the put PAYS the firm the difference.',
+        fix: 'Add the payoff: market price + (strike − market price) − premium, which is the strike price minus the premium.' },
+      put && { id: 'payoff-all-units-in-price', step: 'D2', wrong: `=${a}+(${k}-${a})*${q}-${prem}`,
+        why: 'You mixed a total with a price per unit: the put payoff is multiplied by the whole quantity but added to the price of one unit.',
+        fix: 'Keep everything per unit here: market price + (strike − market price) − premium.' },
+      // D4: net price in the second case
+      { id: 'strike-in-b', step: 'D4', wrong: `=${k}${sg}${prem}`,
+        why: put
+          ? 'You used the strike price in the high-price case. A put is only a right to sell at the strike: when the market price is above it, the firm lets the put expire and sells at the higher market price (unlike a forward, nothing is given back).'
+          : 'You used the strike price in the low-price case. A call is only a right to buy at the strike: when the market price is below it, the firm lets the call expire and buys at the lower market price (unlike a forward, nothing is given back).',
+        fix: `Compare the market price with the strike price and take ${pick}, then ${put ? 'subtract' : 'add'} the premium.` },
+      { id: 'premium-added-b', step: 'D4', wrong: `=D3${anti}${prem}`,
+        why: put
+          ? 'You added the premium, as if the option paid the firm money. The firm paid the premium when it bought the put, also in the case where it does not use it, so it lowers what the firm gets.'
+          : 'You subtracted the premium, as if the option paid the firm money. The firm paid the premium when it bought the call, also in the case where it does not use it, so it raises the cost.',
+        fix: `Net price = ${netRule}.` },
+      { id: 'premium-left-out-b', step: 'D4', wrong: '=D3',
+        why: `You left out the cost of the option in the ${caseB}. The premium was paid at the start, so it counts even when the ${opt} is not used.`,
+        fix: `Net price = ${netRule}.` },
+      { id: 'premium-percent-b', step: 'D4', wrong: `=D3*(1${sg}${prem}/100)`,
+        why: 'You treated the premium as a percentage of the price. The premium is given as an amount of money per unit, so it is simply subtracted or added as it is.',
+        fix: `Use the premium per unit as an amount: ${netRule}.` },
+      { id: 'premium-typed-percent-b', step: 'D4', wrong: `=D3${sg}${prem}/100`,
+        why: 'You divided the premium by 100, as if it were a percentage. The premium is already an amount of money per unit, so use it as it is.',
+        fix: `Use the premium per unit without dividing: ${netRule}.` },
+      { id: 'premium-half-b', step: 'D4', wrong: `=D3${sg}${prem}/2`,
+        why: 'You used only half the premium, maybe because the period is half a year. The premium is the price of the option for the whole period; it is paid once, in full.',
+        fix: 'Use the whole premium per unit, not part of it.' },
+      { id: 'premium-twice-b', step: 'D4', wrong: `=D3${sg}2*${prem}`,
+        why: 'You counted the premium twice. The firm pays the premium once for each unit.',
+        fix: `Use the premium once: ${netRule}.` },
+      { id: 'premium-times-qty-b', step: 'D4', wrong: `=D3${sg}${prem}*${q}`,
+        why: 'You used the premium for the whole amount inside a price per unit. The premium is given per unit, and this answer is a price per unit, so use the premium for one unit only.',
+        fix: 'Use the premium per unit here; multiply by the quantity only in the total.' },
+      { id: 'premium-div-qty-b', step: 'D4', wrong: `=D3${sg}${prem}/${q}`,
+        why: 'You divided the premium by the quantity, as if it were the cost of all the options together. The premium is already given per unit, so it needs no dividing.',
+        fix: `Use the premium per unit as it is: ${netRule}.` },
+      { id: 'option-payoff-not-price-b', step: 'D4', wrong: `=${payB}-${prem}`,
+        why: `You worked out the profit on the ${opt} option itself (its payoff minus the premium). The question asks for the price the firm ${get} per unit in the end, which includes the market sale or purchase too.`,
+        fix: `Take ${pick}, then ${put ? 'subtract' : 'add'} the premium.` },
+      put && { id: 'revenue-compared-b', step: 'D4', wrong: put ? `=IF(${b}*${q}<${k},${k},${b}*${q})-${prem}` : `=IF(${b}*${q}<${k},${b}*${q},${k})+${prem}`,
+        why: 'You compared the strike price with the market price times the quantity. The strike price is per unit, so it must be compared with the market price per unit.',
+        fix: `Compare the strike price with the market price for one unit, then ${put ? 'subtract' : 'add'} the premium.` },
+      { id: 'other-case-in-b', step: 'D4', wrong: `=D1${sg}${prem}`,
+        why: `You used the market price of the other case. In the ${caseB} you must compare the strike price with the market price of that case.`,
+        fix: `Compare the strike price with the ${put ? 'high' : 'low'} market price.` },
+      // D5: total in the first case
+      { id: 'total-not-times-qty', step: 'D5', wrong: '=D2',
+        why: 'You gave the net price for one unit. The question asks for the total, so multiply by the quantity.',
+        fix: 'Multiply the net price per unit by the quantity.' },
+      { id: 'total-no-premium', step: 'D5', wrong: `=D1*${q}`,
+        why: 'Your total has no option cost in it: the premium was left out, or taken off and then added back. The firm paid the premium for every unit, so the total is the net price per unit (after the premium) times the quantity.',
+        fix: 'Multiply the net price per unit (after the premium) by the quantity.' },
+      { id: 'total-premium-twice', step: 'D5', wrong: `=D2*${q}${sg}${prem}*${q}`,
+        why: 'You took the cost of the options off twice. The net price per unit already includes the premium, so multiplying it by the quantity is enough.',
+        fix: 'Multiply the net price per unit by the quantity, nothing more.' },
+      { id: 'total-premium-once', step: 'D5', wrong: `=D1*${q}${sg}${prem}`,
+        why: 'You took off the premium for one unit only. The firm bought an option for every unit, so the cost of the options is the premium times the quantity.',
+        fix: 'Multiply the net price per unit (after the premium) by the quantity.' },
+      { id: 'total-average', step: 'D5', wrong: `=(D2+D4)/2*${q}`,
+        why: `You averaged the two cases. The total asked for is for the ${caseA} only.`,
+        fix: `Multiply the net price of the ${caseA} by the quantity.` },
+      { id: 'total-other-case', step: 'D5', wrong: `=D4*${q}`,
+        why: `You used the net price of the other case. The total asked for is for the ${caseA}.`,
+        fix: `Multiply the net price of the ${caseA} by the quantity.` },
+      { id: 'total-no-option', step: 'D5', wrong: `=(${a}${sg}${prem})*${q}`,
+        why: `In the total you used the market price and left out the ${opt}. In the ${caseA} the firm uses the option, so it trades at the strike price.`,
+        fix: `Multiply the net price of the ${caseA} (with the option used) by the quantity.` },
+      { id: 'total-thousands', step: 'D5', wrong: `=D2*${q}/1000`,
+        why: 'You divided the total by 1,000. The question asks for the total in money, not in thousands.',
+        fix: 'Multiply the net price per unit by the quantity, without dividing.' },
+      { id: 'total-times-strike', step: 'D5', wrong: `=D2*${k}`,
+        why: 'You multiplied by the strike price instead of the quantity. The total is the price per unit times the number of units.',
+        fix: 'Multiply the net price per unit by the quantity.' },
+      put && { id: 'total-option-cash-only', step: 'D5', wrong: `=(${payA}-${prem})*${q}`,
+        why: 'You counted only the money from the puts (payoff minus premium) and left out the sale itself. The firm still sells everything, at the market price, and the put adds its payoff on top.',
+        fix: 'Total = (market price + put payoff − premium) × quantity, which is the net price per unit times the quantity.' },
+      put && { id: 'total-payoff-again', step: 'D5', wrong: `=D2*${q}+${payA}*${q}`,
+        why: 'You added the put payoff on top of the strike price. Selling at the strike price already includes the gain from the put, so it is counted twice.',
+        fix: 'Multiply the net price per unit by the quantity, nothing more.' },
+      put && { id: 'total-payoff-not-scaled', step: 'D5', wrong: `=${a}*${q}+${payA}-${prem}*${q}`,
+        why: 'You built the total from the sale plus the put payoff, which is right, but the payoff was added for one unit only. The firm has a put on every unit, so the payoff must be multiplied by the quantity too.',
+        fix: 'Total = (market price + put payoff − premium) × quantity.' },
+    ];
+    return L.filter((e) => e && ref.cells[e.step] !== undefined);
+  },
+  // END hedge-with-options
+  // BEGIN futures
+  'futures': function lib(ex, d, ref) {
+    const n = d.at(/^Contracts$/), size = d.at(/Contract size/), start = d.at(/Price at start/);
+    const p1 = d.at(/^Day 1$/), p2 = d.at(/^Day 2$/), p3 = d.at(/^Day 3$/);
+    const num = (re) => parseFloat(String((ex.data.find((r) => re.test(String(r[0]))) || [])[1]));
+    const v1 = num(/^Day 1$/), v2 = num(/^Day 2$/), v3 = num(/^Day 3$/);
+    const short = /sells/.test(ex.text);
+    // the change from an earlier price x to a later price y, with the sign for this side
+    const dir = (x, y) => (short ? `(${x}-${y})` : `(${y}-${x})`);
+    const rev = (x, y) => (short ? `(${y}-${x})` : `(${x}-${y})`);
+    const side = short
+      ? 'The seller of a futures contract gains when the price FALLS (she has agreed to sell at the old, higher price), so the money is the earlier price minus the later price.'
+      : 'The buyer of a futures contract gains when the price RISES (he has agreed to buy at the old, lower price), so the money is the later price minus the earlier price.';
+    const scale = `${size}*${n}`;
+    const day2 = `${dir(p1, p2)}*${scale}`, total = `${dir(start, p3)}*${scale}`;
+    const notInt = (x) => Math.abs(x - Math.round(x)) > 1e-9;
+    const L = [
+      // D1: cash flow on day 2
+      { id: 'day2-sign', step: 'D1', wrong: `=${rev(p1, p2)}*${scale}`,
+        why: `The sign is the wrong way round. ${side}`,
+        fix: short ? 'Use (day-1 price − day-2 price) × contract size × contracts.' : 'Use (day-2 price − day-1 price) × contract size × contracts.' },
+      { id: 'day2-from-start', step: 'D1', wrong: `=${dir(start, p2)}*${scale}`,
+        why: 'You measured the change from the starting price. The account is settled every day, so the money on day 2 is only the change from the day-1 price to the day-2 price; the change up to day 1 was already paid on day 1.',
+        fix: 'Use the change from the day-1 price to the day-2 price.' },
+      { id: 'day2-is-day1', step: 'D1', wrong: `=${dir(start, p1)}*${scale}`,
+        why: 'This is the money of day 1 (the change from the starting price to the day-1 price). The question asks about day 2: the change from the day-1 price to the day-2 price.',
+        fix: 'Use the change from the day-1 price to the day-2 price.' },
+      { id: 'day2-used-day3', step: 'D1', wrong: `=${dir(p1, p3)}*${scale}`,
+        why: 'You used the day-3 price. The money on day 2 comes from the change between the day-1 and the day-2 price.',
+        fix: 'Use the day-2 price, not the day-3 price.' },
+      { id: 'day2-no-size', step: 'D1', wrong: `=${dir(p1, p2)}*${n}`,
+        why: 'You left out the contract size. The price is for one unit, and each contract is for many units, so the price change must be multiplied by the units per contract as well as by the number of contracts.',
+        fix: 'Multiply the price change by the contract size and by the number of contracts.' },
+      { id: 'day2-sign-no-size', step: 'D1', wrong: `=${rev(p1, p2)}*${n}`,
+        why: `Two slips: the contract size is missing (each contract is for many units), and the sign is the wrong way round. ${side}`,
+        fix: short ? 'Use (day-1 price − day-2 price) × contract size × contracts.' : 'Use (day-2 price − day-1 price) × contract size × contracts.' },
+      { id: 'day2-no-contracts', step: 'D1', wrong: `=${dir(p1, p2)}*${size}`,
+        why: 'This is the money for one contract only. There are several contracts, so multiply by the number of contracts too.',
+        fix: 'Multiply the price change by the contract size and by the number of contracts.' },
+      { id: 'day2-plus-contracts', step: 'D1', wrong: `=${dir(p1, p2)}*${size}+${n}`,
+        why: 'You ADDED the number of contracts. Each contract gives the same money, so the money for one contract must be MULTIPLIED by the number of contracts.',
+        fix: 'Multiply: price change × contract size × contracts.' },
+      { id: 'day2-size-twice', step: 'D1', wrong: `=${day2}*${size}`,
+        why: 'You multiplied by the contract size twice. Each unit should be counted once.',
+        fix: 'Multiply once by the contract size and once by the number of contracts.' },
+      { id: 'day2-percent', step: 'D1', wrong: `=${dir(p1, p2)}/${p1}*${scale}`,
+        why: 'You divided the price change by the price, which gives a percentage return. In a futures account the money is the price change itself times the number of units; nothing is divided.',
+        fix: 'Use price change × contract size × contracts, without dividing by a price.' },
+      { id: 'day2-div-start', step: 'D1', wrong: `=${dir(p1, p2)}/${start}*${scale}`,
+        why: 'You divided the price change by the starting price, which gives a percentage. The money on the account is the price change itself times the number of units.',
+        fix: 'Use price change × contract size × contracts, without dividing by a price.' },
+      (notInt(v1) || notInt(v2)) && { id: 'day2-rounded', step: 'D1', wrong: `=${dir(`ROUND(${p1},0)`, `ROUND(${p2},0)`)}*${scale}`,
+        why: 'You rounded the prices to whole numbers before taking the difference. The change is small and is multiplied by many units, so the rounding makes the money clearly wrong.',
+        fix: 'Use the settlement prices exactly as given, without rounding.' },
+      (notInt(v1 * 10) || notInt(v2 * 10)) && { id: 'day2-rounded-1', step: 'D1', wrong: `=${dir(`ROUND(${p1},1)`, `ROUND(${p2},1)`)}*${scale}`,
+        why: 'You rounded the prices before taking the difference. The change is small and is multiplied by many units, so even a little rounding makes the money wrong.',
+        fix: 'Use the settlement prices exactly as given, without rounding.' },
+      // D2: total gain or loss after day 3
+      { id: 'total-sign', step: 'D2', wrong: `=${rev(start, p3)}*${scale}`,
+        why: `The sign is the wrong way round. ${side}`,
+        fix: short ? 'Use (starting price − day-3 price) × contract size × contracts.' : 'Use (day-3 price − starting price) × contract size × contracts.' },
+      { id: 'total-is-day2', step: 'D2', wrong: '=D1',
+        why: 'You gave only the money of day 2. The total after day 3 adds up the money of all three days, which is the same as the change from the starting price to the day-3 price.',
+        fix: 'Use the change from the starting price to the day-3 price, times contract size and contracts.' },
+      { id: 'total-missing-day1', step: 'D2', wrong: `=D1+${dir(p2, p3)}*${scale}`,
+        why: 'You added the money of day 2 and day 3 but left out day 1. The total covers all three days, from the starting price on.',
+        fix: 'Use the change from the starting price to the day-3 price (that adds up all three days).' },
+      { id: 'total-to-day2', step: 'D2', wrong: `=${dir(start, p2)}*${scale}`,
+        why: `You used the day-2 price${v2 === Math.min(v1, v2, v3) ? ' (here also the lowest price)' : v2 === Math.max(v1, v2, v3) ? ' (here also the highest price)' : ''}. The total after day 3 runs from the starting price to the price at the end of day 3, whatever happened on the days before.`,
+        fix: 'Use the day-3 price in the total.' },
+      { id: 'total-to-day2-no-size', step: 'D2', wrong: `=${dir(start, p2)}*${n}`,
+        why: 'Two slips: you stopped at the day-2 price (the total after day 3 runs from the starting price to the day-3 price), and the contract size is missing (each contract is for many units).',
+        fix: 'Use the change from the starting price to the day-3 price, times contract size and contracts.' },
+      { id: 'total-day3-only', step: 'D2', wrong: `=${dir(p2, p3)}*${scale}`,
+        why: 'This is only the money of day 3. The total runs from the starting price to the day-3 price, so it also includes day 1 and day 2.',
+        fix: 'Use the change from the starting price to the day-3 price.' },
+      { id: 'total-day2-twice', step: 'D2', wrong: `=D1+${total}`,
+        why: 'You added the day-2 money on top of the total. The change from the starting price to the day-3 price already contains day 2, so it is counted twice.',
+        fix: 'Use only the change from the starting price to the day-3 price.' },
+      { id: 'total-day1-twice', step: 'D2', wrong: `=${total}+${dir(start, p1)}*${scale}`,
+        why: 'You added the day-1 money on top of the total. The change from the starting price to the day-3 price already contains day 1, so it is counted twice.',
+        fix: 'Use only the change from the starting price to the day-3 price.' },
+      { id: 'total-minus-day2', step: 'D2', wrong: `=${total}-D1`,
+        why: 'You subtracted the day-2 money from the total. The day-2 money is part of the total, so nothing must be taken off.',
+        fix: 'Use only the change from the starting price to the day-3 price.' },
+      { id: 'total-contract-value', step: 'D2', wrong: `=${total}-${start}*${scale}`,
+        why: 'You took off the whole value of the contracts at the start, as if they were paid for. Nobody pays the price of a futures contract when it is made; only the daily price changes go in and out of the account.',
+        fix: 'The total gain or loss is just the price change from the start to day 3 times contract size and contracts.' },
+      { id: 'total-no-size', step: 'D2', wrong: `=${dir(start, p3)}*${n}`,
+        why: 'You left out the contract size. The price is for one unit, and each contract is for many units.',
+        fix: 'Multiply the price change by the contract size and by the number of contracts.' },
+      { id: 'total-no-contracts', step: 'D2', wrong: `=${dir(start, p3)}*${size}`,
+        why: 'This is the total for one contract only. There are several contracts, so multiply by the number of contracts too.',
+        fix: 'Multiply the price change by the contract size and by the number of contracts.' },
+      { id: 'total-div-size', step: 'D2', wrong: `=${dir(start, p3)}/${size}*${n}`,
+        why: 'You divided by the contract size. Each contract is for many units, so the price change must be multiplied by the contract size, not divided.',
+        fix: 'Multiply the price change by the contract size and by the number of contracts.' },
+      { id: 'total-div100', step: 'D2', wrong: `=${total}/100`,
+        why: 'You divided by 100. The result is already an amount of money, not a percentage, so nothing must be divided.',
+        fix: 'Use price change × contract size × contracts, without dividing.' },
+      { id: 'total-percent', step: 'D2', wrong: `=${dir(start, p3)}/${start}*${scale}`,
+        why: 'You divided the price change by the starting price, which gives a percentage return. The gain or loss on futures is the price change itself times the number of units.',
+        fix: 'Use price change × contract size × contracts, without dividing by a price.' },
+      { id: 'total-average-price', step: 'D2', wrong: `=${dir(start, `AVERAGE(${p1}:${p3})`)}*${scale}`,
+        why: 'You used the average of the three settlement prices. The total gain or loss after day 3 depends only on the price at the end of day 3, compared with the starting price.',
+        fix: 'Use the day-3 price, not an average.' },
+      v3 !== Math.min(v1, v2, v3) && v2 !== Math.min(v1, v2, v3) && { id: 'total-lowest-price', step: 'D2', wrong: `=${dir(start, `MIN(${p1}:${p3})`)}*${scale}`,
+        why: 'You used the lowest of the settlement prices. The total after day 3 depends on the price at the end of day 3, whatever happened before.',
+        fix: 'Use the day-3 price.' },
+      v3 !== Math.max(v1, v2, v3) && v2 !== Math.max(v1, v2, v3) && { id: 'total-highest-price', step: 'D2', wrong: `=${dir(start, `MAX(${p1}:${p3})`)}*${scale}`,
+        why: 'You used the highest of the settlement prices. The total after day 3 depends on the price at the end of day 3, whatever happened before.',
+        fix: 'Use the day-3 price.' },
+    ];
+    return L.filter((e) => e && ref.cells[e.step] !== undefined);
+  },
+  // END futures
 };

@@ -398,4 +398,372 @@ export default {
         fix: 'Value the two periods with PV, discount block 2 back with the first rate, and add.' },
     ];
   },
+  // <lib ear>
+  'ear': function lib(ex, d, ref) {
+    const qa = d.at(/Bank A quoted/), ma = d.at(/Bank A compounding/), qb = d.at(/Bank B quoted/), mb = d.at(/Bank B compounding/);
+    const isCont = (m) => String(d.raw[m]).toLowerCase() === 'continuous';
+    const num = (m) => (isCont(m) ? null : +d.raw[m]);
+    const out = [];
+    const bank = (cell, name, q, m, oq, om, oname) => {
+      const add = (id, wrong, why, fix) => out.push({ id: `${name.toLowerCase()}-${id}`, step: cell, wrong, why, fix });
+      const B = `Bank ${name}`, O = `Bank ${oname}`;
+      if (isCont(m)) {
+        const right = `=EXP(${q})-1`;
+        add('quoted-as-ear', `=${q}`,
+          `You used ${B}'s quoted rate as if it were the real yearly rate. With continuous compounding, interest is added all the time and earns interest itself, so you really earn a bit more than the quoted rate.`,
+          'Turn the quoted rate into the effective rate: e to the power of the quoted rate, minus 1, so EXP(quoted rate)-1.');
+        add('no-minus-one', `=EXP(${q})`,
+          'EXP(quoted rate) is the growth factor: how many times bigger the money is after one year (it includes the 1 for the money you put in). The rate is only the part above 1.',
+          'Subtract 1 at the end: EXP(quoted rate)-1.');
+        add('ln-not-exp', `=LN(1+${q})`,
+          'You used LN, which goes the other way: it turns a yearly rate into a continuous rate. Here the continuous rate is given and you need the yearly rate, so you need EXP, the opposite of LN.',
+          'Use EXP(quoted rate)-1.');
+        add('divided-by-12', `=EXP(${q}/12)-1`,
+          'You divided the quoted rate by 12, which gives the growth over one month only. With continuous compounding the yearly rate goes into EXP as it is, because you want the growth over a full year.',
+          'Do not divide: use EXP(quoted rate)-1.');
+        if (num(om)) {
+          add('other-count-in-exp', `=EXP(${q}/${om})-1`,
+            `You divided ${B}'s rate by ${O}'s number of compoundings per year. ${B} compounds continuously, so its rate is not split into periods: the whole yearly rate goes into EXP. Dividing gives the growth over only part of the year.`,
+            'Do not divide the rate: use EXP(quoted rate)-1.');
+          add('periodic-formula', `=(1+${q}/${om})^${om}-1`,
+            `You used the formula for interest added a fixed number of times a year, with ${O}'s number of times. ${B} adds interest continuously, so its formula is e to the power of the quoted rate, minus 1.`,
+            'Use EXP(quoted rate)-1 for the continuously compounded account.');
+        }
+        add('minus-rate', `=EXP(${q})-${q}`,
+          'At the end you subtracted the quoted rate instead of 1. EXP(quoted rate) is the growth factor, and the rate is what is left after taking away the 1 for the money you put in.',
+          'Subtract 1, not the rate: EXP(quoted rate)-1.');
+        add('negative-exponent', `=EXP(-${q})-1`,
+          'You put a minus sign in front of the rate inside EXP. e to a negative power is used for discounting (going back in time), so you get a loss instead of a gain.',
+          'Leave out the minus inside EXP: EXP(quoted rate)-1.');
+        add('one-minus-exp-neg', `=1-EXP(-${q})`,
+          'You worked out 1 − e to the minus rate. That is the discount over one year, not what the money earns. Growing money means e to the plus rate, and then you take away 1.',
+          'Use EXP(quoted rate)-1.');
+        add('divided-by-100', `=(EXP(${q})-1)/100`,
+          'You divided the result by 100. The quoted rate in the sheet is already a percent (a decimal like 0.05), so the result is already a rate; dividing makes it 100 times too small.',
+          'Leave out the /100 and format the cell as %.');
+        add('times-100', `=(EXP(${q})-1)*100`,
+          'You multiplied the result by 100. The cell should hold the rate as a decimal; the % format then shows it as a percent.',
+          'Leave out the *100 and format the cell as %.');
+        add('other-rate', `=EXP(${oq})-1`,
+          `You used ${O}'s quoted rate in the formula for ${B}. Each bank's effective rate must be worked out from its own quoted rate.`,
+          `Use ${B}'s quoted rate: EXP(quoted rate of ${B})-1.`);
+        add('percent-as-whole', `=EXP(${q}*100)-1`,
+          'You typed the rate as a whole number (for example 5 instead of 5%). EXP then grows the money as if the rate were hundreds of percent, so the result is absurdly large.',
+          'Use the rate cell itself (it holds the percent), not the number without the % sign.');
+        add('rounded-result', `=ROUND(EXP(${q})-1,2)`,
+          'You rounded the rate to 2 decimals, which as a percent means to whole percents. That throws away exactly the small differences you need to compare the two banks.',
+          'Do not round inside the formula: EXP(quoted rate)-1, and show more decimals with the cell format.');
+        return;
+      }
+      const M = num(m);
+      add('quoted-as-ear', `=${q}`,
+        `You used ${B}'s quoted rate as if it were the real yearly rate. The bank adds interest several times a year, and later interest is also paid on earlier interest, so you really earn a bit more than the quoted rate.`,
+        'Use EFFECT(quoted rate, times per year), or (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('continuous-used', `=EXP(${q})-1`,
+        `You used the continuous formula (EXP) for ${B}. EXP is only for interest added all the time; ${B} adds interest a fixed number of times a year, so its own number of times must be used.`,
+        'Use EFFECT(quoted rate, times per year), or (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('exp-of-period-rate', `=EXP(${q}/${m})-1`,
+        'You used EXP on the rate for one period. That mixes two methods and gives only about one period of growth. EXP is only for continuous compounding, and the periods must be compounded over the whole year.',
+        'Use (1 + quoted rate / times per year)^(times per year) - 1, or EFFECT(quoted rate, times per year).');
+      add('root-not-power', `=(1+${q}/${m})^(1/${m})-1`,
+        'You took a root (power 1 divided by the number of periods) instead of a power. To go from one period to a full year the growth of one period is multiplied by itself for every period, so the power is the number of periods.',
+        'Raise to the power of the number of periods: (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('rate-from-ear', `=(1+${q})^(1/${m})-1`,
+        'You turned a yearly rate into a rate per period (the root). That goes the wrong way: here the quoted yearly rate must become the effective yearly rate, by compounding the rate per period over all periods of the year.',
+        'Use (1 + quoted rate / times per year)^(times per year) - 1, or EFFECT(quoted rate, times per year).');
+      if (M === 2) add('rule-of-thumb', `=${q}+${q}/${m}`,
+        'You added one period\'s interest once more to the quoted rate. The extra from compounding is only the interest earned on interest, which is much smaller. Work it out with the compound formula, not with a shortcut.',
+        'Use (1 + quoted rate / times per year)^(times per year) - 1, or EFFECT(quoted rate, times per year).');
+      add('no-minus-one', `=(1+${q}/${m})^${m}`,
+        'This is the growth factor: how many times bigger the money is after one year (it includes the 1 for the money you put in). The rate is only the part above 1.',
+        'Subtract 1 at the end: (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('minus-rate', `=(1+${q}/${m})^${m}-${q}`,
+        'At the end you subtracted the quoted rate instead of 1. The growth factor includes 1 for the money you put in, and the rate is what is left when you take that 1 away.',
+        'Subtract 1, not the rate: (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('minus-in-base', `=(1-${q}/${m})^${m}-1`,
+        'You wrote 1 minus the rate per period inside the bracket. That takes interest away each period instead of adding it, so you get a loss.',
+        'Use a plus inside the bracket: (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('other-rate', `=(1+${oq}/${m})^${m}-1`,
+        `You used ${O}'s quoted rate in the formula for ${B}. Each bank's effective rate must be worked out from its own quoted rate.`,
+        `Use ${B}'s quoted rate: (1 + quoted rate of ${B} / times per year)^(times per year) - 1.`);
+      {
+        add('rate-as-exponent', `=(1+${q}/${m})^${oq}-1`,
+          'In the power you used a rate instead of the number of compoundings per year. The power must count how many times interest is added in a year.',
+          'Use the number of times per year as the power: (1 + quoted rate / times per year)^(times per year) - 1.');
+      }
+      add('not-divided', `=(1+${q})^${m}-1`,
+        'You did not divide the yearly rate by the number of periods. Each period the bank pays only its part of the yearly rate (the quoted rate divided by the number of times per year), so the full rate is added far too often.',
+        'Divide the quoted rate by the times per year inside the bracket: (1 + quoted rate / times per year)^(times per year) - 1.');
+      if (M <= 12) add('power-one-short', `=(1+${q}/${m})^(${m}-1)-1`,
+        M === 2 ? 'You compounded only one half-year: the power is one period short (or missing), so the second half-year\'s growth, with interest on the first half-year\'s interest, is left out. A year has two half-years, so the half-year growth is squared.'
+          : 'Your power is one period short, so the growth of the last period of the year is missing. There are exactly as many periods in the year as the number of times interest is added.',
+        'Use the number of times per year itself as the power.');
+      if (M <= 12) add('precedence', `=(1+${q}/${m}^${m})^${m}-1`,
+        'The brackets are missing around the rate per period: Excel does the power before the division, so you divided the rate by (times per year) to the power (times per year) instead of by the times per year.',
+        'Write (1+quoted rate/times per year)^(times per year)-1 with the power outside the bracket, or use EFFECT.');
+      if (M <= 12) add('multiplied-not-divided', `=(1+${q}*${m})^${m}-1`,
+        'You multiplied the quoted rate by the number of periods. The rate per period is the yearly rate DIVIDED by the number of times per year, because each period is only a part of the year.',
+        'Divide: (1 + quoted rate / times per year)^(times per year) - 1.');
+      if (M !== 2) add('one-period-only', `=(1+${q}/${m})-1`,
+        'This is only the interest for one period. The year has several periods, and the growth of each period must be multiplied in (the power).',
+        'Raise to the power of the number of periods: (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('plus-quoted', `=(1+${q}/${m})^${m}-1+${q}`,
+        'You added the quoted rate on top of the effective rate. The effective rate already contains all the interest of the year, so the interest is now counted twice.',
+        'Stop after (1 + quoted rate / times per year)^(times per year) - 1.');
+      add('times-periods', `=((1+${q}/${m})^${m}-1)*${m}`,
+        'You multiplied the effective yearly rate by the number of periods. The power already covers the whole year, so this counts the year several times.',
+        'Leave out the last multiplication: (1 + quoted rate / times per year)^(times per year) - 1.');
+      if (num(om) && num(om) !== M) add('other-count', `=(1+${q}/${om})^${om}-1`,
+        `You used ${O}'s number of compoundings per year for ${B}. Each bank adds interest as often as it says, so use ${B}'s own number of times per year.`,
+        `Use ${B}'s times per year: (1 + quoted rate / times per year)^(times per year) - 1.`);
+      for (const [k, w] of [[4, 'quarterly'], [12, 'monthly']]) {
+        if (k !== M && num(om) !== k && M <= 12) add(`${w}-by-mistake`, `=(1+${q}/${k})^${k}-1`,
+          `You compounded ${w} (${k} times a year), but ${B} adds interest a different number of times a year. The number of periods must be the one in the sheet.`,
+          `Use ${B}'s compounding per year from the sheet in both places of the formula.`);
+      }
+      if (M === 2) add('quarterly-count', `=(1+${q}/${m})^(2*${m})-1`,
+        'You raised the half-year growth to the power 4, as if there were four half-years in a year. There are only two.',
+        'Use the number of times per year as the power.');
+      add('percent-as-whole', `=(1+${q}*100/${m})^${m}-1`,
+        'You typed the rate as a whole number (for example 5 instead of 5%). The rate per period then becomes hundreds of percent, so the result is absurdly large.',
+        'Use the rate cell itself (it holds the percent), not the number without the % sign.');
+      add('divided-by-100', `=((1+${q}/${m})^${m}-1)/100`,
+        'You divided the result by 100. The quoted rate in the sheet is already a percent (a decimal), so the result is already a rate; dividing makes it 100 times too small.',
+        'Leave out the /100 and format the cell as %.');
+      add('times-100', `=((1+${q}/${m})^${m}-1)*100`,
+        'You multiplied the result by 100. The cell should hold the rate as a decimal; the % format then shows it as a percent.',
+        'Leave out the *100 and format the cell as %.');
+      const qn = parseFloat(String(d.raw[q])) / 100;
+      if (Math.abs(Math.round(qn * 100) / 100 - qn) > 1e-9) add('rounded-rate', `=(1+ROUND(${q},2)/${m})^${m}-1`,
+        'You rounded the quoted rate to a whole percent before using it. The banks differ only by small amounts, so rounding the rate can change which bank looks better.',
+        'Use the quoted rate cell exactly as it is in the sheet.');
+      add('rounded-result', `=ROUND((1+${q}/${m})^${m}-1,2)`,
+        'You rounded the rate to 2 decimals, which as a percent means to whole percents. That throws away exactly the small differences you need to compare the two banks.',
+        'Do not round inside the formula, and show more decimals with the cell format.');
+    };
+    bank('D1', 'A', qa, ma, qb, mb, 'B');
+    bank('D2', 'B', qb, mb, qa, ma, 'A');
+    const right = (c) => ref.cells[c];
+    // keep only entries whose wrong formula differs from the model formula as text
+    return out.filter((e) => e.wrong.replace(/\s/g, '') !== String(right(e.step)).replace(/\s/g, ''));
+  },
+  // </lib ear>
+  // <lib missing-cf>
+  'missing-cf': function lib(ex, d, ref) {
+    const r = d.at(/Discount rate/), pv0 = d.at(/Value today/);
+    const addr = [1, 2, 3, 4].map((y) => d.at(new RegExp('^Payment year ' + y + '$'), 'B'));
+    const k = [1, 2, 3, 4].find((y) => !d.raw[addr[y - 1]]);
+    const known = [1, 2, 3, 4].filter((y) => y !== k);
+    const a = (y) => addr[y - 1];
+    const npv = (slots) => `NPV(${r}, ${slots.join(', ')})`;
+    const slots = [1, 2, 3, 4].map((y) => (y === k ? '0' : a(y)));
+    const sum = known.map(a).join('+');
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: PV of the known payments
+    if (k < 4) add('no-placeholder', 'D1', `=${npv(known.map(a))}`,
+      'The payments after the missing year moved one year forward. NPV counts years only by the position in the list, so without a 0 for the missing year (or with the exponent of a later payment one year too small) a later payment is discounted one year too few.',
+      'Put a 0 in the place of the missing year: NPV(rate, year 1, year 2, year 3, year 4) with 0 for the unknown one.');
+    if (k !== 3 && k < 4) add('last-exponent-short', 'D1', `=${known.map((y) => `${a(y)}/(1+${r})^${y === 4 ? 3 : y}`).join('+')}`,
+      'You discounted the last payment one year too few. A payment in year 4 must be divided by (1 + rate) to the power 4.',
+      'Use the payment\'s own year as the power for every payment.');
+    if (k > 2) add('swapped-years', 'D1', `=${npv(slots.map((s, i) => (i === 0 ? a(2) : i === 1 ? a(1) : s)))}`,
+      'You put the year-1 and year-2 payments in each other\'s place in NPV. NPV discounts the first value in the list one year, the second value two years and so on, so the order must follow the years.',
+      'List the payments in the order of their years, with 0 for the missing year.');
+    if (k > 1) add('shifted-into-gap', 'D1', `=${npv(slots.map((s, i) => (i === k - 1 ? a(k - 1) : i === k - 2 ? '0' : s)))}`,
+      'You put the payment of the year before the missing one into the missing year\'s place and left its own year empty. That payment is now discounted one year too much.',
+      'Keep every known payment in its own year and put the 0 exactly in the missing year.');
+    if (known.includes(1)) add('first-not-discounted', 'D1', `=${a(1)}+${npv(slots.map((s, i) => (i === 0 ? '0' : s)))}`,
+      'You added the year-1 payment without discounting it, as if it were paid today. It is paid in one year, so it must be divided by (1 + rate) like the others.',
+      'Put the year-1 payment inside NPV as the first value.');
+    add('npv-times-1r', 'D1', `=${npv(slots)}*(1+${r})`,
+      'You multiplied the NPV by (1 + rate), as if the payments came at the start of each year. Here each payment comes at the end of its year, and NPV already discounts them correctly.',
+      'Use NPV as it is, without multiplying by (1 + rate).');
+    add('undiscounted-known', 'D1', `=${sum}`,
+      'You added the known payments without discounting them. They come in later years, so in today\'s money each is worth less: divide each by (1 + rate) to the power of its year.',
+      'Use NPV(rate, ...) with the four years in order and 0 for the missing year.');
+    add('compounded-forward', 'D1', `=${known.map((y) => (y === 4 ? a(y) : `${a(y)}*(1+${r})^${4 - y}`)).join('+')}`,
+      'You moved the known payments forward to year 4 (compounding) instead of back to today (discounting). The contract value is a value today, so you must compare it with the payments\' value today.',
+      'Discount each payment back to today: NPV(rate, ...) with 0 for the missing year.');
+    if (k > 1 && k < 4) add('compounded-to-gap-year', 'D1', `=${known.map((y) => (y >= k ? a(y) : `${a(y)}*(1+${r})${k - y === 1 ? '' : '^' + (k - y)}`)).join('+')}`,
+      'You moved the earlier payments forward to the missing year (and left the later ones as they were), but then subtracted that from the value TODAY. You can only subtract amounts that are at the same point in time.',
+      'First take everything to today: NPV of the known payments, subtract it from the value today, and only at the end move the rest to the missing year.');
+    add('simple-discount', 'D1', `=${known.map((y) => `${a(y)}/(1+${y === 1 ? '' : y + '*'}${r})`).join('+')}`,
+      'You discounted with simple interest: (1 + rate × years). Money that waits several years is discounted with compound interest, (1 + rate) to the power of the years.',
+      'Use NPV, or divide each payment by (1 + rate)^year.');
+    add('equal-payments-annuity', 'D1', `=PV(${r}, 4, -(${sum})/3)`,
+      'You treated the deal as four equal payments of the average known payment (an annuity). The payments are not equal and one of them is the unknown you are looking for, so only the three known payments can be valued.',
+      'Discount only the known payments, each in its own year, with 0 for the missing year.');
+    if (known.includes(4)) add('last-counted-twice', 'D1', `=${npv(slots)}+${a(4)}/(1+${r})^4`,
+      'You counted the year-4 payment twice: it is already inside NPV, and you added its discounted value once more.',
+      'Use only NPV of the four years (0 for the missing one), without anything added.');
+    add('rate-as-whole', 'D1', `=NPV(${r}*100, ${slots.join(', ')})`,
+      'You typed the rate as a whole number (for example 6 instead of 6%). NPV then discounts at hundreds of percent, so the known payments are worth almost nothing.',
+      'Use the rate cell itself, which holds the percent.');
+    // two mistakes that often come together: a wrong PV of the known payments, and no growth to the missing year
+    L.push({ id: 'simple-throughout', step: 'D3', wrong: `=D2*(1+${k}*${r})`, over: { D1: L.find((e) => e.id === 'simple-discount').wrong, D3: `=D2*(1+${k}*${r})` },
+      why: 'You used simple interest in both directions: (1 + rate × years) to discount the known payments and again to grow the missing amount. Over several years interest is also earned on interest, so compound interest, (1 + rate)^years, is needed both times.',
+      fix: 'Use NPV for the known payments and (1 + rate)^year of the missing payment to grow the rest.' });
+    // D2: missing value today
+    add('reversed-subtraction', 'D2', `=D1-${pv0}`,
+      'You subtracted the wrong way round: known PV minus the value today. The missing payment is what is LEFT of the value today after the known payments, so it is value today minus known PV; otherwise it comes out negative.',
+      'Use value today minus the PV of the known payments.');
+    add('value-discounted-once', 'D2', `=${pv0}/(1+${r})-D1`,
+      'You discounted the value today one more year. The value today given in the question is already in today\'s money, so it must not be discounted again.',
+      'Use the value today as it is: value today minus the PV of the known payments.');
+    add('value-discounted-4', 'D2', `=${pv0}/(1+${r})^4-D1`,
+      'You discounted the value today back 4 years. It is already a value today (at time 0), so it must not be discounted at all.',
+      'Use value today minus the PV of the known payments.');
+    add('difference-discounted', 'D2', `=(${pv0}-D1)/(1+${r})`,
+      'You divided the difference by (1 + rate). The difference is already a value today; the only move still needed is forward to the missing year.',
+      'Leave the difference as it is, and then grow it to the missing year.');
+    const f = known[0];
+    add('first-subtracted-again', 'D2', `=${pv0}-D1-${a(f)}`,
+      'You subtracted a known payment a second time. The PV of the known payments already contains it.',
+      'Use value today minus the PV of the known payments, nothing more.');
+    add('undiscounted-gap', 'D2', `=${pv0}-(${sum})`,
+      'You subtracted the known payments from the value today without discounting them. The value today is in today\'s money, but the payments come later, so they must first be discounted to today.',
+      'Subtract the NPV of the known payments (with 0 for the missing year), not their plain sum.');
+    // D3: the missing payment
+    add('not-moved-forward', 'D3', '=D2',
+      `This is the missing payment's value TODAY. The payment itself comes in year ${k}, and money paid later must be bigger to be worth the same, so it must be grown ${k} year(s) with the rate.`,
+      `Multiply by (1 + rate)^${k}.`);
+    add('whole-value-grown', 'D3', `=${pv0}*(1+${r})^${k}`,
+      'You grew the whole contract value, as if there were no other payments. First take away the value today of the known payments; only the rest belongs to the missing payment.',
+      'Value today minus NPV of the known payments, then times (1 + rate)^year of the missing payment.');
+    add('moved-back', 'D3', `=D2/(1+${r})^${k}`,
+      'You divided by (1 + rate)^years, which moves money back in time. The missing value is already a value today; to get the payment in its year you move it forward, so multiply.',
+      `Multiply by (1 + rate)^${k} instead of dividing.`);
+    add('one-year-too-many', 'D3', `=D2*(1+${r})^${k + 1}`,
+      `You grew the amount one year too many. The payment is in year ${k}, so it grows exactly ${k} year(s) from today.`,
+      'Use the year of the missing payment as the power.');
+    if (k + 1 !== 4 && k !== 4) add('grown-to-end', 'D3', `=D2*(1+${r})^4`,
+      'You grew the amount to the end of the contract (year 4). The missing payment is paid in its own year, so grow it only that many years.',
+      'Use the year of the missing payment as the power.');
+    if (k > 1) add('one-year-too-few', 'D3', `=D2*(1+${r})^${k - 1}`,
+      `You grew the amount one year too few. The payment is in year ${k}, so it grows exactly ${k} years from today.`,
+      'Use the year of the missing payment as the power.');
+    add('power-on-rate', 'D3', `=D2*(1+${r}^${k})`,
+      'The power is on the rate only, not on (1 + rate). Excel does the power before the plus, so you need brackets: (1 + rate)^years.',
+      'Write the growth as (1 + rate)^years, with the bracket closed before the ^.');
+    add('simple-growth', 'D3', `=D2*(1+${k}*${r})`,
+      'You grew the amount with simple interest (1 + rate × years). Over several years interest is also earned on interest, so use (1 + rate)^years.',
+      'Multiply by (1 + rate)^year of the missing payment.');
+    add('known-pv-grown', 'D3', `=D1*(1+${r})^${k}`,
+      'You grew the PV of the KNOWN payments. That is not the missing payment: first take it away from the value today; the rest is what the missing payment must be worth today.',
+      'Grow (value today − PV of the known payments), not the PV of the known payments.');
+    add('average-known', 'D3', `=AVERAGE(${known.map(a).join(', ')})`,
+      'You assumed the missing payment is the average of the others. Nothing in the deal says that; the payment must be the amount that makes the payments worth exactly the stated value today.',
+      'Find the missing value today (value today − PV of the known payments) and grow it to its year.');
+    add('gap-not-moved', 'D3', `=${pv0}-(${sum})`,
+      'You took the plain difference between the value today and the known payments. Two steps are missing: the known payments must be discounted to today first, and the rest must then be grown to the year of the missing payment.',
+      'Value today − NPV of the known payments, then times (1 + rate)^year of the missing payment.');
+    return L;
+  },
+  // </lib missing-cf>
+  // <lib savings>
+  'savings': function lib(ex, d, ref) {
+    const C = d.at(/Yearly deposit/), r = d.at(/Return on the account/), n = d.at(/Number of years/);
+    const due = ref.cells.D3 !== undefined;
+    const fvc = due ? 'D2' : 'D1', pvc = due ? 'D3' : 'D2';
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: the normal (end-of-year) future value
+    add('one-year-too-many', 'D1', `=FV(${r},${n}+1,-${C})`,
+      'You used one year more than there are deposits. FV counts the number of deposits; there is one deposit per year, so the number of periods is exactly the number of years.',
+      'Use the number of years as it is in FV.' + (due ? ' The extra year for deposits at the start comes in the next step, by times (1 + return).' : ''));
+    add('one-year-too-few', 'D1', `=FV(${r},${n}-1,-${C})`,
+      'You used one year less than there are deposits, so the last deposit (and a year of interest) is missing. There is one deposit for every year.',
+      'Use the number of years as it is in FV.');
+    add('simple-interest', 'D1', `=${C}*(1+${r}*${n})`,
+      'You grew only one deposit, and with simple interest (1 + return × years). There is a new deposit every year, and each one earns compound interest, so you need the annuity formula or FV.',
+      'Use FV(return, years, -deposit).');
+    add('no-interest', 'D1', `=${C}*${n}`,
+      'This is only the total of the deposits, without any interest. The money in the account earns a return every year, and the return also earns a return.',
+      'Use FV(return, years, -deposit), which adds all the interest.');
+    add('lump-sum', 'D1', `=FV(${r},${n},0,-${C})`,
+      'You put the deposit in the fourth place of FV, which is for one amount put in today. The deposit is paid every year, so it belongs in the third place (the payment per period).',
+      'Use FV(return, years, -deposit), with the deposit as the payment.');
+    add('formula-no-minus-one', 'D1', `=${C}*(1+${r})^${n}/${r}`,
+      'The minus 1 is missing in the annuity formula. The future value of a yearly deposit is deposit × ((1 + return)^years − 1) / return.',
+      'Write deposit*((1+return)^years-1)/return, or use FV.');
+    add('formula-not-divided', 'D1', `=${C}*((1+${r})^${n}-1)`,
+      'You forgot to divide by the return in the annuity formula. Without that division the result is many times too big.',
+      'Write deposit*((1+return)^years-1)/return, or use FV.');
+    add('formula-power-short', 'D1', `=${C}*((1+${r})^(${n}-1)-1)/${r}`,
+      'The power in the annuity formula is one year short. It must be the number of years (one power for each deposit period).',
+      'Write deposit*((1+return)^years-1)/return, or use FV.');
+    add('positive-deposit', 'D1', `=FV(${r},${n},${C})`,
+      'In FV, money you pay in must have a minus sign; otherwise Excel shows the future value as a negative number. The deposit leaves your pocket, so it is negative.',
+      'Write the deposit with a minus: FV(return, years, -deposit).');
+    add('swapped-arguments', 'D1', `=FV(${n},${r},-${C})`,
+      'You swapped the return and the number of years in FV. FV wants the rate first, then the number of periods.',
+      'Use FV(return, years, -deposit) in this order.');
+    add('rate-as-whole', 'D1', `=FV(${r}*100,${n},-${C})`,
+      'You typed the return as a whole number (for example 8 instead of 8%). FV then grows the money at hundreds of percent a year.',
+      'Use the return cell itself, which holds the percent.');
+    if (!due) {
+      add('treated-as-start', 'D1', `=FV(${r},${n},-${C},0,1)`,
+        'You treated the deposits as if they went in at the start of each year (type 1 in FV, or times one more (1 + return)). Here each deposit goes in at the end of the year, so the last one earns no interest.',
+        'Leave out the type 1: FV(return, years, -deposit).');
+    }
+    if (due) {
+      // D2: the start-of-year future value
+      add('no-start-step', 'D2', '=D1',
+        'You used the normal future value, which assumes the deposits go in at the END of each year. Here each deposit goes in at the start, so every deposit earns one more year of interest.',
+        'Multiply the normal future value by (1 + return), or use FV with type 1.');
+      add('grown-twice', 'D2', `=D1*(1+${r})^2`,
+        'You added the extra year for start-of-year deposits twice. This happens when you multiply by (1 + return) twice, or when FV already has type 1 and you multiply by (1 + return) once more. Each deposit earns only ONE extra year.',
+        'Use either FV with type 1 or the normal FV times (1 + return), not both.');
+      // a wrong end-of-year value that is then also used without the start-of-year step
+      for (const [id, txt] of [['simple-interest', 'grew only one deposit with simple interest (1 + return × years), instead of all yearly deposits with compound interest'], ['no-interest', 'took only the total of the deposits, without any interest']]) {
+        const w = L.find((e) => e.id === id).wrong;
+        L.push({ id: `${id}-no-start-step`, step: 'D2', wrong: '=D1', over: { D1: w, D2: '=D1' },
+          why: `Two slips: you ${txt}, and you left out the extra year for deposits at the start of each year (each deposit earns one more year of interest).`,
+          fix: 'Use FV(return, years, -deposit), then multiply by (1 + return).' });
+      }
+      add('divided-not-multiplied', 'D2', `=D1/(1+${r})`,
+        'You divided by (1 + return). Deposits at the start of the year earn MORE, one extra year of interest, so you must multiply.',
+        'Multiply the normal future value by (1 + return).');
+      add('plus-return', 'D2', `=D1+${r}`,
+        'You added the return as a number. The extra year of interest is a percentage of the whole amount, so you multiply by (1 + return).',
+        'Multiply the normal future value by (1 + return).');
+    }
+    // the present value
+    add('not-discounted', pvc, `=${fvc}`,
+      'This is still the amount at the end, not its value today. Money in the future is worth less today, so the end amount must be moved back with the return. (Writing amount/1+return^years without brackets gives almost the same number, because Excel then divides only by 1.)',
+      'Divide the end amount by (1 + return)^years.');
+    if (due) {
+      add('end-of-year-pv', pvc, `=PV(${r},${n},-${C})`,
+        'You found the value today of deposits at the END of each year: PV of a normal annuity, or the normal future value (without the extra year) moved back. Moving the start-of-year amount back one year too many gives the same number. Here the deposits go in at the start of the year, so each one is worth one year more.',
+        'Move the start-of-year future value back exactly the number of years, or use PV with type 1.');
+      add('extra-year-after', pvc, `=${fvc}/(1+${r})^(${n}-1)`,
+        'Your value today has one year of interest too many. Either you moved the amount back one year too few, or you added one more year after the start-of-year adjustment was already done (for example PV with type 1 and then times (1 + return)).',
+        'Use the start-of-year future value divided by (1 + return)^years, and nothing more.');
+    } else {
+      add('discount-years-plus-one', pvc, `=${fvc}/(1+${r})^(${n}+1)`,
+        'You moved the money back one year too many. The end amount is exactly the number of years from today.',
+        'Divide by (1 + return)^years.');
+      add('treated-as-start-pv', pvc, `=${fvc}/(1+${r})^(${n}-1)`,
+        'Your value today has one year of interest too many. Either you moved the amount back one year too few, or you valued the deposits as if they went in at the start of each year (PV with type 1). Here the first deposit is a year from now.',
+        'Divide the future value by (1 + return)^years, or use PV(return, years, -deposit) without type 1.');
+    }
+    add('divided-by-years', pvc, `=${fvc}/${n}`,
+      'You divided by the number of years. Moving money back in time is done with the return: divide by (1 + return) for every year.',
+      'Divide by (1 + return)^years.');
+    add('simple-discount', pvc, `=${fvc}/(1+${r}*${n})`,
+      'You discounted with simple interest (1 + return × years). Over many years the return compounds, so you need (1 + return)^years.',
+      'Divide by (1 + return)^years.');
+    add('one-deposit-only', pvc, `=${C}/(1+${r})^${n}`,
+      'You moved back only one deposit, not the whole amount in the account. The present value of all deposits is the end amount moved back.',
+      'Divide the end amount (all deposits with interest) by (1 + return)^years.');
+    add('multiplied-not-divided', pvc, `=${fvc}*(1+${r})^${n}`,
+      'You multiplied by (1 + return)^years, which moves money further into the future. To get today\'s value you divide.',
+      'Divide by (1 + return)^years.');
+    add('missing-brackets', pvc, `=${fvc}/1+${r}^${n}`,
+      'The brackets are missing: Excel does the power and the division before the plus, so it divides only by 1. The whole (1 + return) must be raised to the power and then divided by.',
+      `Write ${fvc}/(1+return)^years, with brackets around 1+return.`);
+    return L;
+  },
+  // </lib savings>
 };

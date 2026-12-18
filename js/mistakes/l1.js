@@ -384,4 +384,201 @@ export default {
     ];
   },
   // </lib simple-compound>
+  // <lib solve-t>
+  'solve-t': function lib(ex, d, ref) {
+    const pv = d.at(/Amount today/), fv = d.at(/Amount wanted/), r = d.at(/Return per year/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: log of the growth needed
+    add('gain-not-growth', 'D3', `=LN((${fv}-${pv})/${pv})/D2`,
+      'You took the log of the gain (amount wanted minus amount today, over the amount today). The formula needs how many TIMES bigger the money must get: amount wanted divided by amount today, with nothing subtracted.',
+      'Use LN(amount wanted / amount today).');
+    add('swapped-amounts', 'D3', `=LN(${pv}/${fv})/D2`,
+      'Your number of years is negative. Either the amounts are swapped in the growth factor (amount today divided by amount wanted; upside down its log is negative), or there is a minus sign in front of the formula. When the money grows, both logs are positive, so the years are positive.',
+      'Use LN(amount wanted / amount today) / LN(1 + return), with no minus in front.');
+    add('ln-of-wanted-only', 'D3', `=LN(${fv})/D2`,
+      'You took the log of the amount wanted alone. What matters is how many times the money must grow, so the amount wanted must first be divided by the amount today.',
+      'Use LN(amount wanted / amount today).');
+    add('lns-divided', 'D3', `=LN(${fv})/LN(${pv})/D2`,
+      'You divided the two logs. The log of a ratio is the log of the top MINUS the log of the bottom, not divided: LN(a/b) = LN(a) − LN(b).',
+      'Use LN(amount wanted / amount today).');
+    add('log10-and-ln', 'D3', `=LOG10(${fv}/${pv})/D2`,
+      'You used LOG10 for the growth but LN for the rate. Both logs must be of the same kind (both LN, or both LOG10), otherwise the division gives a wrong number of years.',
+      'Use LN in both places: LN(amount wanted / amount today) / LN(1 + return).');
+    add('grown-once-more', 'D3', `=LN(${fv}/${pv}*(1+${r}))/D2`,
+      'Your answer is exactly one year too many. Either you added 1 year at the end, or you multiplied the growth factor by (1 + return) once more (that adds a year of growth that does not exist). The log formula already gives the exact time from today.',
+      'Use LN(amount wanted / amount today) / LN(1 + return), with nothing added.');
+    add('one-year-of-growth-removed', 'D3', `=LN(${fv}/(${pv}*(1+${r})))/D2`,
+      'You grew the amount today one year before dividing, so one year is missing in the growth you solve for. Use the amount today as it is.',
+      'Use LN(amount wanted / amount today).');
+    add('rate-in-ratio', 'D3', `=LN(${fv}/${r})/D2`,
+      'You divided the amount wanted by the rate instead of by the amount today. The growth factor compares the two amounts of money.',
+      'Use LN(amount wanted / amount today).');
+    add('ln-twice', 'D3', `=LN(LN(${fv}/${pv}))/D2`,
+      'You took the log twice. Take LN of the growth factor once, and divide that by LN(1 + return).',
+      'Use LN(amount wanted / amount today) once.');
+    add('no-log-of-growth', 'D3', `=${fv}/${pv}/D2`,
+      'You divided the growth factor itself by LN(1 + return). The growth factor must also be put into LN: years = LN(growth factor) / LN(1 + return).',
+      'Use LN(amount wanted / amount today) on top.');
+    // D2: log of 1 + return
+    add('rate-not-log', 'D3', `=D1/${r}`,
+      'You divided by the rate itself instead of by LN(1 + rate). That is the shortcut for continuous growth; with growth once a year the bottom must be LN(1 + return).',
+      'Divide by LN(1 + return).');
+    add('log-of-rate', 'D3', `=D1/LN(${r})`,
+      'You took LN of the rate without the 1. The money grows by the factor (1 + return) each year, so the log must be of 1 + return.',
+      'Use LN(1 + return).');
+    add('monthly-rate', 'D3', `=D1/LN(1+${r}/12)`,
+      'You divided the return by 12, as if it were added monthly. The result is then a number of months, not years. The question gives a yearly return added once a year.',
+      'Use LN(1 + return) with the yearly return as it is.');
+    add('effect-monthly', 'D3', `=D1/LN(1+EFFECT(${r},12))`,
+      'You turned the return into an effective rate as if it were compounded monthly. The return in the question is already the yearly return you earn, so it must not be converted.',
+      'Use LN(1 + return) with the return as it is.');
+    add('rate-as-whole', 'D3', `=D1/LN(1+${r}*100)`,
+      'You typed the return as a whole number (for example 4.5 instead of 4.5%). Then 1 + return is far too big, and the years come out far too few.',
+      'Use the return cell itself, which holds the percent: LN(1 + return).');
+    // D3: the number of years
+    add('simple-interest', 'D3', `=(${fv}/${pv}-1)/${r}`,
+      'You split the total gain evenly over the years (simple interest). But the money also earns interest on earlier interest, so it grows faster and needs fewer years. Use logs to solve for the years.',
+      'Use LN(amount wanted / amount today) / LN(1 + return).');
+    add('gain-over-log', 'D3', `=(${fv}/${pv}-1)/D2`,
+      'You put the gain (growth factor minus 1) on top instead of the log of the growth factor. Top and bottom must both be logs.',
+      'Use LN(amount wanted / amount today) / LN(1 + return).');
+    if (ref.cells.D4 === undefined) add('rule-of-72', 'D3', `=72/(${r}*100)`,
+      'The rule of 72 gives only the time for the money to DOUBLE. Here the money must grow by a different factor, so you need the exact log formula.',
+      'Use LN(amount wanted / amount today) / LN(1 + return).');
+    else add('rule-of-72-as-answer', 'D3', `=72/(${r}*100)`,
+      'You gave the Rule of 72 guess as the answer. It is only a quick approximation to compare with; the exact number of years comes from the logs.',
+      'Use LN(amount wanted / amount today) / LN(1 + return), and keep the Rule of 72 only as a check.');
+    add('nper-as-payment', 'D3', `=NPER(${r},-${pv},${fv})`,
+      'You put the amount today in the payment place of NPER, as if it were paid in every year. It is paid in only once, today, so it belongs in the present value place, and the payment is 0.',
+      `Use NPER(return, 0, -amount today, amount wanted), or the log formula.`);
+    add('precedence', 'D3', `=LN(${fv})-LN(${pv})/D2`,
+      'The brackets are missing: Excel divides before it subtracts, so only LN(amount today) was divided by LN(1 + return). The whole difference of the logs must be divided.',
+      'Write (LN(amount wanted) − LN(amount today)) / LN(1 + return), or LN(amount wanted / amount today) / LN(1 + return).');
+    add('first-log-only', 'D3', '=D1',
+      'You stopped after the log of the growth. That is not yet a number of years: it must still be divided by LN(1 + return), the log of one year\'s growth.',
+      'Divide LN(amount wanted / amount today) by LN(1 + return).');
+    add('division-inside-ln', 'D3', `=LN(${fv}/${pv}/D2)`,
+      'The bracket of LN closes too late: the division by LN(1 + return) ended up inside the log. LN must be taken of the growth factor only, and the result divided afterwards.',
+      'Close the bracket after the growth factor: LN(amount wanted / amount today) / LN(1 + return).');
+    add('upside-down', 'D3', '=D2/D1',
+      'You divided the wrong way round. The number of years is the log of the total growth divided by the log of one year\'s growth.',
+      'Use LN(amount wanted / amount today) / LN(1 + return).');
+    add('plus-one-year', 'D3', '=D1/D2+1',
+      'You added one year. The log formula already gives the exact time from today, so nothing needs to be added.',
+      'Use LN(amount wanted / amount today) / LN(1 + return) as it is.');
+    add('divided-by-rate-again', 'D3', `=D1/D2/${r}`,
+      'You divided by the rate once more. The division by LN(1 + return) already turns the growth into years.',
+      'Use LN(amount wanted / amount today) / LN(1 + return), with nothing more.');
+    add('rounded', 'D3', '=ROUND(D1/D2,0)',
+      'You rounded the years to a whole number. The question asks how long it takes, so give the exact number (you can say in words that the money is enough during that year).',
+      'Use LN(amount wanted / amount today) / LN(1 + return) without ROUND.');
+    add('log10-over-rate', 'D3', `=LOG10(${fv}/${pv})/${r}`,
+      'Two slips: you mixed log kinds (LOG10 on top) and divided by the rate instead of by the log of (1 + return). Both top and bottom must be the same kind of log.',
+      'Use LN(amount wanted / amount today) / LN(1 + return).');
+    add('negative-sign', 'D3', '=-D1/D2',
+      'There is a minus sign in front, so the time comes out negative. Both logs are positive when the money grows, so the years are positive.',
+      'Remove the minus: LN(amount wanted / amount today) / LN(1 + return).');
+    return L;
+  },
+  // </lib solve-t>
+  // <lib dupont>
+  'dupont': function lib(ex, d, ref) {
+    if (!d.has(/Debt per krone/)) return [];
+    const S = d.at(/Sales/), TA = d.at(/Total assets/), DE = d.at(/Debt per krone/), ROE = d.at(/Return on equity/);
+    const L = [];
+    const add = (id, step, wrong, why, fix) => L.push({ id, step, wrong, why, fix });
+    // D1: equity multiplier
+    add('debt-ratio', 'D1', `=${DE}/(1+${DE})`,
+      'You worked out debt / (debt + equity), the share of the assets paid with debt. The equity multiplier is total assets per krone of equity: (equity + debt) / equity = 1 + debt per krone of equity.',
+      'Use 1 + debt per krone of equity.');
+    add('debt-only', 'D1', `=${DE}`,
+      'You used the debt per krone of equity as the multiplier. The multiplier is assets per krone of equity, and the assets are the equity itself (1 krone) PLUS the debt.',
+      'Use 1 + debt per krone of equity.');
+    add('equity-ratio', 'D1', `=1/(1+${DE})`,
+      'You worked out equity / total assets (the equity ratio). The equity multiplier is the other way round: total assets / equity.',
+      'Use 1 + debt per krone of equity.');
+    add('assets-over-sales', 'D1', `=${TA}/${S}`,
+      'You divided total assets by sales. That belongs to asset turnover, a different Du Pont part. The equity multiplier is about debt and equity: total assets per krone of equity.',
+      'Use 1 + debt per krone of equity.');
+    add('extra-one', 'D1', `=2+${DE}`,
+      'You added 1 twice. Per krone of equity the assets are 1 krone of equity plus the debt, so only one 1 is added.',
+      'Use 1 + debt per krone of equity.');
+    add('minus-debt', 'D1', `=1-${DE}`,
+      'You subtracted the debt. The assets are paid with equity AND debt, so per krone of equity the assets are 1 PLUS the debt.',
+      'Use 1 + debt per krone of equity.');
+    add('debt-over-assets', 'D1', `=1+${DE}/${TA}`,
+      'You divided the debt per krone of equity by total assets. It is already a ratio (kroner of debt per krone of equity), so it is used as it is.',
+      'Use 1 + debt per krone of equity.');
+    // D2: equity
+    add('sales-over-multiplier', 'D2', `=${S}/D1`,
+      'You divided sales by the multiplier. The multiplier is total ASSETS per krone of equity, so equity = total assets / multiplier.',
+      'Divide total assets by the equity multiplier.');
+    add('times-multiplier', 'D2', `=${TA}*D1`,
+      'You multiplied total assets by the multiplier. The multiplier says how many kroner of assets there are per krone of equity, so equity is smaller than assets: divide.',
+      'Divide total assets by the equity multiplier.');
+    add('assets-minus-ratio', 'D2', `=${TA}-${DE}`,
+      'You subtracted the debt per krone of equity from total assets, as if it were an amount of debt in kroner. It is only a ratio; use it through the multiplier.',
+      'Divide total assets by the equity multiplier.');
+    add('divided-by-debt-ratio', 'D2', `=${TA}/${DE}`,
+      'You divided total assets by the debt per krone of equity. The assets per krone of equity are the multiplier (1 + debt per krone), not the debt alone.',
+      'Divide total assets by the equity multiplier.');
+    add('divided-twice', 'D2', `=${TA}/D1/D1`,
+      'You divided by the multiplier twice. Dividing once already turns total assets into equity.',
+      'Divide total assets by the equity multiplier once.');
+    add('missing-bracket', 'D2', `=${TA}/1+${DE}`,
+      'A bracket is missing: Excel divides before it adds, so total assets were divided by 1 and the debt ratio added afterwards. The whole (1 + debt per krone) must be in the bracket.',
+      'Write total assets / (1 + debt per krone of equity), or divide by the multiplier cell.');
+    add('ratio-added-to-multiplier', 'D2', `=${TA}/(D1+${DE})`,
+      'You added the debt per krone of equity once more to the multiplier. The multiplier already contains it.',
+      'Divide total assets by the equity multiplier only.');
+    add('assets-times-ratio', 'D2', `=${TA}*${DE}`,
+      'You multiplied total assets by the debt per krone of equity, as if that were the share of equity. It is debt per krone of equity; equity is total assets divided by (1 + that ratio).',
+      'Divide total assets by the equity multiplier.');
+    add('assets-minus-sales', 'D2', `=${TA}-${S}`,
+      'Equity is not total assets minus sales: sales are income over a year, not something the firm owns or owes. Equity follows from the assets and the multiplier.',
+      'Divide total assets by the equity multiplier.');
+    // D3: net income
+    add('roe-only', 'D3', `=${ROE}`,
+      'You gave the return on equity as the net income. ROE is a percentage (net income per krone of equity); to get net income in kroner multiply it by the equity.',
+      'Net income = return on equity × equity.');
+    add('roe-times-multiplier', 'D3', `=${ROE}*D1`,
+      'You multiplied ROE by the equity multiplier instead of by the equity. The multiplier is a ratio; ROE must be applied to the equity in kroner.',
+      'Net income = return on equity × equity.');
+    add('roe-times-assets', 'D3', `=${ROE}*${TA}`,
+      'You applied ROE to total assets (or your equity step ended up equal to total assets). ROE is the return on EQUITY, so it must be multiplied by the equity, which is less than the assets.',
+      'Net income = return on equity × (total assets / equity multiplier).');
+    add('roe-times-sales', 'D3', `=${ROE}*${S}`,
+      'You multiplied ROE by sales. ROE is net income per krone of equity, so it must be multiplied by the equity.',
+      'Net income = return on equity × equity.');
+    add('times-multiplier-again', 'D3', `=${ROE}*D2*D1`,
+      'After finding net income you multiplied it again by the equity multiplier. ROE × equity is already the net income.',
+      'Net income = return on equity × equity, with nothing more.');
+    add('long-formula-bracket', 'D3', `=${ROE}*${TA}/1+${DE}`,
+      'In the long formula a bracket is missing: Excel divides by 1 and adds the debt ratio at the end. Put the whole (1 + debt per krone) in a bracket.',
+      'Write return on equity * total assets / (1 + debt per krone of equity), or use the equity cell.');
+    add('debt-ratio-not-roe', 'D3', `=${DE}*D2`,
+      'You multiplied the equity by the debt per krone of equity instead of by the return on equity. Net income is the owners\' return on their equity.',
+      'Net income = return on equity × equity.');
+    add('divided-by-100', 'D3', `=${ROE}*D2/100`,
+      'You divided by 100. The return cell already holds a percent (a decimal like 0.09), so dividing again makes net income 100 times too small.',
+      'Leave out the /100: return on equity × equity.');
+    add('roe-as-whole', 'D3', `=${ROE}*100*D2`,
+      'You typed the return as a whole number (for example 9 instead of 9%), so net income is 100 times too big.',
+      'Use the return on equity cell itself, which holds the percent.');
+    add('equity-times-multiplier', 'D3', '=D2*D1',
+      'Equity times the multiplier just gives total assets back. Net income comes from ROE: return on equity × equity.',
+      'Net income = return on equity × equity.');
+    add('turnover-added', 'D3', `=${ROE}*${S}/${TA}*D2`,
+      'You multiplied in the asset turnover (sales / total assets) as well. ROE already includes all the Du Pont parts, so net income is just ROE × equity.',
+      'Net income = return on equity × equity.');
+    add('roe-times-debt', 'D3', `=${ROE}*(${TA}-D2)`,
+      'You applied ROE to the debt (total assets minus equity). ROE is the return on the owners\' EQUITY.',
+      'Net income = return on equity × equity.');
+    add('equity-as-income', 'D3', '=D2',
+      'You stopped at the equity. Net income is the return the owners earn on it: multiply the equity by the return on equity.',
+      'Net income = return on equity × equity.');
+    return L;
+  },
+  // </lib dupont>
 };

@@ -328,4 +328,528 @@ export default {
     return L;
   },
   // </lib mirr>
+  // <lib npv-operating>
+'npv-operating': function lib(ex, d, ref) {
+    const cost = d.at(/Equipment cost/), rev = d.at(/Revenue per year/), cc = d.at(/Cash costs/), yrs = d.at(/Years/), resale = d.at(/Resale value/), r = d.at(/Return on similar/);
+    const pv = `-PV(${r},${yrs},D1,${resale})`;
+    const fxPV = 'Discount every yearly cash flow and the resale value back to today with the return on similar businesses: =-PV(return, years, yearly cash flow, resale value).';
+    const fxIRR = 'Use RATE with the number of years, the yearly cash flow, minus the equipment cost (money you pay out today) and the resale value at the end.';
+    const rv = parseFloat(String(d.raw[r])) / (/%/.test(String(d.raw[r])) ? 100 : 1);
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    // ---- D1: the yearly cash flow
+    add({ id: 'revenue-as-cash-flow', step: 'D1', wrong: `=${rev}`,
+      why: 'You used the revenue as the yearly cash flow. The business also has to pay its cash costs every year, so only revenue minus cash costs is money you really get.',
+      fix: 'Yearly cash flow = revenue per year − cash costs per year.' });
+    add({ id: 'revenue-plus-costs', step: 'D1', wrong: `=${rev}+${cc}`,
+      why: 'You added the cash costs to the revenue. Costs are money going out, so they must be taken away from the revenue.',
+      fix: 'Yearly cash flow = revenue per year − cash costs per year.' });
+    add({ id: 'cash-flow-grown', step: 'D1', wrong: `=(${rev}-${cc})*(1+${r})`,
+      why: 'You grew the yearly cash flow with the return on similar businesses. The question gives the yearly revenue and costs as they are; the return is only for discounting, not for making the cash flow bigger.',
+      fix: 'Just take revenue per year − cash costs per year, with no growth factor.' });
+    // ---- D2: present value of the business
+    add({ id: 'no-discounting', step: 'D2', wrong: `=D1*${yrs}+${resale}`,
+      why: 'You added up all the yearly cash flows and the resale value without discounting them. Money that comes in later is worth less today, so each amount must be discounted to today.',
+      fix: fxPV });
+    add({ id: 'perpetuity', step: 'D2', wrong: `=D1/${r}+${resale}/(1+${r})^${yrs}`,
+      why: 'You divided the yearly cash flow by the return, which is the formula for a cash flow that goes on forever (a perpetuity). This business only runs for a limited number of years, so that overstates its value.',
+      fix: 'Value the cash flows as an annuity for the given number of years. ' + fxPV });
+    add({ id: 'fv-not-pv', step: 'D2', wrong: `=FV(${r},${yrs},-D1,-${resale})`,
+      why: 'You used FV, which moves the cash flows forward to the end of the last year. For the NPV you need their value today, so you must move them back (discount) with PV.',
+      fix: fxPV });
+    add({ id: 'discount-once', step: 'D2', wrong: `=(D1*${yrs}+${resale})/(1+${r})`,
+      why: 'You added all cash flows up first and then discounted the total for only one year. Each cash flow must be discounted for the number of years until it arrives, the later ones more.',
+      fix: fxPV });
+    add({ id: 'resale-left-out', step: 'D2', wrong: `=-PV(${r},${yrs},D1)`,
+      why: 'You left the resale value out of the present value. Selling the equipment at the end is also money you get, so it belongs in the value of the business.',
+      fix: 'Put the resale value as the last argument (fv) of PV: =-PV(return, years, yearly cash flow, resale value).' });
+    add({ id: 'resale-not-discounted', step: 'D2', wrong: `=-PV(${r},${yrs},D1)+${resale}`,
+      why: 'You added the resale value as it is, without discounting it. It only comes in at the end of the last year, so it is worth less today.',
+      fix: 'Put the resale value inside PV as the fv argument, so it is discounted with the rest: =-PV(return, years, yearly cash flow, resale value).' });
+    add({ id: 'resale-twice', step: 'D2', wrong: `=${pv}+${resale}`,
+      why: 'The resale value is already inside PV (the last argument). Adding it once more counts it twice.',
+      fix: 'Use only =-PV(return, years, yearly cash flow, resale value), with nothing added after it.' });
+    add({ id: 'resale-wrong-sign', step: 'D2', wrong: `=-PV(${r},${yrs},D1,-${resale})`,
+      why: 'You gave the resale value a minus sign inside PV, so it is treated as money you pay at the end. The yearly cash flow and the resale value are both money you get, so they need the same sign.',
+      fix: 'Give the yearly cash flow and the resale value the same sign: =-PV(return, years, yearly cash flow, resale value).' });
+    add({ id: 'cost-as-resale', step: 'D2', wrong: `=-PV(${r},${yrs},D1,${cost})`,
+      why: 'You put the equipment cost where the resale value belongs. At the end you get only the resale value, not the price you paid.',
+      fix: 'Use the resale value as the last argument of PV.' });
+    add({ id: 'cost-in-fv', step: 'D3', wrong: '=D2', over: { D2: `=-PV(${r},${yrs},D1,${resale}-${cost})`, D3: '=D2' },
+      why: 'You took the equipment cost away from the resale value inside PV. Then the cost is discounted as if you paid it at the end, but you pay it today, so it must not be discounted.',
+      fix: 'Keep only the resale value inside PV, and subtract the full equipment cost afterwards: NPV = present value − equipment cost.' });
+    add({ id: 'extra-year-discount', step: 'D2', wrong: `=${pv}/(1+${r})`,
+      why: 'You divided by (1 + return) once more. PV already discounts every cash flow to today, so this discounts them one year too many.',
+      fix: 'Use the result of PV as it is: =-PV(return, years, yearly cash flow, resale value).' });
+    add({ id: 'one-year-short', step: 'D2', wrong: `=-PV(${r},${yrs}-1,D1,${resale})`,
+      why: 'You used one year less than the life of the business. The business brings cash flows in every year of its life, and the resale value comes at the end of the last year.',
+      fix: 'Use the number of years from the question as nper in PV.' });
+    add({ id: 'pv-type-begin', step: 'D2', wrong: `=-PV(${r},${yrs},D1,${resale},1)`,
+      why: 'You added type 1 to PV, which means the cash flows arrive at the start of each year. Here they come at the end of each year, which is what PV assumes when you leave the type out.',
+      fix: 'Leave out the last argument (type): =-PV(return, years, yearly cash flow, resale value).' });
+    add({ id: 'rate-whole-number', step: 'D2', wrong: `=-PV(${+(rv * 100).toFixed(6)},${yrs},D1,${resale})`,
+      why: 'You typed the return as a whole number (10 instead of 10%). PV then discounts with 1000% per year, so the present value is almost nothing.',
+      fix: 'Use the return cell itself (a percentage), or type it with the % sign.' });
+    add({ id: 'pv-sign', step: 'D2', wrong: `=PV(${r},${yrs},D1,${resale})`,
+      why: 'You left out the minus in front of PV. Excel gives the present value of money you receive as a negative number, so without the minus your value of the business is negative.',
+      fix: 'Put a minus in front: =-PV(return, years, yearly cash flow, resale value).' });
+    // ---- D3: NPV
+    add({ id: 'cost-not-subtracted', step: 'D3', wrong: '=D2',
+      why: 'You stopped at the present value of the business. NPV also takes away what you pay today for the equipment.',
+      fix: 'NPV = present value of the business − equipment cost.' });
+    add({ id: 'cost-twice', step: 'D3', wrong: `=D2-${cost}-${cost}`,
+      why: 'You subtracted the equipment cost twice. You pay for the equipment only once, today.',
+      fix: 'Subtract the equipment cost once: NPV = present value − equipment cost.' });
+    add({ id: 'cost-added', step: 'D3', wrong: `=D2+${cost}`,
+      why: 'You added the equipment cost instead of subtracting it. The cost is money you pay out, so it lowers the NPV.',
+      fix: 'NPV = present value − equipment cost.' });
+    // ---- D4: IRR
+    add({ id: 'irr-simple-return', step: 'D4', wrong: `=(D1*${yrs}+${resale}-${cost})/${cost}`,
+      why: 'You worked out the total profit divided by the cost. That is a return over the whole life, not per year, and it ignores when the money comes in. The IRR is the yearly rate at which the NPV is zero.',
+      fix: fxIRR });
+    add({ id: 'irr-is-required-return', step: 'D4', wrong: `=${r}`,
+      why: 'You gave the return on similar businesses as the IRR. That rate is only what you compare the IRR with; the IRR is the rate this project itself earns, where its NPV becomes zero.',
+      fix: fxIRR });
+    add({ id: 'irr-npv-over-cost', step: 'D4', wrong: `=D3/${cost}`,
+      why: 'You divided the NPV by the cost. That is a profitability measure, not the IRR. The IRR is the discount rate at which the NPV is exactly zero.',
+      fix: fxIRR });
+    add({ id: 'irr-no-resale', step: 'D4', wrong: `=RATE(${yrs},D1,-${cost})`,
+      why: 'You left the resale value out of RATE. The money you get from selling the equipment at the end is part of what the project earns, so the IRR must include it.',
+      fix: 'Add the resale value as the fv argument: =RATE(years, yearly cash flow, −equipment cost, resale value).' });
+    add({ id: 'irr-resale-sign', step: 'D4', wrong: `=RATE(${yrs},D1,-${cost},-${resale})`,
+      why: 'You gave the resale value a minus sign in RATE, so it is treated as money you pay at the end. It is money you get, like the yearly cash flow, so it needs the same (positive) sign.',
+      fix: fxIRR });
+    add({ id: 'irr-no-payment', step: 'D4', wrong: `=RATE(${yrs},0,-${cost},${resale})`,
+      why: 'You put 0 as the yearly payment in RATE, so the yearly cash flows are missing and only the resale value is compared with the cost.',
+      fix: 'Put the yearly cash flow as pmt: =RATE(years, yearly cash flow, −equipment cost, resale value).' });
+    return L;
+  },
+  // </lib npv-operating>
+  // <lib npv-irr>
+'npv-irr': function lib(ex, d, ref) {
+    const yrs = ex.data.map((r, i) => [String(r[0]), i + 1]).filter(([l]) => /^Year \d+$/.test(l)).map(([, i]) => 'B' + i);
+    const k = d.at(/Required return/), cf0 = yrs[0], cf1 = yrs[1], last = yrs[yrs.length - 1], T = yrs.length - 1;
+    const kRaw = String(d.raw[k]), kv = parseFloat(kRaw) / (/%/.test(kRaw) ? 100 : 1);
+    const npv = `NPV(${k},${cf1}:${last})`;
+    const term = (t, p = t) => `${yrs[t]}/(1+${k})^${p}`;
+    const fxN = 'Use =NPV(required return, year 1 cash flow : last cash flow) + the year 0 cash flow. NPV discounts each cash flow by its own number of years; the year 0 cost is already today\'s money, so add it outside NPV.';
+    const fxI = 'Use =IRR(year 0 cash flow : last cash flow), with the cost (negative) and all later cash flows in the range.';
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    // ---- D1: NPV
+    add({ id: 'no-discounting', step: 'D1', wrong: `=SUM(${cf1}:${last})+${cf0}`,
+      why: 'You added the cash flows up without discounting them. Money that comes in later is worth less than money today, so each cash flow must be discounted to today before you add them.',
+      fix: fxN });
+    add({ id: 'cost-sign', step: 'D1', wrong: `=${npv}-${cf0}`,
+      why: 'You subtracted the year 0 cash flow, but it is already a negative number. Minus a negative number adds it, so the cost is counted as money you get.',
+      fix: 'Add the year 0 cash flow as it is (it is negative): =NPV(...) + year 0 cash flow.' });
+    add({ id: 'cost-left-out', step: 'D1', wrong: `=${npv}`,
+      why: 'You stopped at the present value of the later cash flows. The NPV must also include the cost you pay today (the year 0 cash flow).',
+      fix: 'Add the year 0 cash flow after the NPV function: =NPV(...) + year 0 cash flow.' });
+    add({ id: 'cost-inside-npv', step: 'D1', wrong: `=NPV(${k},${cf0}:${last})`,
+      why: 'You put the year 0 cost inside the NPV range. Excel\'s NPV treats the first number in the range as coming after one year, so the cost is discounted one year and all other cash flows one year too many.',
+      fix: 'Start the NPV range at year 1 and add the year 0 cash flow outside: =NPV(rate, year 1 : last year) + year 0.' });
+    add({ id: 'cost-discounted', step: 'D1', wrong: `=${npv}+${cf0}/(1+${k})`,
+      why: 'You discounted the year 0 cost. It is paid today, so it is already worth its full amount today and must not be discounted.',
+      fix: 'Add the year 0 cash flow as it is: =NPV(...) + year 0 cash flow.' });
+    add({ id: 'cost-grown', step: 'D1', wrong: `=${npv}+${cf0}*(1+${k})`,
+      why: 'You multiplied the year 0 cost by (1 + required return). The cost is paid today, so it neither grows nor gets discounted.',
+      fix: 'Add the year 0 cash flow as it is: =NPV(...) + year 0 cash flow.' });
+    add({ id: 'annuity-average', step: 'D1', wrong: `=PV(${k},${T},-AVERAGE(${cf1}:${last}))+${cf0}`,
+      why: 'You used PV with the average cash flow, as if every year brought the same amount. The cash flows are different each year, and big early cash flows are worth more than big late ones, so the average gives a wrong value.',
+      fix: 'Discount each year\'s own cash flow. ' + fxN });
+    add({ id: 'perpetuity', step: 'D1', wrong: `=${cf1}/${k}+${cf0}`,
+      why: 'You divided the first cash flow by the required return, which is the value of a cash flow that goes on forever (a perpetuity). This project ends after a few years and its cash flows change, so that formula does not fit.',
+      fix: fxN });
+    add({ id: 'discount-once', step: 'D1', wrong: `=SUM(${cf1}:${last})/(1+${k})+${cf0}`,
+      why: 'You added up all later cash flows and discounted the total for one year only, as if all of it came in year 1. Each cash flow must be discounted for the number of years until it arrives.',
+      fix: fxN });
+    add({ id: 'simple-interest', step: 'D1', wrong: `=${cf0}${yrs.slice(1).map((c, i) => `+${c}/(1+${i + 1}*${k})`).join('')}`,
+      why: 'You discounted with simple interest: (1 + years × rate). Discounting must be compound: each year the money is divided by (1 + rate) again, so use (1 + rate) to the power of the year.',
+      fix: 'Divide each cash flow by (1 + rate)^year, or use ' + fxN });
+    if (T >= 2) add({ id: 'last-not-discounted', step: 'D1', wrong: `=NPV(${k},${cf1}:${yrs[T - 1]})+${last}+${cf0}`,
+      why: 'You added the last cash flow at its full amount without discounting it. It comes in the last year, so it must be discounted for all those years like the others.',
+      fix: 'Keep the last year inside the NPV range. ' + fxN });
+    if (T >= 2) add({ id: 'last-power-short', step: 'D1', wrong: `=${cf0}${yrs.slice(1).map((c, i) => `+${c}/(1+${k})^${i + 1 === T ? T - 1 : i + 1}`).join('')}`,
+      why: 'You discounted the last cash flow with the power of the year before. A cash flow in year t must be divided by (1 + rate) to the power t.',
+      fix: 'Give each cash flow the power of its own year, or use ' + fxN });
+    if (T >= 2) add({ id: 'power-bracket', step: 'D1', wrong: `=${cf0}${yrs.slice(1).map((c, i) => i + 1 === 2 ? `+${c}/(1+${k}^2)` : `+${term(i + 1)}`).join('')}`,
+      why: 'In the year 2 term the bracket is in the wrong place: you wrote 1+rate^2, so only the rate is squared. The whole (1 + rate) must be raised to the power.',
+      fix: 'Write the discount as (1+rate)^2, with the brackets around 1+rate, or use ' + fxN });
+    if (T >= 2) add({ id: 'first-year-left-out', step: 'D1', wrong: `=NPV(${k},${yrs[2]}:${last})+${cf0}`,
+      why: 'Your NPV range starts at year 2, so the year 1 cash flow is missing. Excel also treats the first cell in the range as year 1, so all the other years are discounted one year too little.',
+      fix: 'The NPV range must start at year 1 and end at the last year. ' + fxN });
+    add({ id: 'extra-discount', step: 'D1', wrong: `=${npv}/(1+${k})+${cf0}`,
+      why: 'You divided the result of NPV by (1 + rate) once more. NPV already discounts each cash flow to today, so this discounts everything one year too many.',
+      fix: fxN });
+    add({ id: 'last-twice', step: 'D1', wrong: `=${npv}+${cf0}+${term(T)}`,
+      why: 'You added the discounted last cash flow again after the NPV. It is already inside the NPV range, so now it counts twice.',
+      fix: fxN });
+    add({ id: 'rate-whole-number', step: 'D1', wrong: `=NPV(${+(kv * 100).toFixed(6)},${cf1}:${last})+${cf0}`,
+      why: 'You typed the required return as a whole number (13 instead of 13%). NPV then discounts with 1300% per year, so the later cash flows are worth almost nothing.',
+      fix: 'Use the required return cell (a percentage), or type the rate with the % sign.' });
+    add({ id: 'rounded-factors', step: 'D1', wrong: `=${cf0}${yrs.slice(1).map((c, i) => `+${c}*ROUND(1/(1+${k})^${i + 1},2)`).join('')}`,
+      why: 'You rounded the discount factors to two decimals before multiplying. Each factor is multiplied by a large cash flow, so the small rounding errors become a noticeable error in the NPV.',
+      fix: 'Do not round in between: use the full discount factor 1/(1+rate)^year, or ' + fxN });
+    // ---- D2: IRR
+    add({ id: 'irr-is-required-return', step: 'D2', wrong: `=${k}`,
+      why: 'You gave the required return as the IRR. The required return is what the project must earn; the IRR is what it really earns: the rate at which its NPV is zero. You compare the two to decide.',
+      fix: fxI });
+    add({ id: 'irr-accounting-return', step: 'D2', wrong: `=AVERAGE(${cf1}:${last})/(-${cf0})`,
+      why: 'You divided the average cash flow by the cost. That rule of thumb ignores when the money comes in and that the cost must be paid back. The IRR is the discount rate at which the NPV is zero.',
+      fix: fxI });
+    add({ id: 'irr-payback', step: 'D2', wrong: `=-${cf0}/AVERAGE(${cf1}:${last})`,
+      why: 'You divided the cost by the average cash flow. That gives a number of years (a payback time), not a rate of return.',
+      fix: fxI });
+    add({ id: 'irr-rate-average', step: 'D2', wrong: `=RATE(${T},AVERAGE(${cf1}:${last}),${cf0})`,
+      why: 'You used RATE with the average cash flow. RATE assumes the same payment every year; here the cash flows differ, and when the big ones come matters for the IRR.',
+      fix: 'IRR works with uneven cash flows. ' + fxI });
+    add({ id: 'irr-is-npv', step: 'D2', wrong: '=D1',
+      why: 'You copied the NPV into the IRR cell. The NPV is an amount of money; the IRR is a rate (a percentage): the discount rate at which the NPV becomes zero.',
+      fix: fxI });
+    if (T >= 2) add({ id: 'irr-last-left-out', step: 'D2', wrong: `=IRR(${cf0}:${yrs[T - 1]})`,
+      why: 'Your IRR range stops one year early, so the last cash flow is missing. The IRR must use all cash flows of the project.',
+      fix: fxI });
+    add({ id: 'irr-plus-required', step: 'D2', wrong: `=IRR(${cf0}:${last})+${k}`,
+      why: 'You added the required return to the IRR. The IRR is already the project\'s own rate of return; you only compare it with the required return, you do not add them.',
+      fix: fxI });
+    add({ id: 'irr-minus-required', step: 'D2', wrong: `=IRR(${cf0}:${last})-${k}`,
+      why: 'You subtracted the required return from the IRR. That difference is not asked; the IRR itself is the answer, and you compare it with the required return to decide.',
+      fix: fxI });
+    return L;
+  },
+  // </lib npv-irr>
+  // <lib npv-capm>
+'npv-capm': function lib(ex, d, ref) {
+    const beta = d.at(/Beta/), rf = d.at(/Risk-free/);
+    const hasRm = d.has(/Expected market return/), Rm = hasRm ? d.at(/Expected market/) : null;
+    const P = hasRm ? `(${Rm}-${rf})` : d.at(/Market risk premium/);
+    const num = (c) => { const r = String(d.raw[c]); return parseFloat(r) / (/%/.test(r) ? 100 : 1); };
+    const kv = num(rf) + num(beta) * (hasRm ? num(Rm) - num(rf) : num(P));
+    const ys = [];
+    for (let i = 1; i <= d.rows; i++) if (/^Year \d+$/.test(d.label('B' + i))) ys.push('B' + i);
+    const y0 = ys[0], y1 = ys[1], yN = ys[ys.length - 1], T = ys.length - 1;
+    const npv = `NPV(D1,${y1}:${yN})`;
+    const prem = hasRm ? 'the market risk premium (expected market return minus the risk-free rate)' : 'the market risk premium';
+    const fxR = hasRm
+      ? 'Discount rate (CAPM) = risk-free rate + beta × (expected market return − risk-free rate).'
+      : 'Discount rate (CAPM) = risk-free rate + beta × market risk premium.';
+    const fxN = 'Use =NPV(discount rate, year 1 cash flow : last cash flow) + the year 0 cash flow. The year 0 cost is paid today, so it goes outside NPV and is not discounted.';
+    const pw = (f) => `=${y0}${ys.slice(1).map((c, i) => `+${c}/${f(i + 1)}`).join('')}`;
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    // ---- D1: the CAPM discount rate
+    add({ id: 'rf-only', step: 'D1', wrong: `=${rf}`,
+      why: 'You used the risk-free rate as the discount rate. The project is risky, so the owners want more than a safe return: CAPM adds a risk premium of beta times ' + prem + '.',
+      fix: fxR });
+    if (!hasRm) add({ id: 'premium-only', step: 'D1', wrong: `=${P}`,
+      why: 'You used only the market risk premium. CAPM starts from the risk-free rate and adds beta times the premium; the premium alone is neither.',
+      fix: fxR });
+    if (hasRm) add({ id: 'market-return-only', step: 'D1', wrong: `=${Rm}`,
+      why: 'You used the expected market return as the discount rate. That fits only a project with beta 1. CAPM adjusts for this project\'s own risk with its beta.',
+      fix: fxR });
+    if (hasRm) add({ id: 'market-not-minus-rf', step: 'D1', wrong: `=${rf}+${beta}*${Rm}`,
+      why: 'You multiplied beta by the expected market return. Beta must multiply the market risk PREMIUM, which is the market return minus the risk-free rate; otherwise the risk-free rate is counted twice.',
+      fix: fxR });
+    if (hasRm) add({ id: 'premium-reversed', step: 'D1', wrong: `=${rf}+${beta}*(${rf}-${Rm})`,
+      why: 'You took the risk-free rate minus the market return, so the risk premium turns negative. The premium is the expected market return minus the risk-free rate.',
+      fix: fxR });
+    add({ id: 'no-beta', step: 'D1', wrong: `=${rf}+${P}`,
+      why: 'You added the full market risk premium without multiplying it by beta. Beta says how risky these shares are compared with the market, so the premium must be scaled by beta.',
+      fix: fxR });
+    add({ id: 'no-rf', step: 'D1', wrong: `=${beta}*${P}`,
+      why: 'You left out the risk-free rate. Beta times the premium is only the extra return for risk; it comes on top of the risk-free rate.',
+      fix: fxR });
+    add({ id: 'beta-times-rf', step: 'D1', wrong: `=${beta}*${rf}`,
+      why: 'You multiplied beta by the risk-free rate. Beta belongs to the risk premium, not to the safe rate; the risk-free rate is added as it is.',
+      fix: fxR });
+    add({ id: 'divide-by-beta', step: 'D1', wrong: `=${rf}+${P}/${beta}`,
+      why: 'You divided the premium by beta. Beta tells how many times the market risk the shares carry, so you must MULTIPLY the premium by beta.',
+      fix: fxR });
+    add({ id: 'beta-times-all', step: 'D1', wrong: `=(${rf}+${P})*${beta}`,
+      why: 'You multiplied the risk-free rate by beta too. Only the risk premium is scaled by beta; the risk-free rate is added on its own.',
+      fix: fxR });
+    add({ id: 'bracket-rf-beta', step: 'D1', wrong: `=(${rf}+${beta})*${P}`,
+      why: 'Your bracket adds the risk-free rate to beta before multiplying by the premium. Beta must multiply only the premium; then add the risk-free rate.',
+      fix: 'Write it without that bracket: risk-free rate + beta*premium (Excel multiplies before it adds). ' + fxR });
+    add({ id: 'beta-as-premium', step: 'D1', wrong: `=${rf}+${beta}`,
+      why: 'You added beta to the risk-free rate. Beta is not a rate, it is a risk measure that multiplies the market risk premium.',
+      fix: fxR });
+    if (!hasRm) add({ id: 'rf-premium-swapped', step: 'D1', wrong: `=${P}+${beta}*${rf}`,
+      why: 'You swapped the risk-free rate and the market risk premium. Beta multiplies the premium, and the risk-free rate is added on its own.',
+      fix: fxR });
+    add({ id: 'rf-twice', step: 'D1', wrong: `=${rf}+${rf}+${beta}*${P}`,
+      why: 'You added the risk-free rate twice. CAPM has it only once: risk-free rate plus beta times the premium.',
+      fix: fxR });
+    add({ id: 'rate-rounded', step: 'D1', wrong: `=ROUND(${rf}+${beta}*${P},2)`,
+      why: 'You rounded the discount rate to a whole percent. The NPV is sensitive to the rate, so the rounding changes the NPV; keep the full rate.',
+      fix: 'Do not round the rate. ' + fxR });
+    add({ id: 'rate-whole-number', step: 'D1', wrong: `=${+(kv * 100).toFixed(6)}`,
+      why: 'You typed the discount rate as a whole number of percent. Excel then reads it as that many times 100%, so the NPV discounts the cash flows almost to nothing.',
+      fix: 'Let Excel compute the rate from the cells, or type it with the % sign. ' + fxR });
+    // ---- D2: the NPV
+    add({ id: 'no-discounting', step: 'D2', wrong: `=${ys.join('+')}`,
+      why: 'You added the cash flows without discounting them. Money that comes later is worth less today, so each later cash flow must be divided by (1 + discount rate) for each year until it comes.',
+      fix: fxN });
+    add({ id: 'cost-sign', step: 'D2', wrong: `=${npv}-${y0}`,
+      why: 'You subtracted the year 0 cash flow, but it is already negative. Minus a negative number adds it, so the cost becomes money you get.',
+      fix: 'Add the year 0 cash flow as it is (it is negative). ' + fxN });
+    add({ id: 'cost-left-out', step: 'D2', wrong: `=${npv}`,
+      why: 'You only have the present value of the later cash flows. The NPV must also include the cost paid today (the year 0 cash flow).',
+      fix: fxN });
+    add({ id: 'cost-twice', step: 'D2', wrong: `=${npv}+${y0}+${y0}`,
+      why: 'You added the year 0 cost twice. The project costs that amount only once.',
+      fix: fxN });
+    add({ id: 'rf-as-discount', step: 'D2', wrong: `=NPV(${rf},${y1}:${yN})+${y0}`,
+      why: 'You discounted with the risk-free rate instead of the CAPM rate you worked out. The project is as risky as the firm, so it must be discounted with the return the owners require.',
+      fix: 'Use your discount rate cell inside NPV. ' + fxN });
+    add({ id: 'simple-interest', step: 'D2', wrong: pw((t) => `(1+D1*${t})`),
+      why: 'You discounted with simple interest (1 + rate × years). Discounting is compound: a cash flow in year t is divided by (1 + rate) to the power t.',
+      fix: fxN });
+    add({ id: 'perpetuity', step: 'D2', wrong: `=${y0}+${y1}/D1`,
+      why: 'You divided the first cash flow by the rate, which is the value of a cash flow that goes on forever (a perpetuity). This project only has a few cash flows, each discounted for its own year.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'last-not-discounted', step: 'D2', wrong: `=${y0}+NPV(D1,${y1}:${ys[T - 1]})+${yN}`,
+      why: 'You added the last cash flow at its full amount. It comes years from now, so it must be discounted like the others.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'last-left-out', step: 'D2', wrong: `=${y0}+NPV(D1,${y1}:${ys[T - 1]})`,
+      why: 'You left the last cash flow out. The NPV must include every cash flow of the project, up to the last year.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'cost-with-year1', step: 'D2', wrong: `=(${y0}+${y1})/(1+D1)${ys.slice(2).map((c, i) => `+${c}/(1+D1)^${i + 2}`).join('')}`,
+      why: 'You added the year 0 cost to the year 1 cash flow and discounted them together. The cost is paid today, so it must not be discounted.',
+      fix: fxN });
+    add({ id: 'range-starts-at-cost', step: 'D2', wrong: `=NPV(D1,${y0}:${ys[T - 1]})+${y0}`,
+      why: 'Your NPV range starts at year 0 and stops one year early. The range must hold the later cash flows only (year 1 to the last year); the cost is added outside.',
+      fix: fxN });
+    add({ id: 'cost-inside-npv', step: 'D2', wrong: `=NPV(D1,${y0}:${yN})`,
+      why: 'You put the year 0 cost inside the NPV range. Excel\'s NPV treats the first cell as coming after one year, so the cost is discounted and every other cash flow is discounted one year too many.',
+      fix: fxN });
+    add({ id: 'cost-inside-and-added', step: 'D2', wrong: `=NPV(D1,${y0}:${yN})+${y0}`,
+      why: 'Your NPV range starts at year 0, so the cost is inside NPV (discounted, and every cash flow is pushed one year later) and you added it once more outside.',
+      fix: 'Start the NPV range at year 1. ' + fxN });
+    add({ id: 'extra-discount', step: 'D2', wrong: `=${npv}/(1+D1)+${y0}`,
+      why: 'You divided the result of NPV by (1 + rate) once more. NPV already discounts every cash flow to today, so this is one year too many.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'last-power-too-high', step: 'D2', wrong: pw((t) => `(1+D1)^${t === T ? T + 1 : t}`),
+      why: 'You discounted the last cash flow with one power too many. A cash flow in year t is divided by (1 + rate) to the power t.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'last-power-short', step: 'D2', wrong: pw((t) => `(1+D1)^${t === T ? T - 1 : t}`),
+      why: 'You discounted the last cash flow for one year too few. A cash flow in year t is divided by (1 + rate) to the power t.',
+      fix: fxN });
+    if (T >= 2) add({ id: 'same-power-all', step: 'D2', wrong: pw(() => `(1+D1)^${T}`),
+      why: 'You discounted every cash flow with the power of the last year. Earlier cash flows come sooner, so each one gets the power of its own year.',
+      fix: fxN });
+    add({ id: 'rounded-factor', step: 'D2', wrong: `=${y0}${ys.slice(1).map((c, i) => `+${c}*ROUND(1/(1+D1),2)^${i + 1}`).join('')}`,
+      why: 'You rounded the discount factor 1/(1 + rate) to two decimals. It multiplies large cash flows, and is raised to a power, so the small rounding grows into a clear error in the NPV.',
+      fix: 'Do not round in between. ' + fxN });
+    return L;
+  },
+  // </lib npv-capm>
+  // <lib aar>
+'aar': function lib(ex, d, ref) {
+    const inv = d.at(/Investment/), life = d.at(/Life/), profit = d.at(/Profit before/), tax = d.at(/Tax rate/);
+    const num = (c) => { const r = String(d.raw[c]); return parseFloat(r) / (/%/.test(r) ? 100 : 1); };
+    const tv = num(tax);
+    const fxD = 'Straight-line depreciation to zero: yearly depreciation = investment ÷ life in years.';
+    const fxN = 'Net income per year = (profit before depreciation and tax − yearly depreciation) × (1 − tax rate).';
+    const fxB = 'The book value falls in a straight line from the investment to 0, so the average book value = (investment + 0) ÷ 2.';
+    const fxA = 'AAR = net income per year ÷ average book value.';
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    // ---- D1: depreciation
+    // step D2: the whole cost written off shows in the net income (the D1 number alone is also the investment itself)
+    add({ id: 'dep-whole-cost', step: 'D2', wrong: `=(${profit}-${inv})*(1-${tax})`, over: { D1: `=${inv}`, D2: `=(${profit}-D1)*(1-${tax})` },
+      why: 'You wrote the whole investment off in one year. Straight-line depreciation spreads it evenly over every year of its life.',
+      fix: fxD });
+    add({ id: 'dep-after-tax', step: 'D1', wrong: `=${inv}*(1-${tax})/${life}`,
+      why: 'You took tax off the depreciation. Depreciation is just the investment spread over the years; tax comes later, on the profit after depreciation.',
+      fix: fxD });
+    add({ id: 'dep-by-profit', step: 'D1', wrong: `=${inv}/${profit}`,
+      why: 'You divided the investment by the profit. Depreciation spreads the investment over the number of years of its life.',
+      fix: fxD });
+    add({ id: 'dep-one-year-short', step: 'D1', wrong: `=${inv}/(${life}-1)`,
+      why: 'You spread the investment over one year less than its life. It is depreciated over all the years of its life, down to zero at the end of the last year.',
+      fix: fxD });
+    add({ id: 'dep-percent', step: 'D1', wrong: `=${inv}*${+tv.toFixed(6)}`,
+      why: 'You took a fixed percentage of the investment as depreciation (like a reducing-balance method). The question says straight-line to zero: the same amount every year, the investment divided by the life.',
+      fix: fxD });
+    // ---- D2: net income
+    add({ id: 'no-tax', step: 'D2', wrong: `=${profit}-D1`,
+      why: 'You did not take the tax off. Net income is the profit after depreciation AND after tax.',
+      fix: fxN });
+    add({ id: 'no-depreciation', step: 'D2', wrong: `=${profit}*(1-${tax})`,
+      why: 'You did not subtract the depreciation. In accounting, the cost of the shop is charged as depreciation every year, so it lowers the profit before tax is worked out.',
+      fix: fxN });
+    add({ id: 'profit-as-income', step: 'D2', wrong: `=${profit}`,
+      why: 'You used the profit before depreciation and tax as the net income. The AAR uses the accounting net income, so depreciation and tax must still come off.',
+      fix: fxN });
+    add({ id: 'tax-before-dep', step: 'D2', wrong: `=${profit}*(1-${tax})-D1`,
+      why: 'You took the tax off before subtracting the depreciation. Depreciation is subtracted first, because tax is paid only on the profit that is left after depreciation.',
+      fix: fxN });
+    add({ id: 'income-times-tax', step: 'D2', wrong: `=(${profit}-D1)*${tax}`,
+      why: 'You multiplied the profit by the tax rate, which gives the tax paid, not what is left. The net income is the profit times (1 − tax rate).',
+      fix: fxN });
+    add({ id: 'income-all-years', step: 'D2', wrong: `=(${profit}-D1)*(1-${tax})*${life}`,
+      why: 'You added the net income of all years together. The question asks for the yearly net income, and the AAR uses the average yearly income.',
+      fix: 'Do not multiply by the life. ' + fxN });
+    add({ id: 'income-per-life', step: 'D2', wrong: `=(${profit}-D1)*(1-${tax})/${life}`,
+      why: 'You divided the net income by the life. The profit given is already per year, so the net income is already a yearly amount.',
+      fix: 'Do not divide by the life. ' + fxN });
+    add({ id: 'dep-twice', step: 'D2', wrong: `=(${profit}-2*D1)*(1-${tax})`,
+      why: 'You subtracted the depreciation twice. Each year only one year\'s depreciation is charged.',
+      fix: fxN });
+    add({ id: 'tax-twice', step: 'D2', wrong: `=(${profit}-D1)*(1-${tax})*(1-${tax})`,
+      why: 'You took the tax off twice. The profit is taxed only once.',
+      fix: fxN });
+    add({ id: 'investment-subtracted', step: 'D2', wrong: `=(${profit}-D1-${inv})*(1-${tax})`,
+      why: 'You subtracted the whole investment as well as the depreciation. In accounting, the investment is charged only through the yearly depreciation; subtracting it again counts it twice.',
+      fix: fxN });
+    add({ id: 'tax-bracket', step: 'D2', wrong: `=(${profit}-D1)*1-${tax}`,
+      why: 'The bracket around (1 − tax rate) is missing, so Excel multiplies by 1 and then takes away the tax rate as a tiny number. The profit must be multiplied by the whole (1 − tax rate).',
+      fix: 'Put brackets around 1 − tax rate. ' + fxN });
+    add({ id: 'tax-whole-number', step: 'D2', wrong: `=(${profit}-D1)*(1-${+(tv * 100).toFixed(6)})`,
+      why: 'You typed the tax rate as a whole number (30 instead of 30%), so (1 − tax) becomes a large negative number and the net income is far too negative.',
+      fix: 'Use the tax rate cell, or type the rate with the % sign. ' + fxN });
+    add({ id: 'subtraction-reversed', step: 'D2', wrong: `=(D1-${profit})*(1-${tax})`,
+      why: 'You subtracted the profit from the depreciation, the wrong way round, so the net income has the wrong sign.',
+      fix: 'Start from the profit and take the depreciation away. ' + fxN });
+    // ---- D3: average book value
+    add({ id: 'book-is-dep', step: 'D3', wrong: `=${inv}/${life}`,
+      why: 'You divided the investment by the life, which is the yearly depreciation, not the average book value. The book value starts at the investment and falls to 0, so its average is half the investment.',
+      fix: fxB });
+    add({ id: 'book-full-cost', step: 'D3', wrong: `=${inv}`,
+      why: 'You used the full investment as the book value. The book value goes down every year to 0, so on average it is only half of the investment.',
+      fix: fxB });
+    add({ id: 'book-end-year1', step: 'D3', wrong: `=(${inv}+(${inv}-D1))/2`,
+      why: 'You averaged the start value and the value after one year. The average book value is over the whole life: from the investment at the start to 0 at the end.',
+      fix: fxB });
+    add({ id: 'book-plus-dep', step: 'D3', wrong: `=(${inv}+D1)/2`,
+      why: 'You averaged the investment with the yearly depreciation. The two values to average are the book value at the start (the investment) and at the end (0).',
+      fix: fxB });
+    add({ id: 'book-minus-dep', step: 'D3', wrong: `=(${inv}-D1)/2`,
+      why: 'You started from the book value after one year. The average is between the book value at the very start (the full investment) and 0 at the end.',
+      fix: fxB });
+    add({ id: 'book-after-tax', step: 'D3', wrong: `=${inv}*(1-${tax})/2`,
+      why: 'You took tax off the investment. The book value is the investment as it is, minus the depreciation so far; tax plays no part in it.',
+      fix: fxB });
+    // ---- D4: AAR
+    add({ id: 'aar-over-cost', step: 'D4', wrong: `=D2/${inv}`,
+      why: 'You divided by the investment. The AAR divides by the AVERAGE book value, which is only half of the investment because it is depreciated to 0.',
+      fix: fxA });
+    add({ id: 'aar-over-dep', step: 'D4', wrong: '=D2/D1',
+      why: 'You divided by the yearly depreciation (the investment ÷ life). The AAR divides the net income by the average book value (the average amount invested).',
+      fix: fxA });
+    add({ id: 'aar-over-profit', step: 'D4', wrong: `=D2/${profit}`,
+      why: 'You divided the net income by the profit before depreciation and tax. That is a profit margin; the AAR compares the net income with the average book value.',
+      fix: fxA });
+    add({ id: 'aar-pretax', step: 'D4', wrong: `=(${profit}-D1)/D3`,
+      why: 'You used the profit before tax in the AAR. The AAR uses the net income, which is after tax.',
+      fix: 'Use your net income cell. ' + fxA });
+    add({ id: 'aar-dep-added-back', step: 'D4', wrong: '=(D2+D1)/D3',
+      why: 'You added the depreciation back to the net income, which makes it a cash flow. The AAR is an accounting measure and uses the net income itself.',
+      fix: fxA });
+    add({ id: 'aar-over-cost-minus-dep', step: 'D4', wrong: `=D2/(${inv}-D1)`,
+      why: 'You divided by the book value after one year. The AAR divides by the average book value over the whole life: (investment + 0) ÷ 2.',
+      fix: fxA });
+    add({ id: 'aar-inverted', step: 'D4', wrong: '=D3/D2',
+      why: 'You divided the book value by the net income, the wrong way round. The AAR is the income as a share of the average book value.',
+      fix: fxA });
+    return L;
+  },
+  // </lib aar>
+  // <lib crossover>
+'crossover': function lib(ex, d, ref) {
+    const N = d.rows; // rows 2..N are years 0..N-2
+    const num = (c) => { const r = String(d.raw[c]); return parseFloat(r) / (/%/.test(r) ? 100 : 1); };
+    const A = (i) => `B${i}`, B = (i) => `C${i}`;
+    const rA = `B2:B${N}`, rB = `C2:C${N}`, rD = `D2:D${N}`, rA1 = `B3:B${N}`;
+    // the crossover rate in numbers (for a rate a student types in by hand)
+    const diff = []; for (let i = 2; i <= N; i++) diff.push(num(A(i)) - num(B(i)));
+    const npvAt = (r) => diff.reduce((s, x, t) => s + x / (1 + r) ** t, 0);
+    let lo = -0.9, hi = 10, x = NaN;
+    if (Math.sign(npvAt(lo)) !== Math.sign(npvAt(hi))) { for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (Math.sign(npvAt(m)) === Math.sign(npvAt(lo))) lo = m; else hi = m; } x = (lo + hi) / 2; }
+    const fxR = 'Make a column with the difference of the two plans for every year (plan A − plan B), and take =IRR of that whole column, year 0 to the last year. At that rate the two plans have the same NPV.';
+    const fxN = 'NPV of plan A at the crossover rate = plan A\'s year 0 cash flow + NPV(crossover rate, plan A\'s cash flows from year 1 to the last year).';
+    const L = [];
+    const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
+    const overD = (f) => { const o = {}; for (let i = 2; i <= N; i++) o['D' + i] = f(i); return { step: 'D' + N, over: o, wrong: o['D' + N] }; };
+    // ---- the difference column
+    add({ id: 'running-total-diff', ...overD((i) => i === 2 ? `=B2-C2` : `=D${i - 1}+B${i}-C${i}`),
+      why: 'You made a running total of the differences. The crossover rate needs the difference of each single year (plan A − plan B in that year), not the total so far.',
+      fix: 'In each row take only that year\'s plan A cash flow minus that year\'s plan B cash flow. ' + fxR });
+    if (N >= 4) add({ id: 'diff-wrong-year', step: 'D4', wrong: '=B4-C3',
+      why: 'In one row you subtracted plan B\'s cash flow of the year before. Both cash flows in a row must be from the same year.',
+      fix: 'Plan A minus plan B of the same year in every row. ' + fxR });
+    if (N >= 4) add({ id: 'diff-adds-previous', step: 'D4', wrong: '=(B4-C4)+(B3-C3)',
+      why: 'You added the year before\'s difference to this year\'s difference, so it is counted twice. Each row is only the difference of its own year.',
+      fix: 'Plan A minus plan B of that year only. ' + fxR });
+    add({ id: 'diff-plus', step: 'D' + N, wrong: `=B${N}+C${N}`,
+      why: 'In the last year you added the two plans\' cash flows instead of subtracting them. The crossover rate is the IRR of the DIFFERENCE between the plans.',
+      fix: 'Use plan A − plan B in every row. ' + fxR });
+    // ---- the crossover rate
+    add({ id: 'irr-plan-a', step: 'F2', wrong: `=IRR(${rA})`,
+      why: 'You took the IRR of plan A alone. That is the rate where plan A\'s NPV is zero, not the rate where both plans have the SAME NPV. That rate comes from the difference of the two plans.',
+      fix: fxR });
+    add({ id: 'irr-plan-b', step: 'F2', wrong: `=IRR(${rB})`,
+      why: 'You took the IRR of plan B alone. That is where plan B\'s NPV is zero, not where the two plans have the same NPV. The crossover rate is the IRR of the yearly differences between the plans.',
+      fix: fxR });
+    add({ id: 'average-irrs', step: 'F2', wrong: `=(IRR(${rA})+IRR(${rB}))/2`,
+      why: 'You averaged the two plans\' IRRs. There is no reason the crossover rate lies halfway; it is the rate where the NPV of plan A equals the NPV of plan B, which is the IRR of their yearly differences.',
+      fix: fxR });
+    add({ id: 'irr-minus-irr', step: 'F2', wrong: `=IRR(${rA})-IRR(${rB})`,
+      why: 'You subtracted the two IRRs. The subtraction must be done on the cash flows, year by year, before you take the IRR, not on the rates afterwards.',
+      fix: fxR });
+    const short = diff.slice(0, -1);
+    if (N >= 3 && short.some((v) => v > 0) && short.some((v) => v < 0)) add({ id: 'diff-last-left-out', step: 'F2', wrong: `=IRR(D2:D${N - 1})`,
+      why: 'Your IRR range stops one year early, so the last year\'s difference is missing. The IRR must use the differences of all years, year 0 to the last year.',
+      fix: fxR });
+    add({ id: 'irr-both-plans', step: 'F2', wrong: `=IRR(B2:C${N})`,
+      why: 'You took the IRR of both plans\' cash flows in one range. That mixes the two plans into one list of cash flows that belongs to no project. The crossover rate is the IRR of the yearly differences, plan A − plan B.',
+      fix: fxR });
+    add({ id: 'total-return-rule', step: 'F2', wrong: `=SUM(${rA1})/-B2-1`,
+      why: 'You divided plan A\'s total cash by its cost and subtracted 1. That is a total return without timing, and it ignores plan B. The crossover rate is the IRR of the yearly differences between the plans.',
+      fix: fxR });
+    if (isFinite(x)) add({ id: 'rate-rounded', step: 'F2', wrong: `=${Math.round(x * 100) / 100}`,
+      why: 'You typed the crossover rate in by hand, rounded. The NPV at the crossover rate is sensitive to the rate, so the rounding makes the NPV wrong; let Excel compute the rate.',
+      fix: 'Use the formula, do not type the result: ' + fxR });
+    // ---- the NPV at the crossover rate
+    add({ id: 'npv-not-discounted', step: 'F3', wrong: `=B2+SUM(${rA1})`,
+      why: 'You added plan A\'s later cash flows without discounting them. The NPV at the crossover rate must discount each cash flow with that rate.',
+      fix: fxN });
+    add({ id: 'npv-cost-left-out', step: 'F3', wrong: `=NPV(F2,${rA1})`,
+      why: 'You left out plan A\'s year 0 cost. The NPV is the present value of the later cash flows plus the year 0 cash flow (negative).',
+      fix: fxN });
+    add({ id: 'npv-cost-sign', step: 'F3', wrong: `=-B2+NPV(F2,${rA1})`,
+      why: 'You put a minus in front of the year 0 cash flow, but it is already negative, so the cost became money you get.',
+      fix: 'Add the year 0 cash flow as it is. ' + fxN });
+    add({ id: 'npv-of-difference', step: 'F3', wrong: `=D2+NPV(F2,D3:D${N})`,
+      why: 'You took the NPV of the difference column. At the crossover rate that is always zero, by definition. The question asks for the NPV of a plan itself at that rate.',
+      fix: fxN });
+    add({ id: 'npv-diff-flows-a-cost', step: 'F3', wrong: `=B2+NPV(F2,D3:D${N})`,
+      why: 'You discounted the difference column but added plan A\'s cost. Use the cash flows of one plan (plan A) throughout, not the differences.',
+      fix: fxN });
+    if (N >= 3) add({ id: 'npv-b-year1', step: 'F3', wrong: `=B2+NPV(F2,C3${N >= 4 ? ',B4:B' + N : ''})`,
+      why: 'For year 1 you took plan B\'s cash flow while the rest is plan A. All the cash flows must come from the same plan.',
+      fix: fxN });
+    add({ id: 'npv-extra-factor', step: 'F3', wrong: `=(B2+NPV(F2,${rA1}))*(1+F2)`,
+      why: 'You multiplied the NPV by (1 + rate). The NPV is already the value today; multiplying moves it one year into the future.',
+      fix: fxN });
+    add({ id: 'npv-both-costs', step: 'F3', wrong: `=B2+C2+NPV(F2,${rA1})`,
+      why: 'You added the year 0 cost of both plans. The NPV of plan A only has plan A\'s own cost.',
+      fix: fxN });
+    add({ id: 'npv-range-from-0', step: 'F3', wrong: `=B2+NPV(F2,${rA})`,
+      why: 'Your NPV range starts at year 0. Excel\'s NPV treats the first cell as year 1, so the cost is discounted and counted twice, and every other year is discounted one year too many.',
+      fix: 'Start the NPV range at year 1. ' + fxN });
+    if (N >= 4) add({ id: 'npv-last-left-out', step: 'F3', wrong: `=B2+NPV(F2,B3:B${N - 1})`,
+      why: 'Your NPV range stops one year early, so plan A\'s last cash flow is missing.',
+      fix: 'The range must go to the last year. ' + fxN });
+    add({ id: 'npv-rate-whole', step: 'F3', wrong: `=B2+NPV(F2*100,${rA1})`,
+      why: 'You multiplied the rate by 100, so NPV discounts with thousands of percent and the later cash flows almost vanish. Excel needs the rate as a decimal (a percentage).',
+      fix: 'Use the rate cell as it is. ' + fxN });
+    if (isFinite(x)) add({ id: 'npv-rate-typed', step: 'F3', wrong: `=B2+NPV(${Math.round(x * 1000) / 1000},${rA1})`,
+      why: 'You typed the crossover rate by hand, rounded, instead of using the rate cell. The small rounding changes the NPV.',
+      fix: 'Refer to the crossover rate cell. ' + fxN });
+    return L;
+  },
+  // </lib crossover>
 };
