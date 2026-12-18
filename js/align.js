@@ -442,6 +442,13 @@ function describe(t, raw, cx, ref, M) {
     const kids = (n) => (n.k === 'bin' ? [n.l, n.r] : n.k === 'neg' || n.k === 'pct' ? [n.e] : n.k === 'fn' ? n.args : []);
     const sameShape = (x, y) => x.k === y.k && (x.k !== 'bin' || x.op === y.op) && (x.k !== 'fn' || (x.name === y.name && x.args.length === y.args.length));
     const spot = (x, y) => { if (!sameShape(x, y)) return [x, y]; const kx = kids(x), ky = kids(y), d = kx.map((q, i) => (eq(q, ky[i]) ? -1 : i)).filter((i) => i >= 0); return d.length === 1 ? spot(kx[d[0]], ky[d[0]]) : [x, y]; };
+    // several slips in one formula: the same shape, but two or three separate parts differ. Name each one.
+    const spots = (x, y, d = 0) => { if (d > 6 || !sameShape(x, y)) return [[x, y]]; const kx = kids(x), ky = kids(y); return kx.flatMap((q, i) => (eq(q, ky[i]) ? [] : spots(q, ky[i], d + 1))); };
+    const many = spots(s, p);
+    if (globalThis.__XP_MULTI !== 0 && many.length >= 2 && many.length <= 3 && many.every(([a2, b2]) => size(a2) <= 6 && size(b2) <= 6)) {
+      const one = ([a2, b2]) => (leaf(a2) && leaf(b2) ? (same(E(a2), -E(b2), 1e-9) ? `${say(a2)} needs the opposite sign` : `you use ${say(a2)}, but this place needs ${say(b2)}`) : `the part ${code(a2)}${inNum(a2).replace(/,$/, '')} should be ${code(b2)}${inNum(b2).replace(/,$/, '')}`);
+      return { kind: 'method', text: `<b>${many.length === 2 ? 'Two' : 'Three'} separate slips in this formula.</b> Your formula gives ${val(s)}, but this step should give ${val(p)}. <ol>${many.map((m) => `<li>${one(m)}.</li>`).join('')}</ol>Fix all ${many.length}: each one alone is not enough.` };
+    }
     const [ss, pp] = spot(s, p);
     if (ss !== s && size(ss) < size(s)) notes.unshift(`The problem is the part ${code(ss)}${inNum(ss).replace(/,$/, '')} which gives ${val(ss)}. Here the step needs ${code(pp)}${inNum(pp).replace(/,$/, '')} which gives ${val(pp)}.`);
     const opsOf = (n) => new Set(nodes(n).map(({ n: q }) => (q.k === 'bin' ? q.op : q.k === 'fn' ? q.name : '')).filter(Boolean));
@@ -539,14 +546,16 @@ export function stepNamesOf(data, ref) {
     return out;
   } catch (_) { return []; }
 }
-export function stepPath(raw, data, ref, ai) {
+export function stepPath(raw, data, ref, ai, ansRef = null) {
   try {
     const M = new Sheet({ ...data, ...ref.cells }), S = new Sheet(raw), rAns = ref.answers[ai];
     const order = Object.keys(ref.cells), deps = chainOf({ ...data, ...ref.cells }, rAns).filter((c) => ref.cells[c] !== undefined);
     deps.sort((x, y) => order.indexOf(x) - order.indexOf(y));
-    const used = new Set();
+    const used = new Set(), mineChain = ansRef ? chainOf(raw, ansRef).filter((c) => data[c] === undefined) : [];
     return deps.map((q) => {
-      const v = M.num(q), mine = Object.keys(raw).find((c) => data[c] === undefined && !used.has(c) && String(raw[c])[0] === '=' && same(S.num(c), v, 1e-9));
+      const ok = (c) => data[c] === undefined && !used.has(c) && String(raw[c])[0] === '=' && same(S.num(c), v, 1e-9);
+      // a cell on the way to the student's own answer first: another cell may show the same number by chance
+      const v = M.num(q), mine = (mineChain.find(ok) || (mineChain.length ? null : Object.keys(raw).find(ok)));
       if (mine) used.add(mine);
       return { ref: q, name: ref.names && ref.names[q], formula: ref.cells[q], value: v, cell: mine || null };
     });
