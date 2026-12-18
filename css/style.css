@@ -1469,3 +1469,7 @@ html.nomotion input.ansglow, html.still input.ansglow { animation: none; }
 td.pasted { animation: pastedGlow .8s ease-out; }
 @keyframes pastedGlow { 0% { background: color-mix(in srgb, var(--sage) 28%, transparent); } 100% { background: transparent; } }
 html.nomotion td.pasted, html.still td.pasted { animation: none; }
+/* Plain HTML shown before the app starts (and to search engines). The app replaces it on its first render. */
+.prerender{max-width:760px;margin:40px auto;padding:0 20px;line-height:1.55}
+.prerender h1{margin:0 0 .3em}
+.prerender ul{padding-left:1.2em}

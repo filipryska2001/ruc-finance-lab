@@ -35,7 +35,7 @@
   <link rel="modulepreload" href="js/courses.js">
   <link rel="modulepreload" href="js/layout.js">
   <script src="js/boot.js?v=6"></script>
-  <link rel="stylesheet" href="css/style.css?v=96">
+  <link rel="stylesheet" href="css/style.css?v=97">
 </head>
 <body>
   <div class="greenhouse" id="greenhouse" aria-hidden="true"></div>
@@ -55,9 +55,16 @@
       <button class="iconbtn" id="themeBtn" title="Switch light / dark" aria-label="Switch light or dark theme"><svg class="sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg><svg class="moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="currentColor"/></svg></button>
     </div>
   </header>
-  <main id="app"><p>Loading…</p></main>
+  <main id="app">
+    <section class="prerender">
+      <h1>Study Greenhouse</h1>
+      <p>Free practice site for the Finance course at Roskilde University (RUC). Every exercise gets new random numbers. Solve it in a built-in spreadsheet with PV, FV, PMT, RATE, NPV and IRR, get your answer checked, and see a step-by-step solution.</p>
+      <p><a href="#/finance">Start practising</a> · <a href="#/exam">Mock exam</a> · <a href="finance/">All 84 exercise types</a></p>
+      <ul><li><a href="#/l/1">Lecture 1: Financial statements and present &amp; future values</a></li><li><a href="#/l/2">Lecture 2: Time value of money: DCF, annuities and perpetuities</a></li><li><a href="#/l/3">Lecture 3: Bonds, interest rates and equity valuation</a></li><li><a href="#/l/4">Lecture 4: Capital budgeting: NPV, IRR and other rules</a></li><li><a href="#/l/5">Lecture 5: Risk, return, diversification and the SML</a></li><li><a href="#/l/6">Lecture 6: Cost of capital and WACC</a></li><li><a href="#/l/7">Lecture 7: Leverage and Modigliani–Miller</a></li><li><a href="#/l/8">Lecture 8: Hedging with derivatives</a></li><li><a href="#/l/9">Lecture 9: Options: put–call parity, binomial, Black–Scholes</a></li></ul>
+    </section>
+  </main>
   <footer class="foot">Unofficial study tool made by students. Built on the course's exercise lists; always check your course's official material. <a href="finance/">All Finance exercises</a> · <a href="#/privacy">Privacy</a> · no cookies, no tracking.</footer>
-  <noscript><h1>Study Greenhouse</h1><p>Free practice site for the RUC Finance course: randomised exercises for every lecture, a built-in spreadsheet, step-by-step solutions and a mock exam. This site needs JavaScript.</p></noscript>
+  <noscript><p class="prerender">Turn on JavaScript to use the exercises and the spreadsheet.</p></noscript>
   <script type="module" src="js/app.js?v=110"></script>
 </body>
 </html>
