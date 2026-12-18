@@ -416,7 +416,7 @@ table.grid td.num input { text-align: right; font-variant-numeric: tabular-nums;
 table.grid td.formula { background: var(--formula); }
 table.grid td.error input { color: var(--bad); }
 table.grid td.sel { outline: 2px solid var(--sage); outline-offset: -2px; }
-table.grid td.sel input { text-align: left; }
+table.grid td.editing input { text-align: left; } /* only while you edit: a selected number stays on the right, like Excel */
 /* a block of selected cells */
 table.grid td.insel { background: color-mix(in srgb, var(--sage) 26%, var(--field)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sage) 35%, transparent); }
 table.grid td.insel.sel { background: var(--field); }
@@ -592,6 +592,7 @@ dialog::backdrop { background: rgba(31,42,42,.35); }
 .mirror.mf { padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; line-height: normal; }
 .mirror.mc { padding: 5px 7px; font: 13.5px "DM Sans", system-ui, sans-serif; line-height: normal; }
 input.mirrored { color: transparent !important; caret-color: var(--ink); }
+input.mirrored::selection { color: transparent; background: rgba(33, 115, 70, .28); } /* selected text in a formula: only the coloured copy on top shows, so the letters are never doubled */
 table.grid td { position: relative; }
 table.grid td.refhl { box-shadow: inset 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--hl) 14%, var(--field)); }
 table.grid td.refhl input { cursor: cell; }
