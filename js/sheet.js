@@ -1020,6 +1020,10 @@ export class SheetView {
     [[this.fbar, this.mirrorF], [cell, this.mirrorC]].forEach(([el, mir]) => {
       if (mir.parentElement !== el.parentElement) el.parentElement.appendChild(mir);
       mir.firstChild.innerHTML = html;
+      // the coloured copy must use the same font, size and spacing as the real text, or the caret looks out of place
+      const cs = getComputedStyle(el);
+      Object.assign(mir.style, { font: cs.font, letterSpacing: cs.letterSpacing, paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, textAlign: 'left',
+        paddingTop: '0', paddingBottom: '0', boxSizing: 'border-box', display: 'flex', alignItems: 'center', left: `${el.offsetLeft + parseFloat(cs.borderLeftWidth || 0)}px`, top: `${el.offsetTop}px`, width: `${el.clientWidth}px`, height: `${el.offsetHeight}px`, right: 'auto', bottom: 'auto' });
       mir.firstChild.style.transform = `translateX(${-el.scrollLeft}px)`;
       mir.classList.remove('hidden');
       el.classList.add('mirrored');
