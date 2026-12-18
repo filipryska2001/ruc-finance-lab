@@ -6,6 +6,8 @@
 // filipryska2001.github.io repo, ruc-finance-lab/index.html). It reads the old saved progress and comes
 // straight back with it in the part of the link after #, which is never sent to any server. Runs before
 // app.js, so the app starts with the moved progress already in place.
+// Marks that JavaScript runs, so the plain text in <main> (for search engines) stays hidden until the app draws the page.
+document.documentElement.classList.add('js');
 (function () {
   var BRIDGE = 'https://filipryska2001.github.io/ruc-finance-lab/';
   if (location.protocol !== 'https:' || !/(^|\.)studygreenhouse\.me$/.test(location.hostname)) return; // http has its own storage: wait for https
