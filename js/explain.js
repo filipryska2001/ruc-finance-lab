@@ -4,7 +4,7 @@
 // Rule of the house: say less rather than guess. A cell is only called wrong when there is a concrete finding.
 import { SheetModel, parse, FUNC_HELP } from './sheet.js';
 import { esc, close, parseAnswer, candidates } from './core.js';
-import { makeCx, findFixes, ast as astOf, ser as serOf, nf } from './diagnose.js';
+import { makeCx, findFixes, ast as astOf, ser as serOf, nf, tidy } from './diagnose.js';
 import { alignFix, sev, dirtAfter, stepPath, stepNamesOf, numText } from './align.js';
 import { helper } from './refs/helper.js';
 
@@ -259,7 +259,10 @@ export function explain(ex, ai, model, typed, dataRaw, refSheet = null) {
   // the value a cell shows after a change
   const afterVal = (cell, set) => { try { const v = new SheetModel({ ...model.raw, ...set }).value(cell); return typeof v === 'number' ? nf(v) + (a.kind === 'pct' && ansCell && cell === ansCell.ref && Math.abs(v) < 10 ? ` (that is ${+(v * 100).toFixed(2)}%)` : '') : ''; } catch (_) { return ''; } };
   // one mistake as numbered steps: what you wrote, what goes wrong, what the step should do, how to fix it
-  const stepCard = (title, cell, whatWrong, stepName, set) => {
+  const stepCard = (title, cell, whatWrong, stepName, set0) => {
+    // show the repair in its plainest form, as long as every changed cell still gives the same number
+    let set = set0;
+    if (set0) { const t = {}; Object.keys(set0).forEach((r) => { t[r] = typeof set0[r] === 'string' && set0[r][0] === '=' ? tidy(set0[r]) : set0[r]; }); try { const A = new SheetModel({ ...model.raw, ...set0 }), B = new SheetModel({ ...model.raw, ...t }); if (Object.keys(set0).every((r) => { const u = A.value(r), w = B.value(r); return typeof u === 'number' && typeof w === 'number' && Math.abs(u - w) <= 1e-9 * Math.max(1, Math.abs(u)); })) set = t; } catch (_) {} }
     const c = cells[cell], was = c ? (c.err ? esc(c.err) : typeof c.v === 'number' ? nf(c.v) : '') : '';
     const newRaw = set && set[cell], nv = set ? afterVal(cell, set) : '';
     const out = [`<div class="xp-bad"><b>${title}</b> cell <b>${cell}</b>`];

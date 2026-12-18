@@ -9,7 +9,7 @@
 //     a missing step, a part too many, the wrong number, the wrong operation, or a different method.
 import { SheetModel, parseLiteral } from './sheet.js';
 import { esc } from './core.js';
-import { ast, ser, nodes, put, refsOf, chainOf, nf } from './diagnose.js';
+import { ast, ser, nodes, put, refsOf, chainOf, nf, dataOf } from './diagnose.js';
 
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 const same = (u, v, rel = 1e-8) => isNum(u) && isNum(v) && Math.abs(u - v) <= rel * Math.max(1e-6, Math.abs(v));
@@ -475,7 +475,7 @@ function lookalike(u, v) {
 export function stepNamesOf(data, ref) {
   try {
     const M = new Sheet({ ...data, ...ref.cells }), out = [];
-    Object.keys(ref.cells).forEach((q) => { const nm = ref.names && ref.names[q]; const v = M.num(q); if (!nm || !isNum(v)) return; const x = String(nm), i = x.indexOf(':'); const short = (i > 0 && i < 50 ? x.slice(0, i) : x).trim(); if (short.length <= 50) out.push({ v, name: short }); });
+    Object.keys(ref.cells).forEach((q) => { const nm = ref.names && ref.names[q]; const v = M.num(q); if (!nm || !isNum(v)) return; const x = String(nm), i = x.indexOf(':'); const short = (i > 0 && i < 50 ? x.slice(0, i) : x).trim(); if (short.length <= 50) out.push({ v, name: short, uses: dataOf({ ...data, ...ref.cells }, q, data) }); });
     return out;
   } catch (_) { return []; }
 }
