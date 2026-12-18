@@ -17,138 +17,189 @@ export default {
     }
     const r1 = row(1), rN = row(last), r0 = row(0);
     const Esum = `SUM(E${r1}:E${rN})`, Hsum = `SUM(H${r1}:H${rN})`;
-    const allF = (f) => { const o = {}; for (let i = 1; i <= last; i++) o['F' + row(i)] = f(i); return o; };
     const L = [];
     const add = (e) => { if (ref.cells[e.step] !== undefined) L.push(e); };
-    // payback help (E) at the year the running total turns positive, with a changed inside
-    const E = (inner) => { const i = ty, r = row(i), p = r - 1; return { step: 'E' + r, wrong: `=IF(D${p}<0,IF(D${r}>=0,${inner(i, r, p)},0),0)` }; };
-    const H = (inner) => { const i = tdy, r = row(i), p = r - 1; return { step: 'H' + r, wrong: `=IF(G${p}<0,IF(G${r}>=0,${inner(i, r, p)},0),0)` }; };
-    const fx = 'Find the last year where the running total is still negative: payback = that number of full years + (amount still missing ÷ the cash flow of the next year).';
-    const fxd = 'Use the discounted numbers: discounted payback = full years before + (discounted amount still missing ÷ the discounted cash flow of the year in which the total turns positive).';
-    add({ id: 'avg-cash-flow', step: 'J2', wrong: `=-${cf(0)}/AVERAGE(${cf(1)}:${cf(last)})`,
+    // The help columns E and H hold one number: the payback, in the year where the running total turns positive.
+    // Students write that year's formula straight into one cell, so a mistake keeps the payback year of the question
+    // even when the mistake (or a small change of the numbers) moves the year in which the total turns positive.
+    // pinE / pinH write the help column that way: the formula in the payback year, 0 in the other years.
+    const pinE = (inner) => { const o = {}; if (ty < 1) return o; for (let i = 1; i <= last; i++) o['E' + row(i)] = i === ty ? `=${inner(ty, row(ty), row(ty) - 1)}` : '=0'; return o; };
+    const pinH = (inner) => { const o = {}; if (tdy < 1) return o; for (let i = 1; i <= last; i++) o['H' + row(i)] = i === tdy ? `=${inner(tdy, row(tdy), row(tdy) - 1)}` : '=0'; return o; };
+    const eOK = (i, r, p) => `${i - 1}+(-D${p})/${cf(i)}`, hOK = (i, r, p) => `${i - 1}+(-G${p})/F${r}`;
+    const E = (inner) => { const s = 'E' + row(ty), o = pinE(inner); return { step: s, over: o, wrong: o[s] }; };
+    const H = (inner) => { const s = 'H' + row(tdy), o = pinH(inner); return { step: s, over: o, wrong: o[s] }; };
+    const J2 = (w) => ({ step: 'J2', over: { ...pinE(eOK), J2: w }, wrong: w });
+    const J3 = (w) => ({ step: 'J3', over: { ...pinE(eOK), ...pinH(hOK), J3: w }, wrong: w });
+    // a mistake in the cash flows or running totals: the help column keeps the payback year
+    const withE = (o, s) => ({ step: s, over: { ...o, ...pinE(eOK) }, wrong: o[s] });
+    const withH = (o, s) => ({ step: s, over: { ...o, ...pinH(hOK) }, wrong: o[s] });
+    const fx = 'Find the last year in which the running total is still negative. Payback = the number of full years up to that year + (minus that running total ÷ the cash flow of the next year).';
+    const fxd = 'Do the same with the discounted numbers: discounted payback = the full years up to the last negative discounted running total + (minus that discounted running total ÷ the discounted cash flow of the next year).';
+    // ---- the payback rule itself (answer cells)
+    add({ id: 'avg-cash-flow', ...J2(`=-${cf(0)}/AVERAGE(${cf(1)}:${cf(last)})`),
       why: 'You divided the cost by the average yearly cash flow. That shortcut only works when every year brings the same cash; here the cash flows differ, so you must add them up year by year.',
-      fix: fx });
-    add({ id: 'first-year-only', step: 'J2', wrong: `=-${cf(0)}/${cf(1)}`,
+      fix: 'Build a running total (cost plus each year\'s cash flow) and see in which year it turns positive. ' + fx });
+    add({ id: 'first-year-only', ...J2(`=-${cf(0)}/${cf(1)}`),
       why: 'You divided the cost by the first year\'s cash flow, as if every year brought that much. The cash flows change from year to year, so you have to follow the running total.',
-      fix: fx });
-    add({ id: 'disc-avg-cash-flow', step: 'J3', wrong: `=-${cf(0)}/AVERAGE(F${r1}:F${rN})`,
-      why: 'You divided the cost by the average discounted cash flow. The discounted cash flows are different every year, so the average does not tell you when the total turns positive.',
-      fix: fxd });
-    add({ id: 'disc-nper-avg', step: 'J3', wrong: `=NPER(${k},AVERAGE(${cf(1)}:${cf(last)}),${cf(0)})`,
-      why: 'You used NPER with the average cash flow, which treats the cash flows as equal every year (an annuity). They are not equal, so you must add up the discounted cash flows year by year.',
-      fix: fxd });
-    add({ id: 'disc-is-payback', step: 'J3', wrong: `=${Esum}`,
-      why: 'You copied the normal payback as the discounted payback. The discounted payback uses the discounted cash flows, which are smaller, so it is always longer.',
-      fix: fxd });
-    add({ id: 'disc-payback-grown', step: 'J3', wrong: `=${Esum}*(1+${k})`,
-      why: 'You made the discounted payback by growing the normal payback with the required return. There is no such shortcut: you must discount each cash flow and build a running total.',
-      fix: fxd });
-    add({ id: 'payback-round-up', step: 'J2', wrong: `=ROUND(${Esum}+0.49999,0)`,
-      why: 'You gave the payback in whole years (the year in which the total turns positive). The question says the cash arrives evenly through the year, so you must add the part of the last year that is needed.',
-      fix: fx });
-    add({ id: 'disc-round-up', step: 'J3', wrong: `=ROUND(${Hsum}+0.49999,0)`,
-      why: 'You gave the discounted payback in whole years. The cash arrives evenly through the year, so you must add the part of the last year that is needed.',
-      fix: fxd });
-    add({ id: 'payback-months', step: 'J2', wrong: `=${Esum}*12`,
-      why: 'You turned the payback into months. The question asks for the payback in years.',
-      fix: 'Leave the answer in years; do not multiply by 12.' });
+      fix: 'Build a running total (cost plus each year\'s cash flow) and see in which year it turns positive. ' + fx });
+    if (ty > 0) add({ id: 'payback-round-up', ...J2(`=${ty}`),
+      why: 'You gave the payback in whole years (the year in which the running total turns positive). The question says the cash arrives evenly through the year, so only the part of that last year that is needed counts.',
+      fix: 'Do not round and do not count the whole last year. ' + fx });
+    add({ id: 'payback-months', ...J2(`=${Esum}*12`),
+      why: 'You multiplied the payback by 12, so your answer is in months. The question asks for the payback in years.',
+      fix: 'Leave the answer in years: take away the *12.' });
+    add({ id: 'disc-avg-cash-flow', ...J3(`=-${cf(0)}/AVERAGE(F${r1}:F${rN})`),
+      why: 'You divided the cost by the average discounted cash flow. The discounted cash flows are different every year, so the average does not tell you when the discounted total turns positive.',
+      fix: 'Add the discounted cash flows up year by year (a discounted running total) and see in which year it turns positive. ' + fxd });
+    add({ id: 'disc-nper-avg', ...J3(`=NPER(${k},AVERAGE(${cf(1)}:${cf(last)}),${cf(0)})`),
+      why: 'You used NPER with the average cash flow. NPER treats the cash flows as the same amount every year (an annuity). They are not equal, so you must add up the discounted cash flows year by year.',
+      fix: 'Add the discounted cash flows up year by year (a discounted running total) and see in which year it turns positive. ' + fxd });
+    add({ id: 'disc-payback-grown', ...J3(`=${Esum}*(1+${k})`),
+      why: 'You made the discounted payback by growing the normal payback with the required return. There is no such shortcut: you must discount each cash flow and build a running total of the discounted cash flows.',
+      fix: 'Do not refer to the normal payback. ' + fxd });
+    add({ id: 'disc-is-payback', ...J3(`=${Esum}`),
+      why: 'Your discounted payback is the same number as the normal payback. That happens when you copy the normal payback, or when every cash flow, the cost too, is divided by the same factor. The discounted payback must use each cash flow discounted with its own year (the cost not at all), so it is longer.',
+      fix: 'Do not refer to the normal payback. ' + fxd });
+    if (tdy > 0) add({ id: 'disc-round-up', ...J3(`=${tdy}`),
+      why: 'You gave the discounted payback in whole years (the year in which the discounted total turns positive). The cash arrives evenly through the year, so only the part of that last year that is needed counts.',
+      fix: 'Do not round and do not count the whole last year. ' + fxd });
+    // ---- payback: the fraction of the last year
     if (ty > 0) {
       add({ id: 'shortfall-after-year', ...E((i, r, p) => `${i - 1}+(-D${r})/${cf(i)}`),
-        why: 'You used the running total AFTER the year in which it turns positive. The amount still missing is the negative running total at the end of the year BEFORE.',
+        why: 'For the amount still missing you used the running total of the year in which it turns positive. The amount still missing is the negative running total at the end of the year BEFORE that.',
         fix: fx });
-      if (num(cf(ty - 1)) !== num(cf(ty))) add({ id: 'divide-by-year-before', ...E((i, r, p) => `${i - 1}+(-D${p})/${cf(i - 1)}`),
-        why: 'You divided the missing amount by the cash flow of the year before. The missing amount is earned during the next year, so divide by that year\'s cash flow.',
+      if (num(cf(ty - 1)) !== num(cf(ty)) && ty >= 2) add({ id: 'divide-by-year-before', ...E((i, r, p) => `${i - 1}+(-D${p})/${cf(i - 1)}`),
+        why: 'You divided the amount still missing by the cash flow of the year before. The missing amount is earned during the next year (the year in which the total turns positive), so divide by that year\'s cash flow.',
+        fix: fx });
+      if (ty < last && num(cf(ty + 1)) !== num(cf(ty))) add({ id: 'divide-by-year-after', ...E((i, r, p) => `${i - 1}+(-D${p})/${cf(i + 1)}`),
+        why: 'You divided the amount still missing by the cash flow of the year after payback. Divide by the cash flow of the year in which the total turns positive.',
         fix: fx });
       add({ id: 'one-year-too-many', ...E((i, r, p) => `${i}+(-D${p})/${cf(i)}`),
-        why: 'You counted one full year too many. The full years are only the years before the one in which the total turns positive.',
+        why: 'You counted one full year too many. The full years are only the years before the one in which the running total turns positive; that year itself only counts with its fraction.',
         fix: fx });
       add({ id: 'fraction-from-wrong-end', ...E((i, r, p) => `${i}-(-D${p})/${cf(i)}`),
-        why: 'You took the fraction away from the end of the year instead of adding it to the start. The missing part is earned at the start of that year, so add it to the full years before.',
+        why: 'You counted the fraction from the wrong end of the payback year: you took it away from the end of that year, or (the same number) you used the positive running total of that year as the amount still missing. The missing amount is earned at the START of that year.',
         fix: fx });
       add({ id: 'fraction-only', ...E((i, r, p) => `(-D${p})/${cf(i)}`),
-        why: 'You only kept the part of the last year and forgot the full years before it.',
+        why: 'You only kept the part of the last year (amount still missing ÷ cash flow) and forgot to add the full years before it.',
+        fix: 'Add the number of full years in front of the fraction. ' + fx });
+      add({ id: 'minus-sign-fraction', ...E((i, r, p) => `${i - 1}+D${p}/${cf(i)}`),
+        why: 'The sign of the fraction is wrong. The running total before payback is negative, so adding it makes the payback smaller; you must add minus that total (the amount still missing).',
         fix: fx });
       if (ty >= 2) add({ id: 'shortfall-year-early', ...E((i, r, p) => `${i - 1}+(-D${p - 1})/${cf(i)}`),
         why: 'You took the amount still missing one year too early (your sum of cash flows stops a year short). The missing amount is the running total at the end of the year just before payback.',
         fix: fx });
     }
+    // ---- discounted payback: the fraction of the last year
     if (tdy > 0) {
       add({ id: 'disc-full-years-only', ...H((i) => `${i - 1}`),
-        why: 'You stopped at the full years and did not add the part of the last year that is needed. Cash arrives evenly, so add the missing amount divided by that year\'s discounted cash flow.',
+        why: 'You stopped at the full years and did not add the part of the last year that is needed. Cash arrives evenly through the year, so add the discounted amount still missing divided by that year\'s discounted cash flow.',
         fix: fxd });
       add({ id: 'disc-fraction-only', ...H((i, r, p) => `(-G${p})/F${r}`),
-        why: 'You only kept the part of the last year and forgot the full years before it.',
-        fix: fxd });
+        why: 'You only kept the part of the last year (discounted amount still missing ÷ discounted cash flow) and forgot to add the full years before it.',
+        fix: 'Add the number of full years in front of the fraction. ' + fxd });
       add({ id: 'disc-one-year-too-many', ...H((i, r, p) => `${i}+(-G${p})/F${r}`),
         why: 'You counted one full year too many. The full years are only the years before the one in which the discounted total turns positive.',
         fix: fxd });
-      add({ id: 'disc-undiscounted-total', ...H((i, r, p) => `${i - 1}+(-D${p})/F${r}`),
-        why: 'In the discounted payback you used the normal (not discounted) running total as the amount still missing. Use the discounted running total.',
+      add({ id: 'disc-fraction-from-wrong-end', ...H((i, r, p) => `${i}-(-G${p})/F${r}`),
+        why: 'You counted the fraction from the wrong end of the payback year: you took it away from the end of that year, or (the same number) you used the positive discounted running total of that year as the amount still missing. The missing amount is earned at the START of that year.',
         fix: fxd });
+      add({ id: 'disc-undiscounted-total', ...H((i, r, p) => `${i - 1}+(-D${p})/F${r}`),
+        why: 'In the discounted payback you used the normal (not discounted) running total as the amount still missing. Both numbers of the fraction must be discounted: use the discounted running total.',
+        fix: fxd });
+      add({ id: 'disc-total-discounted-at-end', ...H((i, r, p) => `${i - 1}+(-D${p}/(1+${k})^${i - 1})/F${r}`),
+        why: 'You discounted the normal running total in one go instead of discounting each cash flow. Each cash flow must be discounted with its own year before you add them up, so use the discounted running total.',
+        fix: fxd });
+      add({ id: 'disc-cf-not-total', ...H((i, r, p) => `${i - 1}+(-F${p})/F${r}`),
+        why: 'As the amount still missing you used only the discounted cash flow of one year, not the discounted running total. The amount still missing is the cost minus ALL the discounted cash flows so far.',
+        fix: 'First build the discounted running total (cost + discounted cash flows added up year by year). ' + fxd });
       add({ id: 'disc-undiscounted-cf', ...H((i, r, p) => `${i - 1}+(-G${p})/${cf(i)}`),
         why: 'You divided the discounted amount still missing by the normal cash flow. Divide by the discounted cash flow of that year, so both numbers are in today\'s money.',
         fix: fxd });
-      add({ id: 'disc-divide-year-before', ...H((i, r, p) => `${i - 1}+(-G${p})/F${p}`),
-        why: 'You divided by the discounted cash flow of the year before. The missing amount is earned during the next year, so divide by that year\'s discounted cash flow.',
+      if (tdy >= 2) add({ id: 'disc-divide-year-before', ...H((i, r, p) => `${i - 1}+(-G${p})/F${p}`),
+        why: 'You divided by the discounted cash flow of the year before. The missing amount is earned during the next year (the year in which the discounted total turns positive), so divide by that year\'s discounted cash flow.',
+        fix: fxd });
+      if (tdy >= 2) add({ id: 'disc-one-row-up', ...H((i, r, p) => `${i - 1}+(-G${p - 1})/F${p}`),
+        why: 'You took both numbers of the fraction one year too early: the discounted running total of two years before payback and the discounted cash flow of the year before. Use the last negative discounted total and the next year\'s discounted cash flow.',
+        fix: fxd });
+      if (tdy >= 2) add({ id: 'disc-one-row-up-sign', ...H((i, r, p) => `${i - 1}+G${p - 1}/F${p}`),
+        why: 'You took both numbers of the fraction one year too early, and you added the negative running total, which makes the payback smaller. Use minus the last negative discounted total, divided by the next year\'s discounted cash flow.',
         fix: fxd });
       add({ id: 'disc-divide-running-total', ...H((i, r, p) => `${i - 1}+(-G${p})/G${r}`),
-        why: 'You divided by the discounted running total instead of the discounted cash flow of the year. The missing amount is earned out of that year\'s cash flow.',
+        why: 'You divided by the discounted running total instead of the discounted cash flow of the year. The missing amount is earned out of that year\'s discounted cash flow.',
         fix: fxd });
       add({ id: 'disc-plus-sign', ...H((i, r, p) => `${i - 1}+G${p}/F${r}`),
-        why: 'The sign of the fraction is wrong: the running total before payback is negative, so you must take minus that amount (the amount still missing) to get a positive fraction.',
+        why: 'The sign of the fraction is wrong. The discounted running total before payback is negative, so adding it makes the payback smaller; you must add minus that total (the amount still missing).',
         fix: fxd });
       add({ id: 'disc-shortfall-after-year', ...H((i, r, p) => `${i - 1}+(-G${r})/F${r}`),
-        why: 'You used the discounted running total AFTER the year in which it turns positive. The amount still missing is the negative discounted total at the end of the year BEFORE.',
+        why: 'For the amount still missing you used the discounted running total of the year in which it turns positive. The amount still missing is the negative discounted total at the end of the year BEFORE that.',
         fix: fxd });
       add({ id: 'disc-divisor-exponent-short', ...H((i, r, p) => `${i - 1}+(-G${p})/(${cf(i)}/(1+${k})^${i - 1})`),
-        why: 'The cash flow you divide by is discounted one year too little. A cash flow of year t is divided by (1 + required return) to the power t.',
-        fix: fxd });
-      add({ id: 'disc-npv-with-cost', ...H((i, r, p) => `${i - 1}+(-G${p}/(1+${k}))/F${r}`),
-        why: 'You used NPV with the year-0 cost inside its range. NPV treats its first value as coming one year from now, so everything, the cost too, is discounted one year too many.',
-        fix: 'Keep the year-0 cost out of NPV and add it separately, or use the discounted running total.' });
+        why: 'Your fraction is one discount year off: the amount still missing is discounted one year more than the cash flow you divide by. This happens when the cash flow you divide by is discounted with the power of the year before (or multiplied by 1 + required return again), or when NPV is used with the year-0 cost inside its range, because NPV then discounts everything one year too many.',
+        fix: 'Divide minus the last negative discounted running total by the discounted cash flow of the next year, both taken from your discounted columns (keep the year-0 cost out of NPV).' });
       if (tdy < last) add({ id: 'disc-divide-next-year', ...H((i, r, p) => `${i - 1}+(-G${p})/F${r + 1}`),
-        why: 'You divided by the discounted cash flow of the year after payback. Divide by the discounted cash flow of the year in which the total turns positive.',
+        why: 'You divided by the discounted cash flow of the year after payback. Divide by the discounted cash flow of the year in which the discounted total turns positive.',
         fix: fxd });
     }
-    // discounting column F
-    const fLast = 'F' + rN;
-    const ov = (o, e) => add({ ...e, step: fLast, over: o, wrong: o[fLast] });
-    ov(allF((i) => `=${cf(i)}*(1+${k})^${i}`), { id: 'compound-not-discount',
-      why: 'You multiplied the cash flows by (1 + required return) instead of dividing. Discounting brings future cash back to today, so it makes the numbers smaller.',
-      fix: 'Divide each cash flow by (1 + required return) to the power of its year.' });
-    ov(allF((i) => `=${cf(i)}/(1+${k}*${i})`), { id: 'simple-discount',
-      why: 'You discounted with simple interest (required return times the year). Money is discounted with compound interest: (1 + required return) to the power of the year.',
-      fix: 'Divide each cash flow by (1 + required return)^year.' });
-    ov(allF((i) => `=${cf(i)}/(1+${k})`), { id: 'no-exponent',
-      why: 'You divided every cash flow by (1 + required return) only once. A cash flow that comes later must be discounted once for every year: use the year as the power.',
-      fix: 'Divide each cash flow by (1 + required return)^year.' });
-    ov(allF((i) => `=${cf(i)}/(1+${k})^${i + 1}`), { id: 'exponent-one-too-many',
-      why: 'You discounted every cash flow one year too many. A cash flow of year t is divided by (1 + required return) to the power t, not t + 1.',
-      fix: 'Use the year of the cash flow as the power.' });
-    ov(allF((i) => `=${cf(i)}/(1+${k}*100)^${i}`), { id: 'percent-as-whole',
-      why: 'You typed the required return as a whole number instead of a percent, so the discount factor is far too big and the discounted cash flows almost vanish.',
-      fix: 'Use the rate cell (a percent, e.g. 0.12), not the whole number.' });
-    add({ id: 'disc-running-of-totals', step: 'G' + rN, over: (() => { const o = {}; for (let i = 0; i <= last; i++) o['G' + row(i)] = `=D${row(i)}/(1+${k})^${i}`; return o; })(), wrong: `=D${rN}/(1+${k})^${last}`,
-      why: 'You discounted the running total instead of each cash flow. Every cash flow must be discounted with its own year before you add them up.',
-      fix: 'First discount each cash flow, then add the discounted cash flows up year by year.' });
-    if (ty >= 2) add({ id: 'disc-year2-exponent-one', step: 'F' + row(2), wrong: `=${cf(2)}/(1+${k})^1`,
-      why: 'You discounted the year-2 cash flow only one year. A cash flow of year t is divided by (1 + required return) to the power t.',
-      fix: 'Use the year of the cash flow as the power.' });
-    add({ id: 'discount-cost', step: 'F' + r0, wrong: `=${cf(0)}/(1+${k})`,
-      why: 'You discounted the year-0 cost too. The cost is paid today, so it is already in today\'s money and is not discounted.',
-      fix: 'Keep the year-0 cost as it is.' });
-    add({ id: 'cost-left-out', step: 'D' + r0, wrong: '=0',
-      why: 'You started the running total at zero and left out the cost. The running total must start with the (negative) cost of the investment.',
-      fix: 'Start the running total with the year-0 cash flow.' });
-    add({ id: 'cost-positive', step: 'D' + r0, wrong: `=-${cf(0)}`,
-      why: 'You entered the cost as a positive number. The cost is cash going out, so the running total must start negative.',
-      fix: 'Start the running total with the year-0 cash flow as it is (negative).' });
-    add({ id: 'disc-cost-left-out', step: 'G' + r0, wrong: '=0',
-      why: 'You started the discounted running total at zero and left out the cost. It must start with the (negative) cost.',
-      fix: 'Start the discounted running total with the year-0 cash flow.' });
-    add({ id: 'cost-twice', step: 'D' + r1, wrong: `=D${r0}+${cf(1)}+${cf(0)}`,
-      why: 'You added the cost a second time in the running total. The cost is in the year-0 total already; each later year only adds its own cash flow.',
-      fix: 'Running total = last year\'s running total + this year\'s cash flow.' });
+    // ---- discounting (column F): the cash flows up to the payback year
+    if (tdy > 0) {
+      const allF = (f) => { const o = {}; for (let i = 1; i <= tdy; i++) o['F' + row(i)] = `=${f(i)}`; return o; };
+      const fT = 'F' + row(tdy);
+      const ov = (f, e) => add({ ...e, ...withH(allF(f), fT) });
+      ov((i) => `${cf(i)}*(1+${k})^${i}`, { id: 'compound-not-discount',
+        why: 'You multiplied the cash flows by (1 + required return) instead of dividing. Discounting brings future cash back to today, so it makes the numbers smaller, not bigger.',
+        fix: 'In every year, divide the cash flow by (1 + required return) to the power of its year.' });
+      ov((i) => `${cf(i)}/(1+${k}*${i})`, { id: 'simple-discount',
+        why: 'In every year you discounted with simple interest (required return times the year). Money is discounted with compound interest: (1 + required return) to the power of the year.',
+        fix: 'In every year, divide the cash flow by (1 + required return)^year, not by (1 + required return × year).' });
+      ov((i) => `${cf(i)}/(1+${k})`, { id: 'no-exponent',
+        why: 'You divided every cash flow by (1 + required return) only once. A cash flow that comes later must be discounted once for every year: use the year as the power.',
+        fix: 'In every year, divide the cash flow by (1 + required return)^year.' });
+      ov((i) => `${cf(i)}/(1+${k})^${i + 1}`, { id: 'exponent-one-too-many',
+        why: 'You discounted every cash flow one year too many (the power is the year + 1). A cash flow of year t is divided by (1 + required return) to the power t.',
+        fix: 'In every year, use the year of the cash flow as the power.' });
+      ov((i) => `${cf(i)}/(1+${+(kv * 100).toFixed(6)})^${i}`, { id: 'percent-as-whole',
+        why: 'You typed the required return as a whole number (for example 12 instead of 12%), so the discount factor is far too big and the discounted cash flows almost vanish.',
+        fix: 'Use the rate cell, or type the rate with a % sign.' });
+      add({ id: 'disc-twice', ...withH({ [fT]: `=${cf(tdy)}/(1+${k})^${tdy}/(1+${k})^${tdy}` }, fT),
+        why: 'You discounted the cash flow of this year twice (you divided by the discount factor two times). Divide by (1 + required return) to the power of the year only once.',
+        fix: 'Divide the cash flow once by (1 + required return)^year.' });
+      for (let i = 1; i <= tdy; i++) add({ id: 'no-brackets-y' + i, ...withH({ ['F' + row(i)]: `=${cf(i)}/1+${k}^${i}` }, 'F' + row(i)),
+        why: 'The brackets around (1 + required return) are missing. Without them the spreadsheet divides by 1 and then adds the rate to the power of the year, so nothing is discounted.',
+        fix: 'Write the cash flow / (1 + required return)^year, with the brackets.' });
+      if (tdy >= 2) add({ id: 'disc-year2-exponent-one', ...withH({ ['F' + row(2)]: `=${cf(2)}/(1+${k})^1` }, 'F' + row(2)),
+        why: 'You discounted the year-2 cash flow only one year (power 1). A cash flow of year t is divided by (1 + required return) to the power t, so here the power is 2.',
+        fix: 'Use the year of the cash flow as the power.' });
+      add({ id: 'discount-cost', ...withH({ ['F' + r0]: `=${cf(0)}/(1+${k})` }, 'F' + r0),
+        why: 'You discounted the year-0 cost too. The cost is paid today, so it is already in today\'s money and is not discounted.',
+        fix: 'Keep the year-0 cost as it is (divide by nothing, or by (1 + required return)^0).' });
+      // ---- discounted running total (column G)
+      const gT = 'G' + row(tdy - 1);
+      if (tdy >= 2) add({ id: 'disc-running-of-totals', ...withH((() => { const o = {}; for (let i = 1; i <= tdy; i++) o['G' + row(i)] = `=D${row(i)}/(1+${k})^${i}`; return o; })(), gT),
+        why: 'You discounted the running total instead of each cash flow. Every cash flow must be discounted with its own year first; then add the discounted cash flows up.',
+        fix: 'Discounted running total = last year\'s discounted running total + this year\'s discounted cash flow.' });
+      add({ id: 'disc-cost-left-out', ...withH({ ['G' + r0]: '=0' }, 'G' + r0),
+        why: 'You started the discounted running total at zero and left out the cost. It must start with the (negative) cost.',
+        fix: 'Start the discounted running total with the year-0 cash flow.' });
+      if (tdy >= 2) add({ id: 'disc-cf-twice', ...withH({ ['G' + row(2)]: `=G${r1}+F${row(2)}+F${r1}` }, 'G' + row(2)),
+        why: 'You added a discounted cash flow a second time in the discounted running total. Each year only adds its own discounted cash flow to last year\'s total.',
+        fix: 'Discounted running total = last year\'s discounted running total + this year\'s discounted cash flow.' });
+    }
+    // ---- running total (column D)
+    if (ty > 0) {
+      add({ id: 'cost-left-out', ...withE({ ['D' + r0]: '=0' }, 'D' + r0),
+        why: 'You started the running total at zero and left out the cost. The running total must start with the (negative) cost of the investment.',
+        fix: 'Start the running total with the year-0 cash flow.' });
+      add({ id: 'cost-positive', ...withE({ ['D' + r0]: `=-${cf(0)}` }, 'D' + r0),
+        why: 'You entered the cost as a positive number. The cost is cash going out, so the running total must start negative.',
+        fix: 'Start the running total with the year-0 cash flow as it is (negative).' });
+      add({ id: 'cost-twice', ...withE({ ['D' + r1]: `=D${r0}+${cf(1)}+${cf(0)}` }, 'D' + r1),
+        why: 'You added the cost a second time in the running total. The cost is in the year-0 total already; each later year only adds its own cash flow.',
+        fix: 'Running total = last year\'s running total + this year\'s cash flow.' });
+      if (last >= 3 && num(cf(3)) !== num(cf(2))) add({ id: 'running-total-wrong-row', ...withE({ ['D' + row(2)]: `=D${r1}+${cf(3)}` }, 'D' + row(2)),
+        why: 'In the running total of year 2 you added the cash flow of year 3. Each year must add its own cash flow, from the same row.',
+        fix: 'Running total = last year\'s running total + this year\'s cash flow (same row).' });
+    }
     return L;
   },
   // </lib payback>
