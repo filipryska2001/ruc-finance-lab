@@ -3,6 +3,8 @@ import * as F from './fin.js';
 import { buildRibbon } from './ribbon.js';
 import { wireContextMenu } from './sheetmenu.js';
 import { wirePics, cleanPics } from './sheetpics.js';
+import { wireInk, cleanInk } from './sheetink.js';
+import { showFind, sortBlock } from './sheetfind.js';
 
 // the engine knows columns A–Z and rows 1–200; the sheet on screen starts with A–H and 30 rows and can grow
 const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -412,7 +414,8 @@ export class SheetView {
     this.merges = Array.isArray(opts.fmt?._m) ? opts.fmt._m.filter((g) => g && [g.c1, g.r1, g.c2, g.r2].every((x) => Number.isInteger(x) && x >= 0) && g.c2 < COLS.length && g.r2 < ROWS && (g.c2 > g.c1 || g.r2 > g.r1)).map((g) => ({ c1: g.c1, r1: g.r1, c2: g.c2, r2: g.r2 })) : [];
     const saveFmt = opts.onFmt || (() => {});
     this.images = cleanPics(opts.fmt?._img); // pictures floating on the sheet
-    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges, _img: this.images.map((p) => ({ ...p })) });
+    this.ink = cleanInk(opts.fmt?._ink); // drawings from the Draw tab
+    this.saveFmt = () => saveFmt({ ...this.fmt, _m: this.merges, _img: this.images.map((p) => ({ ...p })), _ink: this.ink.map((k) => ({ ...k, p: k.p.slice() })) });
     this.onFmt = () => { this.saveFmt(); this.record(); };
     // undo / redo: a list of snapshots of the cells, formats and merged cells
     this.hist = [this.snapshot()]; this.histAt = 0;
@@ -442,7 +445,7 @@ export class SheetView {
     fwrap.appendChild(this.mirrorF); this.el.appendChild(this.mirrorC);
     const syncScroll = (el, mir) => () => { mir.firstChild.style.transform = `translateX(${-el.scrollLeft}px)`; };
     this.fbar.addEventListener('scroll', syncScroll(this.fbar, this.mirrorF));
-    this.fbar.addEventListener('focus', () => this.highlight());
+    this.fbar.addEventListener('focus', () => { this.startEdit(); this.highlight(); });
     this.onUp = () => { this.dragging = false; this.selDragging = false; document.documentElement.classList.remove('sheetdrag'); };
     document.addEventListener('mouseup', this.onUp);
     this.fref = bar.querySelector('.fref');
@@ -483,6 +486,7 @@ export class SheetView {
     this.el.appendChild(wrap);
     wireContextMenu(this);
     wirePics(this);
+    wireInk(this);
     this.wireDrop();
     this.applySizes();
     new ResizeObserver(() => this.placeOverlays()).observe(table);
@@ -518,7 +522,7 @@ export class SheetView {
     window.addEventListener('resize', follow);
     this.sugIdx = 0; this.sugList = [];
 
-    this.fbar.addEventListener('input', () => { this.point = null; this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); this.highlight(); });
+    this.fbar.addEventListener('input', () => { this.point = null; this.inEdit = true; this.inputs[this.sel].value = this.fbar.value; this.suggest(this.fbar); this.highlight(); });
     this.fbar.addEventListener('keydown', (e) => {
       if (this.suggestKey(e, this.fbar)) return;
       if (e.key === 'Enter') { e.preventDefault(); this.inputs[this.sel].value = this.fbar.value; this.commit(this.sel); this.move(0, 1); }
@@ -632,10 +636,10 @@ export class SheetView {
     inp.setAttribute('aria-label', 'Cell ' + ref);
     inp.addEventListener('focus', () => { this.dirty = false; this.select(ref, true); this.highlight(); });
     inp.addEventListener('mousedown', (e) => this.cellDown(e, ref));
-    inp.addEventListener('dblclick', () => { this.dirty = true; const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // like Excel: double-click edits inside the cell (caret at the end, no word selected that the next key would wipe)
+    inp.addEventListener('dblclick', () => { this.startEdit(); this.dirty = true; const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // like Excel: double-click edits inside the cell (caret at the end, no word selected that the next key would wipe)
     inp.addEventListener('keydown', (e) => this.typeOver(e, inp), true);
     inp.addEventListener('mouseenter', (e) => { if (!(e.buttons & 1)) return; if (this.dragging) this.dragTo(ref); else if (this.selDragging) this.setRange(this.anchor, ref); });
-    inp.addEventListener('input', () => { this.dirty = true; this.clearAnts(); this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
+    inp.addEventListener('input', () => { this.dirty = true; this.inEdit = true; inp.parentElement.classList.add('editing'); this.clearAnts(); this.point = null; this.fbar.value = inp.value; this.suggest(inp); this.highlight(); });
     inp.addEventListener('copy', (e) => this.copyRange(e, false));
     inp.addEventListener('cut', (e) => this.copyRange(e, true));
     inp.addEventListener('paste', (e) => this.pasteBlock(e));
@@ -714,7 +718,11 @@ export class SheetView {
   // typing in a cell you reached with the keyboard replaces what was there, like Excel;
   // a cell you clicked on keeps its text and you type at the end (so going back to fix an answer never wipes it)
   typeOver(e, inp) {
-    if (this.clickEdit === inp.dataset.ref && !this.range) return;
+    if (this.clickEdit === inp.dataset.ref && !this.range) {
+      // clicked cell: the first letter or Backspace opens the formula, so you add to it or remove one letter (never wipes it)
+      if (!this.inEdit && !this.dirty && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace')) this.startEdit();
+      return;
+    }
     if (this.dirty || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || this.point) return;
     this.clearRange();
     inp.select();
@@ -863,13 +871,13 @@ export class SheetView {
     this.onChange(this.model.raw); this.onFmt(this.fmt);
     this.refresh();
     this.setRange(refName(t.c1, t.r1), refName(t.c2, t.r2));
-    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.inEdit = false; this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].value = this.shown(this.sel);
   }
 
   clearBlock() {
     let changed = false;
-    this.rangeRefs().forEach((ref) => { if (this.model.get(ref)) { this.model.set(ref, ''); changed = true; } });
-    this.inputs[this.sel].value = ''; this.fbar.value = '';
+    (this.range ? this.rangeRefs() : [this.sel]).forEach((ref) => { if (this.model.get(ref)) { this.model.set(ref, ''); changed = true; } });
+    this.inEdit = false; this.dirty = false; this.inputs[this.sel].value = ''; this.fbar.value = '';
     if (changed) this.onChange(this.model.raw);
     this.refresh(); this.showStats();
   }
@@ -950,7 +958,7 @@ export class SheetView {
     this.ensure(Math.min(COLS.length - 1, c0 + w), Math.min(ROWS - 1, r0 + h)); // a big paste makes the sheet bigger, like Excel
     this.onChange(this.model.raw);
     if (own) this.onFmt(this.fmt);
-    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.inEdit = false; this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].value = this.shown(this.sel);
     this.dirty = false;
     this.refresh();
     this.setRange(refName(c0, r0), refName(Math.min(this.nc - 1, c0 + w), Math.min(this.nr - 1, r0 + h)));
@@ -1025,22 +1033,49 @@ export class SheetView {
   }
 
   select(ref, focusCell) {
-    this.sel = ref; this.editing = ref;
+    this.sel = ref; this.editing = ref; this.inEdit = false;
     if (!this.range) this.anchor = ref;
     const inp = this.inputs[ref];
-    inp.value = this.model.get(ref);
-    this.fbar.value = inp.value;
+    this.fbar.value = this.model.get(ref);
+    inp.value = this.shown(ref); // like Excel: the cell keeps showing the result, the formula is in the bar on top
     if (!this.range) this.fref.textContent = ref;
-    Object.values(this.inputs).forEach((i) => i.parentElement.classList.remove('sel'));
+    Object.values(this.inputs).forEach((i) => i.parentElement.classList.remove('sel', 'editing'));
     inp.parentElement.classList.add('sel');
     this.placeOverlays();
     this.onSelect?.();
     if (focusCell) requestAnimationFrame(() => { const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) {} }); // caret to the end, also after fast typing
   }
 
+  // what a cell shows when it is not being edited: the result (or the formula when "Show formulas" is on)
+  shown(ref) {
+    const raw = this.model.get(ref);
+    if (this.showF) return raw;
+    let v; try { v = this.model.value(ref); } catch (e) { v = { error: e.code || '#ERROR!' }; }
+    return fmtValue(v, raw, this.fmt[ref]);
+  }
+  // start editing the selected cell, like F2 or a double-click in Excel: the cell now shows the formula
+  startEdit() {
+    if (this.inEdit) return;
+    this.inEdit = true;
+    const inp = this.inputs[this.sel], raw = this.model.get(this.sel);
+    inp.parentElement.classList.add('editing');
+    if (inp.value !== raw) inp.value = raw;
+    const cv = inp.parentElement.querySelector(':scope > .cv'); if (cv) cv.textContent = raw;
+    const n = raw.length; try { inp.setSelectionRange(n, n); } catch (_) {}
+  }
+  // Esc: forget what was typed and show the result again
+  cancelEdit() {
+    this.inEdit = false; this.dirty = false; this.point = null;
+    this.hideSuggest(); this.clearHighlight();
+    this.fbar.value = this.model.get(this.sel);
+    this.refresh();
+  }
+
   commit(ref, keepDisplay) {
     const inp = this.inputs[ref];
     const before = this.model.get(ref);
+    if (ref === this.sel && !this.inEdit && !this.dirty) { if (this.range) this.showStats(); this.refresh(); return; } // only selected, not edited: nothing to save
+    if (ref === this.sel) this.inEdit = false;
     const val = closeBrackets(inp.value.trim());
     if (val !== inp.value) inp.value = val;
     if (val !== before) { this.model.set(ref, val); this.onChange(this.model.raw); }
@@ -1108,7 +1143,7 @@ export class SheetView {
   key(e, c, r) {
     if (this.suggestKey(e, this.inputs[this.sel])) return;
     if (this.shortcut(e)) return;
-    if (e.key === 'F2') { this.dirty = true; return; } // like Excel: F2 lets the arrows move inside the text
+    if (e.key === 'F2') { this.startEdit(); this.dirty = true; return; } // like Excel: F2 lets the arrows move inside the text
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && !e.altKey && (k === 'b' || k === 'i' || k === 'u')) { e.preventDefault(); this.toggleFmt(k); this.onSelect?.(); return; }
     if (mod && (e.key === '`' || e.code === 'Backquote')) { e.preventDefault(); this.toggleShowFormulas(); this.onSelect?.(); return; }
@@ -1117,14 +1152,14 @@ export class SheetView {
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // while you are typing in a cell, left and right move the cursor in the text; otherwise they move between cells
     if (arrows[e.key] && e.shiftKey && (!this.dirty || e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); this.extend(...arrows[e.key]); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !this.dirty && !(this.clickEdit === this.sel && !this.range)) { e.preventDefault(); this.clearAnts(); this.clearBlock(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !this.dirty && !this.inEdit && !(e.key === 'Backspace' && this.clickEdit === this.sel && !this.range)) { e.preventDefault(); this.clearAnts(); this.clearBlock(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !this.dirty) { e.preventDefault(); this.setRange('A1', refName(this.nc - 1, this.nr - 1)); return; }
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !this.dirty && !this.inputs[this.sel].value.startsWith('=')) { e.preventDefault(); this.move(arrows[e.key][0], 0); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !this.dirty && !this.inEdit) { e.preventDefault(); this.move(arrows[e.key][0], 0); return; }
     if (e.key === 'Enter') { e.preventDefault(); this.move(0, e.shiftKey ? -1 : 1); }
     else if (e.key === 'Tab') { e.preventDefault(); this.move(e.shiftKey ? -1 : 1, 0); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); this.move(0, 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); this.move(0, -1); }
-    else if (e.key === 'Escape') { this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].blur(); }
+    else if (e.key === 'Escape') this.cancelEdit();
   }
 
   // Excel keyboard shortcuts; returns true when the key was used
@@ -1134,6 +1169,7 @@ export class SheetView {
     if (e.key === 'F4' && inp.value.startsWith('=')) { stop(); this.dirty = true; this.cycleAbs(inp); return true; }
     if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && !typing) { stop(); this.openMenu?.(null); return true; }
     if (mod && e.key === 'Enter') { stop(); this.commit(this.sel); this.refocus(); return true; }
+    if (!e.altKey && !e.shiftKey && ((mod && (kl === 'f' || kl === 'h' || kl === 'g')) || (!mod && k === 'F5'))) { stop(); if (typing) this.commit(this.sel); this.showFind(kl === 'h' ? 'replace' : kl === 'f' ? 'find' : 'goto'); return true; }
     if (!mod) {
       if (typing || e.altKey) return false;
       if (e.shiftKey && k === ' ') { stop(); this.selectRows(); return true; }
@@ -1190,8 +1226,9 @@ export class SheetView {
 
   refresh() {
     for (const ref in this.inputs) {
-      if (ref === this.editing) continue;
       const inp = this.inputs[ref];
+      inp.parentElement.classList.toggle('editing', ref === this.editing && !!this.inEdit);
+      if (ref === this.editing && this.inEdit) continue;
       let v;
       try { v = this.model.value(ref); } catch (e) { v = { error: e.code || '#ERROR!' }; }
       const raw = this.model.get(ref), f = this.fmt[ref];
@@ -1313,7 +1350,7 @@ export class SheetView {
     if (mode !== 'content') { refs.forEach((ref) => delete this.fmt[ref]); this.onFmt(); }
     this.refresh(); this.showStats(); this.refocus();
   }
-  resetFmt() { this.fmt = {}; this.merges = []; this.images = []; this.renderPics?.(); this.onFmt(); this.refresh(); }
+  resetFmt() { this.fmt = {}; this.merges = []; this.images = []; this.ink = []; this.renderPics?.(); this.drawInk?.(); this.onFmt(); this.refresh(); }
   toggleShowFormulas() { this.showF = !this.showF; this.el.classList.toggle('showf', this.showF); this.refresh(); this.refocus(); this.onSelect?.(); }
 
   // AutoSum: adds up the numbers right above the cell (or to its left), like Excel. With a block selected, the result goes under it.
@@ -1337,7 +1374,7 @@ export class SheetView {
     const inp = this.inputs[target];
     this.keepRange = true; inp.focus(); this.keepRange = false;
     inp.value = `=${fn}(${range || ''}${range ? ')' : ''}`;
-    this.fbar.value = inp.value; this.dirty = true;
+    this.fbar.value = inp.value; this.dirty = true; this.inEdit = true; inp.parentElement.classList.add('editing');
     const pos = range ? inp.value.length : inp.value.length;
     requestAnimationFrame(() => { try { inp.setSelectionRange(pos, pos); } catch (_) {} this.highlight(); if (!range) this.suggest(inp); });
   }
@@ -1354,7 +1391,7 @@ export class SheetView {
       inp.value = `=${fn}(`;
       requestAnimationFrame(() => { const p = inp.value.length; try { inp.setSelectionRange(p, p); } catch (_) {} this.suggest(inp); this.highlight(); });
     }
-    this.fbar.value = inp.value; this.dirty = true;
+    this.fbar.value = inp.value; this.dirty = true; this.inEdit = true; inp.parentElement.classList.add('editing');
   }
 
   // ---------- insert and delete rows / columns: everything below or to the right moves, formulas follow ----------
@@ -1389,7 +1426,7 @@ export class SheetView {
     this.onChange(this.model.raw); this.onFmt(); this.onSizes(this.sizes);
     this.editing = null;
     this.applySizes(); this.updateGrowBtns(); this.refresh();
-    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.inEdit = false; this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].value = this.shown(this.sel);
     this.editing = this.sel;
   }
 
@@ -1403,7 +1440,7 @@ export class SheetView {
   }
 
   // ---------- undo and redo ----------
-  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges, this.images || []]); }
+  snapshot() { return JSON.stringify([this.model.raw, this.fmt, this.merges, this.images || [], this.ink || []]); }
   record() {
     if (this.recordQueued) return;
     this.recordQueued = true;
@@ -1422,8 +1459,9 @@ export class SheetView {
     const at = this.histAt + step;
     if (at < 0 || at >= this.hist.length) return false;
     this.histAt = at;
-    const [raw, fmt, merges, images] = JSON.parse(this.hist[at]);
-    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges; this.images = images || [];
+    const [raw, fmt, merges, images, ink] = JSON.parse(this.hist[at]);
+    this.model.raw = raw; this.model.cache = {}; this.fmt = fmt; this.merges = merges; this.images = images || []; this.ink = ink || [];
+    this.drawInk?.();
     this.renderPics?.();
     let c = 0, r = 0;
     Object.keys(raw).forEach((ref) => { const [cc, rr] = splitRef(ref); c = Math.max(c, cc); r = Math.max(r, rr); });
@@ -1431,7 +1469,7 @@ export class SheetView {
     this.saveRaw(this.model.raw); this.saveFmt();
     this.clip = null; this.clearAnts();
     this.editing = null; this.refresh();
-    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel);
+    this.inEdit = false; this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].value = this.shown(this.sel);
     this.editing = this.sel; this.dirty = false;
     if (this.range) this.showStats();
     this.onSelect?.();
@@ -1454,6 +1492,9 @@ export class SheetView {
     }
     return refName(c, r);
   }
+  showFind(tab) { showFind(this, tab); }
+  sort(desc) { sortBlock(this, desc); }
+
   goTo(ref) {
     this.clearRange();
     const m = this.mergeAt(ref); if (m) ref = refName(m.c1, m.r1);
@@ -1479,7 +1520,7 @@ export class SheetView {
     inp.value = v.slice(0, hit.index) + next + v.slice(hit.index + hit[0].length);
     const end = hit.index + next.length;
     try { inp.setSelectionRange(end, end); } catch (_) {}
-    this.fbar.value = inp.value; this.dirty = true; this.highlight();
+    this.fbar.value = inp.value; this.dirty = true; this.inEdit = true; inp.parentElement.classList.add('editing'); this.highlight();
   }
   // which rows / columns the selection covers completely
   fullRows() { const g = this.targetBox(); return g.c1 === 0 && g.c2 === this.nc - 1; }
@@ -1545,7 +1586,7 @@ export class SheetView {
     this.sizes.nc = this.nc; this.sizes.nr = this.nr;
     this.onChange(this.model.raw); this.onFmt(); this.onSizes(this.sizes);
     this.editing = null; this.applySizes(); this.refresh();
-    this.inputs[this.sel].value = this.fbar.value = this.model.get(this.sel); this.editing = this.sel;
+    this.inEdit = false; this.fbar.value = this.model.get(this.sel); this.inputs[this.sel].value = this.shown(this.sel); this.editing = this.sel;
     const n = Object.keys(data.raw).length;
     this.toast(`Imported ${n} cell${n === 1 ? '' : 's'}${data.sheets > 1 ? ` from the sheet “${data.sheet}”` : ''}.${data.skipped ? ` ${data.skipped === 1 ? '1 cell was' : `${data.skipped} cells were`} outside A–Z or rows 1–200, so ${data.skipped === 1 ? 'it was' : 'they were'} left out.` : ''}`);
     return true;
@@ -1588,4 +1629,4 @@ export class SheetView {
   }
 }
 
-export { COLS, ROWS, shiftFormula, adjustFormula };
+export { COLS, ROWS, shiftFormula, adjustFormula, splitRef, refName };

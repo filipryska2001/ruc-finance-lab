@@ -42,7 +42,7 @@ try {
 // the lecture and spreadsheet files are asked for right away, so they download side by side with the rest.
 try {
   if (/^#\/?(l|exam|finance)(\/|$)/.test(location.hash)) {
-    ['sheet', 'fin', 'ribbon', 'sheetmenu', 'sheetpics', 'lectures/h', 'lectures/l1', 'lectures/l2', 'lectures/l3', 'lectures/l4', 'lectures/l5', 'lectures/l6', 'lectures/l7', 'lectures/l8', 'lectures/l9'].forEach(function (f) {
+    ['sheet', 'fin', 'ribbon', 'sheetmenu', 'sheetpics', 'sheetink', 'sheetfind', 'lectures/h', 'lectures/l1', 'lectures/l2', 'lectures/l3', 'lectures/l4', 'lectures/l5', 'lectures/l6', 'lectures/l7', 'lectures/l8', 'lectures/l9'].forEach(function (f) {
       var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'js/' + f + '.js'; document.head.appendChild(l);
     });
   }

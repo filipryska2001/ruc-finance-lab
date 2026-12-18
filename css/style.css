@@ -416,7 +416,7 @@ table.grid td.num input { text-align: right; font-variant-numeric: tabular-nums;
 table.grid td.formula { background: var(--formula); }
 table.grid td.error input { color: var(--bad); }
 table.grid td.sel { outline: 2px solid var(--sage); outline-offset: -2px; }
-table.grid td.sel input { text-align: left; }
+table.grid td.editing input { text-align: left; } /* only while you edit: a selected number stays on the right, like Excel */
 /* a block of selected cells */
 table.grid td.insel { background: color-mix(in srgb, var(--sage) 26%, var(--field)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sage) 35%, transparent); }
 table.grid td.insel.sel { background: var(--field); }
@@ -592,6 +592,7 @@ dialog::backdrop { background: rgba(31,42,42,.35); }
 .mirror.mf { padding: 7px 8px; font: 13.5px ui-monospace, Menlo, Consolas, monospace; line-height: normal; }
 .mirror.mc { padding: 5px 7px; font: 13.5px "DM Sans", system-ui, sans-serif; line-height: normal; }
 input.mirrored { color: transparent !important; caret-color: var(--ink); }
+input.mirrored::selection { color: transparent; background: rgba(33, 115, 70, .28); } /* selected text in a formula: only the coloured copy on top shows, so the letters are never doubled */
 table.grid td { position: relative; }
 table.grid td.refhl { box-shadow: inset 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--hl) 14%, var(--field)); }
 table.grid td.refhl input { cursor: cell; }
@@ -1474,3 +1475,36 @@ html.nomotion td.pasted, html.still td.pasted { animation: none; }
 .js .prerender{visibility:hidden}
 .prerender h1{margin:0 0 .3em}
 .prerender ul{padding-left:1.2em}
+
+/* ---- Draw tab: lines on the sheet ---- */
+.inklayer { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.inklayer.hidden { display: none; }
+.sheet.drawing .inklayer { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.sheet.erasing .inklayer { cursor: cell; }
+.ribbon button.big svg.pen { width: 16px; height: 26px; stroke-width: 1.2; }
+.ribbon button.big.tool { min-width: 34px; padding: 4px 4px; }
+
+/* ---- Find and Replace window (not modal, like Excel's) ---- */
+dialog.finddlg { position: fixed; inset: 90px 24px auto auto; margin: 0; width: min(420px, 94vw); padding: 0 16px 14px; z-index: 60; border-radius: 14px; box-shadow: 0 18px 50px -12px rgba(0,0,0,.35); animation: none; }
+.fdhead { display: flex; justify-content: space-between; align-items: center; cursor: move; padding: 8px 0 6px; user-select: none; touch-action: none; }
+.fdtabs { display: flex; gap: 2px; }
+.fdtabs button { font: inherit; font-size: .85rem; color: var(--ink); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 10px; cursor: pointer; }
+.fdtabs button.on { border-bottom-color: var(--sage); font-weight: 600; }
+.fdx { font-size: 1.3rem; line-height: 1; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.fdx:hover { background: var(--sage2); }
+.fdbody.hidden, .finddlg .hidden { display: none !important; }
+.fdrow { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin: 8px 0; font-size: .86rem; }
+.fdrow input { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.fdrow input:focus { outline: 2px solid var(--sage); outline-offset: 0; }
+.fdopts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; color: var(--ink2); margin: 6px 0 10px; }
+.fdopts label { display: inline-flex; align-items: center; gap: 5px; }
+.fdopts select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+.fdbtns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.fdmsg { font-size: .8rem; color: var(--muted); margin: 8px 0 0; min-height: 1.2em; }
+.fdlist { max-height: 180px; overflow: auto; border: 1px solid var(--line2); border-radius: 8px; margin-top: 6px; }
+.fdlist button { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; width: 100%; text-align: left; font: inherit; font-size: .8rem; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--line2); padding: 5px 8px; cursor: pointer; }
+.fdlist button:hover { background: var(--sage2); }
+.fdlist span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fdlist span:first-of-type { font-family: ui-monospace, Menlo, Consolas, monospace; }
+/* small screens: four ribbon tabs + undo/redo must fit on one line */
+@media (max-width: 520px) { .rbtabs button[data-tab] { padding: 4px 8px 5px; } .rbtabs .rbkeys { display: none; } }
