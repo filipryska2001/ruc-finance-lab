@@ -1,6 +1,7 @@
 // Lecture 1: financial statements (Ch 3) and the time value of a single sum (Ch 4).
 import { n, s, p, ps } from '../core.js';
 import { firm, person, withHints } from './h.js';
+import REFS from '../refs/l1.js';
 
 const recap = `
 <h3>Chapter 3: Financial statements and cash flow</h3>
@@ -388,5 +389,5 @@ const simpleCompound = {
 export default {
   id: 'l1', n: 1, title: 'Financial statements and present & future values', chapters: 'Ch 3–4 · List 1',
   recap,
-  exercises: [income, cfIdentity, twoYear, ratios, dupont, tobin, lump, solveR, solveT, simpleCompound].map(withHints),
+  exercises: [income, cfIdentity, twoYear, ratios, dupont, tobin, lump, solveR, solveT, simpleCompound].map((e) => withHints(e, REFS)),
 };

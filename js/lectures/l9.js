@@ -2,6 +2,7 @@
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
 import { firm, person, bs, withHints } from './h.js';
+import REFS from '../refs/l9.js';
 
 const recap = `
 <h3>Option basics</h3>
@@ -299,5 +300,5 @@ const intrinsic = {
 export default {
   id: 'l9', n: 9, title: 'Options: put–call parity, binomial, Black–Scholes', chapters: 'Ch 21 · List 9b',
   recap,
-  exercises: [intrinsic, parityPut, paritySolve, parityMonthly, arbitrage, binomial, blackScholes, realOption, execOptions].map(withHints),
+  exercises: [intrinsic, parityPut, paritySolve, parityMonthly, arbitrage, binomial, blackScholes, realOption, execOptions].map((e) => withHints(e, REFS)),
 };

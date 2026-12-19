@@ -2,6 +2,7 @@
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
 import { sum, npv0, cfTable, cfData, firm, pvText, withHints } from './h.js';
+import REFS from '../refs/l4.js';
 
 const recap = `
 <h3>Words you need</h3>
@@ -365,5 +366,5 @@ ${cfTable(['Cash flow'], [cfs])}<p>What discount rate should it use, and what is
 export default {
   id: 'l4', n: 4, title: 'Capital budgeting: NPV, IRR and other rules', chapters: 'Ch 8 · List 4',
   recap,
-  exercises: [npvIrr, twoProjects, paybackEx, pi, crossover, aar, operating, capmNpv, mirr, multiIrr].map(withHints),
+  exercises: [npvIrr, twoProjects, paybackEx, pi, crossover, aar, operating, capmNpv, mirr, multiIrr].map((e) => withHints(e, REFS)),
 };
