@@ -1,6 +1,7 @@
 // Lecture 8: hedging with derivatives (Ch 20).
 import { n, s, p, ps } from '../core.js';
 import { table, firm, firms2, person, withHints } from './h.js';
+import REFS from '../refs/l8.js';
 
 const recap = `
 <h3>The words you need</h3>
@@ -220,5 +221,5 @@ const swap = {
 export default {
   id: 'l8', n: 8, title: 'Hedging with derivatives', chapters: 'Ch 20 · List 9a',
   recap,
-  exercises: [forward, futures, optionProfit, insure, synthetic, swap].map(withHints),
+  exercises: [forward, futures, optionProfit, insure, synthetic, swap].map((e) => withHints(e, REFS)),
 };

@@ -1,6 +1,7 @@
 // Lecture 7: financial leverage and Modigliani–Miller (Ch 15).
 import { n, s, p, ps } from '../core.js';
 import { firm, firms2, person, withHints } from './h.js';
+import REFS from '../refs/l7.js';
 
 const recap = `
 <h3>The words you need</h3>
@@ -302,5 +303,5 @@ const betaRelever = {
 export default {
   id: 'l7', n: 7, title: 'Leverage and Modigliani–Miller', chapters: 'Ch 15 · List 7',
   recap,
-  exercises: [breakEven, homemade, mm2NoTax, unleveredEbit, taxShield, recap2, taxVsNoTax, mm2Tax, betaRelever].map(withHints),
+  exercises: [breakEven, homemade, mm2NoTax, unleveredEbit, taxShield, recap2, taxVsNoTax, mm2Tax, betaRelever].map((e) => withHints(e, REFS)),
 };

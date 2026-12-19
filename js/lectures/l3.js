@@ -2,6 +2,7 @@
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
 import { bond, sum, withHints } from './h.js';
+import REFS from '../refs/l3.js';
 
 const recap = `
 <h3>Words you need</h3>
@@ -402,5 +403,5 @@ const changingR = {
 export default {
   id: 'l3', n: 3, title: 'Bonds, interest rates and equity valuation', chapters: 'Ch 6–7 · Lists 3a, 3b',
   recap,
-  exercises: [bondAnnual, bondSemi, pullToPar, rateRisk, ytm, zeros, fisher, gordon, backOut, twoStage, changingR].map(withHints),
+  exercises: [bondAnnual, bondSemi, pullToPar, rateRisk, ytm, zeros, fisher, gordon, backOut, twoStage, changingR].map((e) => withHints(e, REFS)),
 };

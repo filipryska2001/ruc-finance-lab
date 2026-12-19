@@ -2,6 +2,7 @@
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
 import { firm, person, withHints } from './h.js';
+import REFS from '../refs/l2.js';
 // plain number for Excel formulas (no thousand separators)
 const xl = (v, d = 2) => +Number(v).toFixed(d);
 
@@ -330,5 +331,5 @@ const balloon = {
 export default {
   id: 'l2', n: 2, title: 'Time value of money: DCF, annuities and perpetuities', chapters: 'Ch 5 · List 2',
   recap,
-  exercises: [loanPmt, savings, missingCF, ear, growing, perpetuity, retirement, changingRate, feeLoan, balloon].map(withHints),
+  exercises: [loanPmt, savings, missingCF, ear, growing, perpetuity, retirement, changingRate, feeLoan, balloon].map((e) => withHints(e, REFS)),
 };

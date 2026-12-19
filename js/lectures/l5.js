@@ -1,6 +1,7 @@
 // Lecture 5: capital market history (Ch 11) and risk, return and the SML (Ch 12).
 import { n, s, p, ps } from '../core.js';
 import { sum, table, firm, firms2, person, withHints } from './h.js';
+import REFS from '../refs/l5.js';
 
 const recap = `
 <h3>Chapter 11: Returns from history</h3>
@@ -378,5 +379,5 @@ const capmSolve = {
 export default {
   id: 'l5', n: 5, title: 'Risk, return, diversification and the SML', chapters: 'Ch 11–12 · Lists 5a, 5b',
   recap,
-  exercises: [holding, history, geo, realPremium, scenario, portfolio, capm, portBeta, mixRf, backOutRf, capmSolve].map(withHints),
+  exercises: [holding, history, geo, realPremium, scenario, portfolio, capm, portBeta, mixRf, backOutRf, capmSolve].map((e) => withHints(e, REFS)),
 };

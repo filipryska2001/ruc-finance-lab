@@ -2,6 +2,7 @@
 import { n, s, p, ps } from '../core.js';
 import * as F from '../fin.js';
 import { table, firm, sum, withHints } from './h.js';
+import REFS from '../refs/l6.js';
 
 const recap = `
 <h3>The parts</h3>
@@ -286,5 +287,5 @@ const flotation = {
 export default {
   id: 'l6', n: 6, title: 'Cost of capital and WACC', chapters: 'Ch 13 · List 6',
   recap,
-  exercises: [waccBasic, reTwoWays, debtPref, waccSolve, waccFull, hurdle, riskAdj, flotation].map(withHints),
+  exercises: [waccBasic, reTwoWays, debtPref, waccSolve, waccFull, hurdle, riskAdj, flotation].map((e) => withHints(e, REFS)),
 };
